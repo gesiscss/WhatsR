@@ -35,6 +35,7 @@ plot_tokens <- function(data,
 
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  if (nrow(data) == 0) stop("No messages available for token plotting.", call. = FALSE)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -82,6 +83,8 @@ plot_tokens <- function(data,
 
   # tailoring data
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  if (nrow(data) == 0) stop("No messages available for token plotting after filtering.", call. = FALSE)
+  if (all(is.na(data$TokCount))) stop("No token counts available in the selected messages.", call. = FALSE)
 
 
   if (plot == "bar") {
@@ -132,6 +135,7 @@ plot_tokens <- function(data,
     # removing groups with less than 2 observations for plotting violin plots
     remove_names <- names(table(Plottingframe$Sender))[table(Plottingframe$Sender) < 2]
     Plottingframe <- Plottingframe[!(Plottingframe$Sender %in% remove_names),]
+    if (nrow(Plottingframe) == 0) stop("A violin plot needs at least two token counts per sender.", call. = FALSE)
 
     output <- ggplot(
       Plottingframe,
