@@ -2,7 +2,7 @@
 #' @description Summarizes the distribution of user-generated tokens over time
 #' @param data A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}} with parameters anonymize = FALSE or anonymize = "add".
 #' @param names A vector of author names that the plots will be restricted to.
-#' @param names_col A column indicated by a string that should be accessed to determine the names. Only needs to be changed when \code{\link[WhatsR]{parse_chat}} used the parameter anon = "add" and the column "Anonymous" should be used. Default is "Sender".
+#' @param names_col Name of the column used for sender filtering and plot labels. Use "Sender_anon" for anonymized labels when the chat was parsed with anonymize = "add". Default is "Sender".
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param plot Type of plot to be returned. Options are "year", "day", "hour", "heatmap" and "alltime". Default is "alltime".
@@ -38,6 +38,7 @@ plot_tokens_over_time <- function(data,
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
   if (!is.numeric(data$TimeOrder)) {stop("'TimeOrder' must be a numeric column in input dataframe")}
+  if (!is.character(names_col) || length(names_col) != 1 || !names_col %in% colnames(data)) stop("'names_col' must name a sender column in data")
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -71,7 +72,7 @@ plot_tokens_over_time <- function(data,
   if (length(names) == 1 && names == "all") {
     if (exclude_sm == TRUE) {
       # All names in the dataframe except System Messages
-      names <- unique(data$Sender)[unique(data$Sender) != "WhatsApp System Message"]
+      names <- unique(data[[names_col]])[unique(data[[names_col]]) != "WhatsApp System Message"]
 
       # dropping empty levels
       if (is.factor(names)) {
@@ -79,15 +80,18 @@ plot_tokens_over_time <- function(data,
       }
     } else {
       # including system messages
-      names <- unique(data$Sender)
+      names <- unique(data[[names_col]])
     }
   }
 
   # limiting data to time and namescope
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  data <- data[is.element(data[[names_col]], names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
 
   # Ordering data by TimeOrder
   data <- data[order(data$TimeOrder),]
+
+  # The selected sender column drives the plot and the returned summary.
+  data$Sender <- data[[names_col]]
 
   # building helper dataframe
   helperframe <- data[, c("DateTime", "Sender", "TokCount")]
