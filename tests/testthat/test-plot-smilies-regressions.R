@@ -30,3 +30,15 @@ test_that("cumulative smiley totals follow timestamps in unsorted chats", {
   expect_equal(as.numeric(result$DateTime), sort(as.numeric(chat$DateTime)))
   expect_equal(result$Total, 1:3)
 })
+
+test_that("smiley plots reject an empty chat", {
+  chat <- data.frame(Sender = character(), DateTime = as.POSIXct(character(), tz = "UTC"))
+  chat$Smilies <- list()
+  expect_error(plot_smilies(chat), "No messages available")
+})
+
+test_that("smiley plots reject selections without smilies", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"))
+  chat$Smilies <- list(NA_character_)
+  expect_error(plot_smilies(chat), "No smilies available")
+})
