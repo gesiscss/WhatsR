@@ -328,6 +328,8 @@ plot_network <- function(data,
 
     # scaling function from https://stackoverflow.com/questions/18303420/how-to-map-a-vector-to-a-different-range-in-r
     linMap <- function(x, from, to) {
+      if (length(x) == 0) return(numeric(0))
+      if (all(x == x[1])) return(rep(from, length(x)))
       # Shifting the vector so that min(x) == 0
       x <- x - min(x)
       # Scaling to the range of [0, 1]
