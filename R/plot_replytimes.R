@@ -104,8 +104,9 @@ plot_replytimes <- function(data,
   # limiting data to time and namescope
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
 
-  # Ordering data by TimeOrder
-  data <- data[order(data$TimeOrder),]
+  # TimeOrder is a permutation of row positions, not a chronological rank.
+  # Keep the original row order when timestamps are equal.
+  data <- data[order(data$DateTime, seq_len(nrow(data))), ]
 
   # aggregating sessions into messages
   if (aggregate_sessions == TRUE) {
