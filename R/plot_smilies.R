@@ -49,7 +49,7 @@ plot_smilies <- function(data,
   if (!is.logical(return_data)) stop("'return_data' has to be either TRUE or FALSE.")
 
   # smilie_vec must be in data
-  if (!("all" %in% smilie_vec) & any(!smilie_vec %in% data$Smilies)) stop("smilie_vec has to either be \"all\" or a vector of emojis to include.")
+  if (!("all" %in% smilie_vec) & any(!smilie_vec %in% unlist(data$Smilies, use.names = FALSE))) stop("smilie_vec has to either be \"all\" or a vector of smilies to include.")
 
   # plot must be one of the the preset options
   if (any(!plot %in% c("heatmap", "cumsum", "bar", "splitbar"))) stop("The plot type has to be heatmap, cumsum, bar or splitbar.")
@@ -265,7 +265,8 @@ plot_smilies <- function(data,
 
   if (plot == "bar") {
     # Converting to dataframe to make it usable by ggplot
-    df <- as.data.frame(sort(table(NewFrame$NewSmilies), decreasing = TRUE))
+    df <- as.data.frame(table(NewFrame$NewSmilies))
+    df <- df[order(-df$Freq), , drop = FALSE]
 
     # setting names in dataframe
     names(df) <- c("Smilies", "Freq")
