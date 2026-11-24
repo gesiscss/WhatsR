@@ -297,6 +297,7 @@ plot_emoji <- function(data,
 
     # restricting data frame to min_occur
     df <- df[df$Freq >= min_occur,]
+    if (nrow(df) == 0) stop("No emoji available after min_occur filtering.", call. = FALSE)
 
     # matching emoji contained in the data with row number of dictionary
     indicator <- NULL
@@ -343,6 +344,7 @@ plot_emoji <- function(data,
     ## Summarize per Sender how often each domain was sent
     SumFrame <-  group_by(NewFrame, NewSender, NewEmoji) %>% summarise(n = n())
     SumFrame <- SumFrame[SumFrame$n >= min_occur,]
+    if (nrow(SumFrame) == 0) stop("No emoji available after min_occur filtering.", call. = FALSE)
 
     # renaming to fix plot legend
     names(SumFrame)[1:2] <- c("Sender","Emoji")

@@ -51,3 +51,17 @@ test_that("emoji plots reject chats without emoji clearly", {
   chat$EmojiDescriptions <- list(NA_character_)
   expect_error(plot_emoji(chat), "No emoji available")
 })
+
+test_that("emoji bars reject thresholds that remove every glyph", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"))
+  chat$Emoji <- list("😀")
+  chat$EmojiDescriptions <- list("Grinning_Face")
+  expect_error(plot_emoji(chat, min_occur = 2, plot = "bar"), "No emoji available")
+})
+
+test_that("split emoji bars reject thresholds that remove every glyph", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"))
+  chat$Emoji <- list("😀")
+  chat$EmojiDescriptions <- list("Grinning_Face")
+  expect_error(plot_emoji(chat, min_occur = 2, plot = "splitbar"), "No emoji available")
+})
