@@ -37,3 +37,17 @@ test_that("emoji heatmap uses hour-centered labels", {
   expect_equal(scale$breaks, 0:23)
   expect_identical(scale$labels, sprintf("%02d:00", 0:23))
 })
+
+test_that("emoji plots reject an empty chat", {
+  chat <- data.frame(Sender = character(), DateTime = as.POSIXct(character(), tz = "UTC"))
+  chat$Emoji <- list()
+  chat$EmojiDescriptions <- list()
+  expect_error(plot_emoji(chat), "No messages available")
+})
+
+test_that("emoji plots reject chats without emoji clearly", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"))
+  chat$Emoji <- list(NA_character_)
+  chat$EmojiDescriptions <- list(NA_character_)
+  expect_error(plot_emoji(chat), "No emoji available")
+})

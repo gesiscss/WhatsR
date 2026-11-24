@@ -55,6 +55,7 @@ plot_emoji <- function(data,
 
   # checking data
   if(!is.data.frame(data)){stop("'data' must be a dataframe parsed with parse_chat()")}
+  if (nrow(data) == 0) stop("No messages available for emoji plotting.", call. = FALSE)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(anytime(starttime, asUTC=TRUE,tz="UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by anytime().")
@@ -127,6 +128,7 @@ plot_emoji <- function(data,
 
   # limiting data to time and namescope
   data <- data[is.element(data$Sender,names) & data$DateTime >= starttime & data$DateTime <= endtime,]
+  if (nrow(data) == 0) stop("No messages available for emoji plotting after filtering.", call. = FALSE)
 
   # This tells us if at least one emoji is present (if TRUE then there's at least one emoji)
   EmojiPresent <- !sapply(sapply(data$Emoji, is.na),sum)
@@ -182,11 +184,7 @@ plot_emoji <- function(data,
   NewFrame <- NewFrame[is.element(NewFrame$NewEmoji,emoji_vec),]
 
   if (dim(NewFrame)[1] == 0) {
-
-    # exit
-    warning("No Emoji defined by 'emoji_vec' is contained in the chat")
-    stop()
-
+    stop("No emoji available after filtering; check emoji_vec and the selected messages.", call. = FALSE)
   }
 
 
