@@ -232,8 +232,8 @@ plot_media <- function(data,
 
     names(NewFrame) <- c("Dates", "Sender", "Media", "hour", "year", "day", "counter", "total")
 
-    # constructing graph (added group = 1 to remove error message)
-    out <- ggplot(NewFrame, aes(x = Dates, y = total, color = Sender, group = 1)) +
+    # Each sender has an independent cumulative series.
+    out <- ggplot(NewFrame, aes(x = Dates, y = total, color = Sender, group = Sender)) +
       theme_minimal() +
       geom_line() +
       labs(

@@ -25,3 +25,14 @@ test_that("missing media entries inside a message do not corrupt sender alignmen
   result <- plot_media(chat, return_data = TRUE)
   expect_equal(sum(result$Frequency), 1)
 })
+
+test_that("cumulative media lines remain separate by sender", {
+  chat <- data.frame(
+    Sender = c("Alice", "Bob", "Alice", "Bob"),
+    DateTime = as.POSIXct(c("2024-01-01 12:00", "2024-01-01 12:01", "2024-01-01 12:02", "2024-01-01 12:03"), tz = "UTC"),
+    Media = c("a.jpg", "b.jpg", "c.jpg", "d.jpg")
+  )
+  plot <- plot_media(chat, plot = "cumsum")
+  lines <- ggplot2::ggplot_build(plot)$data[[1]]
+  expect_equal(length(unique(lines$group)), 2)
+})
