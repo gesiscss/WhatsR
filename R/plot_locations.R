@@ -47,6 +47,7 @@ plot_locations <- function(data,
 
    # checking data
    if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+   if (nrow(data) == 0) stop("No messages available for location plotting.", call. = FALSE)
 
    # start- and endtime are convertable to POSIXct
    if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -95,6 +96,7 @@ plot_locations <- function(data,
 
    # limiting data to time and namescope
    data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+   if (nrow(data) == 0) stop("No messages available for location plotting after filtering.", call. = FALSE)
 
    # extracting locations with geo-coordinates
    Places <- unlist(stri_extract_all(data$Location, regex = "(<?)https://maps.google.com.*"))
@@ -102,8 +104,7 @@ plot_locations <- function(data,
 
    # breaking out of function if no locations are present
    if (length(Places) == 0) {
-     warning("No locations in the format www.maps.google.com/q=Latitude,Longitude contained in the chat", immediate. = TRUE)
-     return(NA)
+     stop("No valid locations were found in the selected messages.", call. = FALSE)
    }
 
    # extracting latitude and longitude

@@ -21,3 +21,13 @@ test_that("a single shared location keeps the requested fixed zoom", {
   expect_length(views, 1)
   expect_equal(unlist(views[[1]]$args), c(13.4, 52.5, 7))
 })
+
+test_that("locations fail clearly when no messages exist", {
+  chat <- data.frame(Sender = character(), DateTime = as.POSIXct(character(), tz = "UTC"), Location = character())
+  expect_error(plot_locations(chat), "No messages available")
+})
+
+test_that("locations fail clearly when no coordinates are present", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01 12:00", tz = "UTC"), Location = NA_character_)
+  expect_error(plot_locations(chat), "No valid locations")
+})
