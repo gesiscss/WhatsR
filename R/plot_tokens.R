@@ -152,12 +152,12 @@ plot_tokens <- function(data,
 
     # computing for output
     data <- data[with(data, order(data$Sender, data$DateTime)), ]
-    data$total <- do.call("c", tapply(data$TokCount, data$Sender, FUN = cumsum))
+    counts <- data$TokCount
+    counts[is.na(counts)] <- 0
+    data$total <- do.call("c", tapply(counts, data$Sender, FUN = cumsum))
 
-    # removing NAs for plotting
-    Plottingframe <- data[!is.na(data$TokCount),]
-    PlottingframePlottingframe <- data[with(Plottingframe, order(Plottingframe$Sender, Plottingframe$DateTime)), ]
-    Plottingframe$total <- do.call("c", tapply(Plottingframe$TokCount, Plottingframe$Sender, FUN = cumsum))
+    # Missing counts do not contribute to the total or appear in the plot.
+    Plottingframe <- data[!is.na(data$TokCount), ]
 
     output <- ggplot(Plottingframe, aes(x = DateTime, y = total, color = Sender)) +
       theme_minimal() +
