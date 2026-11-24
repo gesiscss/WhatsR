@@ -19,3 +19,10 @@ test_that("link bar data respects the plotted frequency threshold", {
   expect_equal(nrow(result), 1)
   expect_equal(result$Freq, 2)
 })
+
+test_that("missing URLs inside a message do not corrupt sender alignment", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01 12:00", tz = "UTC"))
+  chat$URL <- list(c("https://example.org/a", NA_character_))
+  result <- plot_links(chat, return_data = TRUE)
+  expect_equal(sum(result$Freq), 1)
+})

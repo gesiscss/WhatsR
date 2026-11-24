@@ -122,15 +122,8 @@ plot_links <- function(data,
   # limiting data to time and namescope
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
 
-  # This tells us if at least one link is present (if it's TRUE then theres at least one link)
-  LinkPresent <- !sapply(sapply(data$URL, is.na), sum)
-
-  # This tells us how many elements are in each list element (Problem: NAs are counted as length one, we can thus not differentiate between
-  # Nas and elements with 1 link) -> See next line
-  NoElements <- lengths(data$URL)
-
-  # We take the New counter and set it to zero where-ever no links are present
-  NoElements[LinkPresent == FALSE] <- 0
+  # Count only real links so replicated senders/dates align with flattened URLs.
+  NoElements <- vapply(data$URL, function(x) sum(!is.na(x)), integer(1))
 
   # URLS
   UnlistedUrls <- unlist(data$URL)

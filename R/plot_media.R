@@ -110,14 +110,8 @@ plot_media <- function(data,
   # limiting data to time and namescope
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
 
-  # This tells us if at least one media file is present (if it's TRUE then theres at least one media file)
-  MediaPresent <- !sapply(sapply(data$Media, is.na), sum)
-
-  # This tells us how many elements are in each list element (includes NA aswell)
-  NoElements <- lengths(data$Media)
-
-  # We take the new counter and set it to zero where-ever no media files are present
-  NoElements[is.na(data$Media)] <- 0
+  # Count nonmissing attachments per message to keep flattened values aligned.
+  NoElements <- vapply(data$Media, function(x) sum(!is.na(x)), integer(1))
 
   # Media
   UnlistedMedia <- unlist(data$Media)

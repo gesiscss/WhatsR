@@ -18,3 +18,10 @@ test_that("filename selections still work when grouping by media type", {
   result <- plot_media(chat, media_vec = "photo.jpg", return_data = TRUE)
   expect_identical(as.character(result$Media), "jpg")
 })
+
+test_that("missing media entries inside a message do not corrupt sender alignment", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01 12:00", tz = "UTC"))
+  chat$Media <- list(c("photo.jpg", NA_character_))
+  result <- plot_media(chat, return_data = TRUE)
+  expect_equal(sum(result$Frequency), 1)
+})
