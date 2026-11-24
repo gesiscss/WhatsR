@@ -36,3 +36,13 @@ test_that("cumulative media lines remain separate by sender", {
   lines <- ggplot2::ggplot_build(plot)$data[[1]]
   expect_equal(length(unique(lines$group)), 2)
 })
+
+test_that("media plots reject an empty chat before flattening", {
+  chat <- data.frame(Sender = character(), DateTime = as.POSIXct(character(), tz = "UTC"), Media = character())
+  expect_error(plot_media(chat), "No messages available")
+})
+
+test_that("media plots reject chats without attachments clearly", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"), Media = NA_character_)
+  expect_error(plot_media(chat), "No media available")
+})
