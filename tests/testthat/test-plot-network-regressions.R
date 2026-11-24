@@ -31,3 +31,18 @@ test_that("equal-weight network edges have finite visible widths", {
   expect_gt(nrow(network$x$edges), 0)
   expect_true(all(is.finite(network$x$edges$width)))
 })
+
+test_that("network includes participants who only receive replies", {
+  chat <- data.frame(
+    Sender = c("Alice", "Bob"),
+    DateTime = as.POSIXct(c("2024-01-01 12:00", "2024-01-01 12:01"), tz = "UTC"),
+    TokCount = c(1, 1),
+    TimeOrder = 1:2
+  )
+  for (column in c("Smilies", "Emoji", "Location", "Media", "URL")) {
+    chat[[column]] <- rep(list(NA_character_), nrow(chat))
+  }
+  network <- plot_network(chat)
+  expect_setequal(network$x$nodes$id, c("Alice", "Bob"))
+  expect_equal(nrow(network$x$edges), 1)
+})

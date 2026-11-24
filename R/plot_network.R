@@ -320,10 +320,11 @@ plot_network <- function(data,
     dataframe <- cbind.data.frame(dataframe[, 8:10], dataframe[, 2:7], N_messages = dataframe$n)
 
     # Building network
+    participants <- unique(c(dataframe$Sender, dataframe$AnsweredTo))
     nodes <- data.frame(
-      id = unique(dataframe$Sender),
-      title = unique(dataframe$Sender),
-      label = unique(dataframe$Sender)
+      id = participants,
+      title = participants,
+      label = participants
     )
 
     # scaling function from https://stackoverflow.com/questions/18303420/how-to-map-a-vector-to-a-different-range-in-r
