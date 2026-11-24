@@ -270,13 +270,14 @@ plot_media <- function(data,
 
     # setting names
     names(df) <- c("Media", "Frequency")
+    df <- df[df$Frequency >= min_occur, , drop = FALSE]
 
     if (dim(df)[1] == 0) {
-      stop("No media available after filtering; check media_vec and the selected messages.", call. = FALSE)
+      stop("No media available after min_occur filtering; check media_vec and the threshold.", call. = FALSE)
     }
 
     # Visualizig the distribution of media file types (file types sent more than x)
-    out <- ggplot(df[df$Frequency >= min_occur, ], aes(x = Media, y = Frequency, fill = Media)) +
+    out <- ggplot(df, aes(x = Media, y = Frequency, fill = Media)) +
       theme_minimal() +
       geom_bar(stat = "identity") +
       labs(
@@ -306,6 +307,7 @@ plot_media <- function(data,
     ## Summarize per Sender who often each domain was sent
     SumFrame <- group_by(NewFrame, NewSender, NewMedia) %>% summarise(n = n())
     SumFrame <- SumFrame[SumFrame$n >= min_occur, ]
+    if (nrow(SumFrame) == 0) stop("No media available after min_occur filtering.", call. = FALSE)
 
     names(SumFrame) <- c("Sender", "Media", "Frequency")
 

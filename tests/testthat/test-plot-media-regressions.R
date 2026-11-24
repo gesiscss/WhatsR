@@ -46,3 +46,13 @@ test_that("media plots reject chats without attachments clearly", {
   chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"), Media = NA_character_)
   expect_error(plot_media(chat), "No media available")
 })
+
+test_that("media bar rejects thresholds that remove every attachment", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"), Media = "a.jpg")
+  expect_error(plot_media(chat, min_occur = 2, plot = "bar"), "No media available")
+})
+
+test_that("split media bars reject thresholds that remove every attachment", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"), Media = "a.jpg")
+  expect_error(plot_media(chat, min_occur = 2, plot = "splitbar"), "No media available")
+})
