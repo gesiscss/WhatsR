@@ -91,8 +91,9 @@ plot_network <- function(data,
   # limiting data to time and namescope
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
 
-  # Ordering data by TimeOrder
-  data <- data[order(data$TimeOrder),]
+  # TimeOrder stores an ordering permutation, not a chronological rank per row.
+  # Sort by the timestamps themselves, keeping original order for ties.
+  data <- data[order(data$DateTime, seq_len(nrow(data))), ]
 
   # We need to exclude the WhatsApp system messages
   if (exclude_sm == TRUE) {
