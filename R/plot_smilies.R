@@ -246,6 +246,7 @@ plot_smilies <- function(data,
     # setting names in dataframe
     names(df) <- c("Smilies", "Freq")
     df <- df[df$Freq >= min_occur, , drop = FALSE]
+    if (nrow(df) == 0) stop("No smilies available after min_occur filtering.", call. = FALSE)
 
     # Visualizig the distribution of smilies
     out <- ggplot(df, aes(x = Smilies, y = Freq, fill = Smilies)) +
@@ -277,6 +278,7 @@ plot_smilies <- function(data,
     ## Summarize per Sender how often each smiley was sent
     SumFrame <- group_by(NewFrame, NewSender, NewSmilies) %>% summarise(n = n())
     SumFrame <- SumFrame[SumFrame$n >= min_occur, ]
+    if (nrow(SumFrame) == 0) stop("No smilies available after min_occur filtering.", call. = FALSE)
 
     # setting names in dataframe
     names(SumFrame) <- c("Sender", "Smilies", "Amount")

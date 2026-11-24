@@ -42,3 +42,15 @@ test_that("smiley plots reject selections without smilies", {
   chat$Smilies <- list(NA_character_)
   expect_error(plot_smilies(chat), "No smilies available")
 })
+
+test_that("smiley bars reject thresholds removing every smiley", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"))
+  chat$Smilies <- list(":D")
+  expect_error(plot_smilies(chat, min_occur = 2, plot = "bar"), "No smilies available")
+})
+
+test_that("split smiley bars reject thresholds removing every smiley", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"))
+  chat$Smilies <- list(":D")
+  expect_error(plot_smilies(chat, min_occur = 2, plot = "splitbar"), "No smilies available")
+})
