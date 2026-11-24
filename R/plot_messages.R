@@ -36,6 +36,7 @@ plot_messages <- function(data,
 
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  if (nrow(data) == 0) stop("No messages available for message plotting.", call. = FALSE)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -83,6 +84,7 @@ plot_messages <- function(data,
 
   # reducing to name and timescope
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  if (nrow(data) == 0) stop("No messages available for message plotting after filtering.", call. = FALSE)
 
   if (plot == "bar") {
     # creating barplot
