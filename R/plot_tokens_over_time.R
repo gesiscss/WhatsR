@@ -37,6 +37,7 @@ plot_tokens_over_time <- function(data,
 
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  if (nrow(data) == 0) stop("No messages available for the token timeline.", call. = FALSE)
   if (!is.numeric(data$TimeOrder)) {stop("'TimeOrder' must be a numeric column in input dataframe")}
   if (!is.character(names_col) || length(names_col) != 1 || !names_col %in% colnames(data)) stop("'names_col' must name a sender column in data")
 
@@ -86,6 +87,8 @@ plot_tokens_over_time <- function(data,
 
   # limiting data to time and namescope
   data <- data[is.element(data[[names_col]], names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  if (nrow(data) == 0) stop("No messages available for the token timeline after filtering.", call. = FALSE)
+  if (all(is.na(data$TokCount))) stop("No token counts available in the selected messages.", call. = FALSE)
 
   # Ordering data by TimeOrder
   data <- data[order(data$TimeOrder),]

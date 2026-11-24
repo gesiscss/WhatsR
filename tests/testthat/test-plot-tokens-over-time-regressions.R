@@ -10,3 +10,13 @@ test_that("names_col filters and labels token series using the chosen sender col
   expect_identical(as.character(result$Sender), "Person_2")
   expect_equal(result$TokCount, 3)
 })
+
+test_that("token timeline rejects an empty chat", {
+  chat <- data.frame(Sender = character(), DateTime = as.POSIXct(character(), tz = "UTC"), TokCount = numeric(), TimeOrder = numeric())
+  expect_error(plot_tokens_over_time(chat), "No messages available")
+})
+
+test_that("token timeline rejects messages with no token counts", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"), TokCount = NA_real_, TimeOrder = 1L)
+  expect_error(plot_tokens_over_time(chat), "No token counts available")
+})
