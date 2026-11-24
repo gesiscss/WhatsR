@@ -291,6 +291,7 @@ plot_links <- function(data,
       df <- df[sapply(as.character(df$Links), nchar) <= exclude_long, ]
     }
     df <- df[df$Freq >= min_occur, , drop = FALSE]
+    if (nrow(df) == 0) stop("No links available after min_occur/exclude_long filtering.", call. = FALSE)
 
     # Visualizing the distribution of domains (domains sent more than x)
     out <- ggplot(df, aes(x = Links, y = Freq, fill = Links)) +
@@ -323,6 +324,7 @@ plot_links <- function(data,
     ## Summarize per Sender who often each domain was sent
     SumFrame <- group_by(NewFrame, NewSender, NewUrls) %>% summarise(n = n())
     SumFrame <- SumFrame[SumFrame$n >= min_occur, ]
+    if (nrow(SumFrame) == 0) stop("No links available after min_occur filtering.", call. = FALSE)
 
     # renaming to fix legend title
     names(SumFrame) <- c("Sender", "URL", "n")

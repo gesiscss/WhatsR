@@ -38,3 +38,15 @@ test_that("link plots reject chats without selected links clearly", {
   chat$URL <- list(NA_character_)
   expect_error(plot_links(chat), "No links available")
 })
+
+test_that("link bar plots reject thresholds that remove every URL", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"))
+  chat$URL <- list("https://example.org/a")
+  expect_error(plot_links(chat, min_occur = 2, plot = "bar"), "No links available")
+})
+
+test_that("split link bars reject thresholds that remove every URL", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"))
+  chat$URL <- list("https://example.org/a")
+  expect_error(plot_links(chat, min_occur = 2, plot = "splitbar"), "No links available")
+})
