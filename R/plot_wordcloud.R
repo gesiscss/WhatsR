@@ -119,7 +119,7 @@ plot_wordcloud <- function(data,
     # removing stopwords if desired
     if (remove_stops == TRUE) {
       # computing intersection and excluding rows
-      words <- words[-which(words$tokens %in% tm_stopwords[[stop]]), ]
+      words <- words[!(words$tokens %in% tm_stopwords[[stop]]), , drop = FALSE]
     }
 
     # removing everything below min_occur
@@ -159,15 +159,15 @@ plot_wordcloud <- function(data,
       return(WordFreq)
     }
 
-    # Excluding System Messages
+    # Follow exclude_sm even when explicit sender names are supplied.
     FreqList <- lapply(words, GetWordFreq)
-    FreqList["WhatsApp System Message"] <- NULL
+    if (exclude_sm == TRUE) FreqList["WhatsApp System Message"] <- NULL
     FreqFrame <- dplyr::bind_rows(FreqList)
 
     # removing stopwords if desired
     if (remove_stops == TRUE) {
       # computing intersection and excluding rows
-      FreqFrame <- FreqFrame[-which(FreqFrame$word %in% tm_stopwords[[stop]]), ]
+      FreqFrame <- FreqFrame[!(FreqFrame$word %in% tm_stopwords[[stop]]), , drop = FALSE]
     }
 
     # removing everything below min_occur
