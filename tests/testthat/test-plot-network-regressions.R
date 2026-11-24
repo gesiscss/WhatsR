@@ -46,3 +46,14 @@ test_that("network includes participants who only receive replies", {
   expect_setequal(network$x$nodes$id, c("Alice", "Bob"))
   expect_equal(nrow(network$x$edges), 1)
 })
+
+test_that("network rejects an empty chat before graph construction", {
+  chat <- data.frame(Sender = character(), DateTime = as.POSIXct(character(), tz = "UTC"), TimeOrder = numeric())
+  expect_error(plot_network(chat), "No messages available")
+})
+
+test_that("network rejects chats without a reply interaction", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"), TokCount = 1, TimeOrder = 1L)
+  for (column in c("Smilies", "Emoji", "Location", "Media", "URL")) chat[[column]] <- list(NA_character_)
+  expect_error(plot_network(chat), "No interactions available")
+})

@@ -39,6 +39,7 @@ plot_network <- function(data,
 
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  if (nrow(data) == 0) stop("No messages available for network plotting.", call. = FALSE)
   if (!is.numeric(data$TimeOrder)) {stop("'TimeOrder' must be a numeric column in input dataframe")}
 
   # start- and endtime are convertable to POSIXct
@@ -90,6 +91,7 @@ plot_network <- function(data,
 
   # limiting data to time and namescope
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  if (nrow(data) == 0) stop("No messages available for network plotting after filtering.", call. = FALSE)
 
   # TimeOrder stores an ordering permutation, not a chronological rank per row.
   # Sort by the timestamps themselves, keeping original order for ties.
@@ -101,6 +103,7 @@ plot_network <- function(data,
     Tempframe <- data[data$Sender != "WhatsApp System Message", ]
 
   } else{Tempframe <- data}
+  if (nrow(Tempframe) < 2) stop("No interactions available in the selected messages.", call. = FALSE)
 
   # function for unlisting and counting elements
   Unlist_counter <- function(x) {
@@ -305,8 +308,9 @@ plot_network <- function(data,
       n = n()
     )
 
-  if (nrow(Added_Netframe) < 0) {stop("There must be at least one interaction in the chat.")}
-  if (max(Added_Netframe$n) <= 0) {stop("There must be at least one interaction in the chat.")}
+  if (nrow(Added_Netframe) == 0 || max(Added_Netframe$n) <= 0) {
+    stop("No interactions available in the selected messages.", call. = FALSE)
+  }
 
 
 
