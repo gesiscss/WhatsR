@@ -240,13 +240,13 @@ plot_replytimes <- function(data,
     if (type == "replytime") {
       helperframe2 <- NewFrame %>%
         group_by(day, hour) %>%
-        summarise("Median Reply time" = median(ReactionTime))
+        summarise("Median Reply time" = median(ReactionTime, na.rm = TRUE), .groups = "drop")
     }
 
     if (type == "reactiontime") {
       helperframe2 <- NewFrame %>%
         group_by(day, hour) %>%
-        summarise("Median Reply time" = median(RepliedToAfter))
+        summarise("Median Reply time" = median(RepliedToAfter, na.rm = TRUE), .groups = "drop")
     }
 
     # factor ordering
