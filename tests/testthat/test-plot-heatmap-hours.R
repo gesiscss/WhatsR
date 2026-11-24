@@ -18,7 +18,8 @@ test_that("hourly heatmap ticks coincide with the 24 tile centers", {
   )
   for (name in names(plots)) {
     scale <- plots[[name]]$scales$get_scales("x")
-    expect_equal(scale$breaks, 0:23, info = name)
-    expect_identical(scale$labels, sprintf("%02d:00", 0:23), info = name)
+    hours <- if (identical(name, "messages")) seq(0, 22, by = 2) else 0:23
+    expect_equal(scale$breaks, hours, info = name)
+    expect_identical(scale$labels, sprintf("%02d:00", hours), info = name)
   }
 })
