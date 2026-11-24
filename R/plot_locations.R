@@ -4,7 +4,7 @@
 #' @param names A vector of author names that the plots will be restricted to.
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param mapzoom Value for zoom into the map passed down to \code{\link[ggmap]{get_map}}. Default value is 5. Higher zoom will auto-download more map files which can take a while.
+#' @param mapzoom Zoom level for one location (or several identical locations). Distinct locations are fitted automatically. Default is 5.
 #' @param return_data If TRUE, returns a data frame of LatLon coordinates extracted from the chat for more elaborate plotting. Default is FALSE.
 #' @param jitter_value Amount of random jitter to add to the geolocations to hide exact locations. Default value is 0.01. Can be NA for exact locations.
 #' @param jitter_seed Seed for adding random jitter to coordinates. Passed to \code{\link[base]{set.seed}}
@@ -17,6 +17,7 @@
 #' @importFrom leaflet leaflet
 #' @importFrom leaflet addTiles
 #' @importFrom leaflet setView
+#' @importFrom leaflet fitBounds
 #' @importFrom leaflet addCircleMarkers
 #' @importFrom leaflet addLegend
 #' @importFrom grDevices rainbow
@@ -140,11 +141,16 @@ plot_locations <- function(data,
    # Assign colors to groups by creating a factor with levels in the order of appearance
    LatLong$color <- colors[match(LatLong$Sender, unique_senders)]
 
-   # plotting
-   map <- leaflet(LatLong) %>%
-           addTiles() %>%
-           setView(LatLong$Lon[1],LatLong$Lat[1],zoom = mapzoom) %>%
-           addCircleMarkers(~Lon,
+   # Fit distinct locations into view; fixed zoom is meaningful for one point.
+   map <- leaflet(LatLong) %>% addTiles()
+   if (nrow(LatLong) > 1 &&
+       (diff(range(LatLong$Lon)) > 0 || diff(range(LatLong$Lat)) > 0)) {
+     map <- fitBounds(map, min(LatLong$Lon), min(LatLong$Lat),
+                      max(LatLong$Lon), max(LatLong$Lat))
+   } else {
+     map <- setView(map, LatLong$Lon[1], LatLong$Lat[1], zoom = mapzoom)
+   }
+   map <- map %>% addCircleMarkers(~Lon,
                             ~Lat,
                             color = ~color,
                             popup = ~DateTime,
