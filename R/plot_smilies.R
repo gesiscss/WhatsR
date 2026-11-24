@@ -270,9 +270,10 @@ plot_smilies <- function(data,
 
     # setting names in dataframe
     names(df) <- c("Smilies", "Freq")
+    df <- df[df$Freq >= min_occur, , drop = FALSE]
 
     # Visualizig the distribution of smilies
-    out <- ggplot(df[df$Freq >= min_occur, ], aes(x = Smilies, y = Freq, fill = Smilies)) +
+    out <- ggplot(df, aes(x = Smilies, y = Freq, fill = Smilies)) +
       theme_minimal() +
       geom_bar(stat = "identity") +
       labs(

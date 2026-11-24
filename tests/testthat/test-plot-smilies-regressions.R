@@ -8,3 +8,14 @@ test_that("a smiley inside a multi-smiley message can be selected", {
   expect_identical(as.character(result$Smilies), ":D")
   expect_equal(result$Freq, 1)
 })
+
+test_that("bar return_data includes only smileys meeting the frequency threshold", {
+  chat <- data.frame(
+    Sender = rep("Alice", 3),
+    DateTime = as.POSIXct(c("2024-01-01 12:00", "2024-01-01 12:01", "2024-01-01 12:02"), tz = "UTC")
+  )
+  chat$Smilies <- list(":D", ":D", ":)")
+  result <- plot_smilies(chat, plot = "bar", min_occur = 2, return_data = TRUE)
+  expect_identical(as.character(result$Smilies), ":D")
+  expect_equal(result$Freq, 2)
+})
