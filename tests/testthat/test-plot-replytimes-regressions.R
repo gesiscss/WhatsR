@@ -29,14 +29,21 @@ test_that("reaction-time heatmap ignores the final unanswered session", {
   expect_equal(result[["Median Reply time"]], 1)
 })
 
-test_that("a single message has no outgoing or incoming reply interval", {
+test_that("a single message cannot form a reply interval", {
   chat <- data.frame(
     Sender = "Alice",
     DateTime = as.POSIXct("2024-01-01 12:00", tz = "UTC"),
     TimeOrder = 1L
   )
-  result <- suppressWarnings(plot_replytimes(chat, plot = "box", return_data = TRUE))
-  expect_equal(nrow(result), 1)
-  expect_true(is.na(result$ReactionTime))
-  expect_true(is.na(result$RepliedToAfter))
+  expect_error(plot_replytimes(chat, plot = "box", return_data = TRUE), "No reply intervals available")
+})
+
+test_that("reply plots reject an empty chat", {
+  chat <- data.frame(Sender = character(), DateTime = as.POSIXct(character(), tz = "UTC"), TimeOrder = numeric())
+  expect_error(plot_replytimes(chat), "No messages available")
+})
+
+test_that("reply plots reject filters that select no messages", {
+  chat <- data.frame(Sender = "Bob", DateTime = as.POSIXct("2024-01-01", tz = "UTC"), TimeOrder = 1L)
+  expect_error(plot_replytimes(chat, names = c("Alice", "Carol")), "No messages available")
 })

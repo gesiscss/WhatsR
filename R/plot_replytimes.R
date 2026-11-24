@@ -44,6 +44,7 @@ plot_replytimes <- function(data,
 
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  if (nrow(data) == 0) stop("No messages available for reply-time plotting.", call. = FALSE)
   if (!is.numeric(data$TimeOrder)) {stop("'TimeOrder' must be a numeric column in input dataframe")}
 
   # start- and endtime are convertable to POSIXct
@@ -103,6 +104,7 @@ plot_replytimes <- function(data,
 
   # limiting data to time and namescope
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  if (nrow(data) == 0) stop("No messages available for reply-time plotting after filtering.", call. = FALSE)
 
   # TimeOrder is a permutation of row positions, not a chronological rank.
   # Keep the original row order when timestamps are equal.
@@ -177,6 +179,8 @@ plot_replytimes <- function(data,
       ReactionTime = Replytime
     )
   }
+
+  if (nrow(Sessionframe) < 2) stop("No reply intervals available in the selected messages.", call. = FALSE)
 
   # Add a column idicating how long it took for the message to be replied to
   RepliedToAfter <- c(Sessionframe$ReactionTime[-1], NA)
