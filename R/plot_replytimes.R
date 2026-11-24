@@ -133,7 +133,7 @@ plot_replytimes <- function(data,
     Replytime <- vector()
 
     # computing duration of sessions of messages from the same sender
-    for (i in 1:length(Sessionframe$Starttime)) {
+    for (i in seq_along(Sessionframe$Starttime)) {
       if (i == 1) {
         Replytime[i] <- NA
       }
@@ -162,7 +162,7 @@ plot_replytimes <- function(data,
     Replytime <- vector()
 
     # computing duration of sessions of messages from the same sender
-    for (i in 1:length(Sessionframe$Starttime)) {
+    for (i in seq_along(Sessionframe$Starttime)) {
       if (i == 1) {
         Replytime[i] <- NA
       }
@@ -179,7 +179,7 @@ plot_replytimes <- function(data,
   }
 
   # Add a column idicating how long it took for the message to be replied to
-  RepliedToAfter <- c(Sessionframe$ReactionTime[2:length(Sessionframe$ReactionTime)], NA)
+  RepliedToAfter <- c(Sessionframe$ReactionTime[-1], NA)
 
   # Adding it to the sessionframe
   Sessionframe <- cbind.data.frame(
