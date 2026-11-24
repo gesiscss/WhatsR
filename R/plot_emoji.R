@@ -68,7 +68,7 @@ plot_emoji <- function(data,
   if (!is.logical(return_data)) stop("return_data has to be either TRUE or FALSE.")
 
   # emoji_vec must be in data
-  if (!("all" %in% emoji_vec) & any(!emoji_vec %in% data$EmojiDescriptions)) stop("emoji_vec has to either be \"all\" or a vector of emojis to include.")
+  if (!("all" %in% emoji_vec) & any(!emoji_vec %in% unlist(data$EmojiDescriptions, use.names = FALSE))) stop("emoji_vec has to either be \"all\" or a vector of emojis to include.")
 
   # plot must be one of the the preset options
   if (any(!plot %in% c("heatmap", "cumsum", "bar", "splitbar"))) stop("The plot type has to be heatmap, cumsum, bar or splitbar.")
@@ -251,7 +251,8 @@ plot_emoji <- function(data,
 
   if (plot == "cumsum") {
 
-    # cumulative number of links per sender
+    # Running totals must follow chronological message order for each sender.
+    NewFrame <- NewFrame[order(NewFrame$NewDates, seq_len(nrow(NewFrame))), , drop = FALSE]
     NewFrame$counter <- rep(1,length(NewFrame$NewEmoji))
     NewFrame$total <- ave(NewFrame$counter,NewFrame$NewSender,FUN = cumsum)
 
