@@ -36,6 +36,7 @@ plot_lexical_dispersion <- function(data,
 
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  if (nrow(data) == 0) stop("No messages available for lexical dispersion plotting.", call. = FALSE)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -89,6 +90,7 @@ plot_lexical_dispersion <- function(data,
 
   # limiting data to time and namescope
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  if (nrow(data) == 0) stop("No messages available for lexical dispersion plotting after filtering.", call. = FALSE)
 
   # Checking if keywords are contained in flattened message
   if (length(unlist(term_match(data$Flat, keywords))) == 0) {
