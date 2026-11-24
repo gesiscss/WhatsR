@@ -8,3 +8,14 @@ test_that("multiple selected links are accepted with domain shortening", {
   result <- plot_links(chat, link_vec = urls, plot = "bar", return_data = TRUE)
   expect_equal(sum(result$Freq), 2)
 })
+
+test_that("link bar data respects the plotted frequency threshold", {
+  chat <- data.frame(
+    Sender = rep("Alice", 3),
+    DateTime = as.POSIXct(c("2024-01-01 12:00", "2024-01-01 12:01", "2024-01-01 12:02"), tz = "UTC")
+  )
+  chat$URL <- as.list(c("https://example.org/a", "https://example.org/b", "https://other.org/c"))
+  result <- plot_links(chat, min_occur = 2, return_data = TRUE)
+  expect_equal(nrow(result), 1)
+  expect_equal(result$Freq, 2)
+})

@@ -324,9 +324,10 @@ plot_links <- function(data,
     if (!is.na(exclude_long)) {
       df <- df[sapply(as.character(df$Links), nchar) <= exclude_long, ]
     }
+    df <- df[df$Freq >= min_occur, , drop = FALSE]
 
     # Visualizing the distribution of domains (domains sent more than x)
-    out <- ggplot(df[df$Freq >= min_occur, ], aes(x = Links, y = Freq, fill = Links)) +
+    out <- ggplot(df, aes(x = Links, y = Freq, fill = Links)) +
       theme_minimal() +
       geom_bar(stat = "identity") +
       labs(
