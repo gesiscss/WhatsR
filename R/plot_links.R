@@ -84,7 +84,7 @@ plot_links <- function(data,
   }
 
   # applying shortening function to link_vec
-  if (use_domains == TRUE & (link_vec != "all")) {link_vec <- shortener(link_vec)}
+  if (use_domains == TRUE && !(length(link_vec) == 1 && link_vec == "all")) {link_vec <- shortener(link_vec)}
 
   # exclude_long must be bool
   if (!c(is.na(exclude_long) | is.numeric(exclude_long))) stop("exclude_long has to be either NA or a numeric value")
