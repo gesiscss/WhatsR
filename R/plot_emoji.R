@@ -77,6 +77,8 @@ plot_emoji <- function(data,
   if (!is.logical(exclude_sm)) stop("exclude_sm has to be either TRUE or FALSE.")
 
   # switching off dplyr warning
+  old_summarise_inform <- getOption("dplyr.summarise.inform")
+  on.exit(options(dplyr.summarise.inform = old_summarise_inform), add = TRUE)
   options(dplyr.summarise.inform = FALSE)
 
   # importing Emoji dictionary
@@ -162,7 +164,6 @@ plot_emoji <- function(data,
   NewDates <- as.POSIXct(unlist(NewDates),origin = '1970-01-01', tz="UTC")
 
   # pasting together
-  options(stringsAsFactors = FALSE)
   NewFrame <- cbind.data.frame(NewDates,NewSender,NewEmoji)
 
   # creating time data
@@ -401,8 +402,6 @@ plot_emoji <- function(data,
                  position = position_dodge2(width = 0.9, preserve = "single"))
 
 
-    #switching warnings back on
-    options(dplyr.summarise.inform = TRUE)
 
     # return data
     if (return_data == TRUE) {
