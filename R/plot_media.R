@@ -63,8 +63,10 @@ plot_media <- function(data,
   # return_data must be bool
   if (!is.logical(return_data)) stop("return_data has to be either TRUE or FALSE.")
 
-  # media_vec must be in data
-  if (!("all" %in% media_vec) & any(!media_vec %in% data$Media)) stop("media_vec has to either be \"all\" or a vector of emojis to include.")
+  # Validate against the same representation used for plotting.
+  available_media <- unlist(data$Media)
+  if (use_filetype == TRUE) available_media <- c(available_media, trimws(unlist(shortener(data$Media))))
+  if (!("all" %in% media_vec) & any(!media_vec %in% available_media)) stop("media_vec has to either be \"all\" or a vector of available media types or filenames.")
 
   # plot must be one of the the preset options
   if (any(!plot %in% c("heatmap", "cumsum", "bar", "splitbar"))) stop("The plot type has to be heatmap, cumsum, bar or splitbar.")

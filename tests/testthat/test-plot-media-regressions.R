@@ -1,0 +1,20 @@
+test_that("media types may be selected after filename shortening", {
+  chat <- data.frame(
+    Sender = c("Alice", "Bob"),
+    DateTime = as.POSIXct(c("2024-01-01 12:00", "2024-01-01 12:01"), tz = "UTC"),
+    Media = c("photo.jpg", "clip.mp4")
+  )
+  result <- plot_media(chat, media_vec = "jpg", plot = "bar", return_data = TRUE)
+  expect_identical(as.character(result$Media), "jpg")
+  expect_equal(result$Frequency, 1)
+})
+
+test_that("filename selections still work when grouping by media type", {
+  chat <- data.frame(
+    Sender = c("Alice", "Bob"),
+    DateTime = as.POSIXct(c("2024-01-01 12:00", "2024-01-01 12:01"), tz = "UTC"),
+    Media = c("photo.jpg", "clip.mp4")
+  )
+  result <- plot_media(chat, media_vec = "photo.jpg", return_data = TRUE)
+  expect_identical(as.character(result$Media), "jpg")
+})
