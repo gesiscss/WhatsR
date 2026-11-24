@@ -42,6 +42,7 @@ plot_wordcloud <- function(data,
 
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  if (nrow(data) == 0) stop("No messages available for wordcloud plotting.", call. = FALSE)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -104,6 +105,8 @@ plot_wordcloud <- function(data,
 
   # limiting data to time and namescope
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  if (nrow(data) == 0) stop("No messages available for wordcloud plotting after filtering.", call. = FALSE)
+  if (all(is.na(unlist(data$TokVec)))) stop("No words available in the selected messages.", call. = FALSE)
 
 
   # comparisons
@@ -129,8 +132,7 @@ plot_wordcloud <- function(data,
     }
 
     if (dim(words)[1] == 0) {
-      warnings("No words are used at least min_occur number of times. Try lowering min_occur.")
-      stop("No words are used at least min_occur number of times. Try lowering min_occur.")
+      stop("No words available after stopword and min_occur filtering; try lowering min_occur.", call. = FALSE)
     }
 
     # plotting basic wordcloud
@@ -177,8 +179,7 @@ plot_wordcloud <- function(data,
     }
 
     if (dim(FreqFrame)[1] == 0) {
-      warnings("No words are used at least min_occur number of times. Try lowering min_occur.")
-      stop()
+      stop("No words available after stopword and min_occur filtering; try lowering min_occur.", call. = FALSE)
     }
 
     # Plotting facetted plot
