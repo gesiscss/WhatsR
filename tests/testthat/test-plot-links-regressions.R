@@ -26,3 +26,15 @@ test_that("missing URLs inside a message do not corrupt sender alignment", {
   result <- plot_links(chat, return_data = TRUE)
   expect_equal(sum(result$Freq), 1)
 })
+
+test_that("link plots reject an empty chat before flattening", {
+  chat <- data.frame(Sender = character(), DateTime = as.POSIXct(character(), tz = "UTC"))
+  chat$URL <- list()
+  expect_error(plot_links(chat), "No messages available")
+})
+
+test_that("link plots reject chats without selected links clearly", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"))
+  chat$URL <- list(NA_character_)
+  expect_error(plot_links(chat), "No links available")
+})
