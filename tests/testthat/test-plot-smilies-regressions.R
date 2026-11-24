@@ -19,3 +19,14 @@ test_that("bar return_data includes only smileys meeting the frequency threshold
   expect_identical(as.character(result$Smilies), ":D")
   expect_equal(result$Freq, 2)
 })
+
+test_that("cumulative smiley totals follow timestamps in unsorted chats", {
+  chat <- data.frame(
+    Sender = rep("Alice", 3),
+    DateTime = as.POSIXct(c("2024-01-01 12:03", "2024-01-01 12:01", "2024-01-01 12:02"), tz = "UTC")
+  )
+  chat$Smilies <- list(":D", ":D", ":D")
+  result <- plot_smilies(chat, plot = "cumsum", return_data = TRUE)
+  expect_equal(as.numeric(result$DateTime), sort(as.numeric(chat$DateTime)))
+  expect_equal(result$Total, 1:3)
+})

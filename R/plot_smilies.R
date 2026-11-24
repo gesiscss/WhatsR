@@ -205,7 +205,8 @@ plot_smilies <- function(data,
 
 
   if (plot == "cumsum") {
-    # cumulative number of links per sender
+    # Running totals must follow chronological messages, not input order.
+    NewFrame <- NewFrame[order(NewFrame$NewDates, seq_len(nrow(NewFrame))), , drop = FALSE]
     NewFrame$counter <- rep(1, length(NewFrame$NewSmilies))
     NewFrame$total <- ave(NewFrame$counter, NewFrame$NewSender, FUN = cumsum)
 
@@ -224,7 +225,7 @@ plot_smilies <- function(data,
       theme(axis.text.x = element_text(angle = 90)) +
       xlab("Time") +
       ylab("Total Smilies Sent") +
-      theme(legend.title = element_text("Smilies"))
+      labs(color = "Sender")
 
     # printing plot
     print(out)
