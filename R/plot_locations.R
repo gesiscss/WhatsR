@@ -1,5 +1,5 @@
 #' @title Plotting locations sent in 'WhatsApp' chat logs on maps
-#' @description Plots the location data that is sent in the 'WhatsApp' chatlog on an auto-scaled map. Requires unanonymized 'Location' column in data
+#' @description Plots the location data that is sent in the 'WhatsApp' chatlog on an auto-scaled map. Requires unanonymized 'Location' column in data. When saving the HTML map, view it through an HTTP(S) page; direct file:// viewing may cause the OpenStreetMap tile server to block map tiles because no HTTP Referer is sent.
 #' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}}with anonymize= FALSE or anonymize = "add".
 #' @param names A vector of author names that the plots will be restricted to.
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
@@ -145,7 +145,9 @@ plot_locations <- function(data,
    LatLong$color <- colors[match(LatLong$Sender, unique_senders)]
 
    # Fit distinct locations into view; fixed zoom is meaningful for one point.
-   map <- leaflet(LatLong) %>% addTiles()
+   map <- leaflet(LatLong) %>% addTiles(
+     urlTemplate = "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+     attribution = "&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap contributors</a>")
    if (nrow(LatLong) > 1 &&
        (diff(range(LatLong$Lon)) > 0 || diff(range(LatLong$Lat)) > 0)) {
      map <- fitBounds(map, min(LatLong$Lon), min(LatLong$Lat),

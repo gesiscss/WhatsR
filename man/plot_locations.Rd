@@ -39,7 +39,7 @@ plot_locations(
 Plots for geolocation and/or a data frame of latitude and longitude coordinates
 }
 \description{
-Plots the location data that is sent in the 'WhatsApp' chatlog on an auto-scaled map. Requires unanonymized 'Location' column in data
+Plots the location data that is sent in the 'WhatsApp' chatlog on an auto-scaled map. Requires unanonymized 'Location' column in data. When saving the HTML map, view it through an HTTP(S) page; direct file:// viewing may cause the OpenStreetMap tile server to block map tiles because no HTTP Referer is sent.
 }
 \examples{
 data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))

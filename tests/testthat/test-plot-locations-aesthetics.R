@@ -19,3 +19,13 @@ test_that("location map has a concise accessible report title", {
   expect_length(controls, 1)
   expect_true(any(grepl("Shared locations", unlist(controls[[1]]$args), fixed = TRUE)))
 })
+
+test_that("location tiles use the OSM policy URL and visible attribution", {
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"),
+                     Location = "https://maps.google.com/?q=52.5,13.4")
+  map <- plot_locations(chat)
+  tiles <- Filter(function(call) identical(call$method, "addTiles"), map$x$calls)
+  expect_length(tiles, 1)
+  expect_identical(tiles[[1]]$args[[1]], "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
+  expect_match(tiles[[1]]$args[[4]]$attribution, "openstreetmap.org/copyright", fixed = TRUE)
+})
