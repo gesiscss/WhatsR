@@ -36,6 +36,8 @@ plot_tokens <- function(data,
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
   if (nrow(data) == 0) stop("No messages available for token plotting.", call. = FALSE)
+  sender_levels <- sort(unique(as.character(data$Sender)))
+  sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -85,6 +87,13 @@ plot_tokens <- function(data,
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
   if (nrow(data) == 0) stop("No messages available for token plotting after filtering.", call. = FALSE)
   if (all(is.na(data$TokCount))) stop("No token counts available in the selected messages.", call. = FALSE)
+  time_label <- paste(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"),
+                      format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), sep = " to ")
+  time_label <- paste0(time_label, " UTC")
+  plot_theme <- theme_minimal(base_size = 12) +
+    theme(plot.title = element_text(face = "bold"),
+          plot.subtitle = element_text(colour = "grey35"),
+          panel.grid.minor = element_blank())
 
 
   if (plot == "bar") {
@@ -92,16 +101,15 @@ plot_tokens <- function(data,
     # removing NAs for plotting
     Plottingframe <- data[!is.na(data$TokCount),]
 
-    output <- ggplot(Plottingframe, aes(x = Sender, fill = Sender, y = TokCount, color = Sender)) +
-      theme_minimal() +
-      geom_bar(stat = "identity") +
-      labs(
-        title = "Number of Tokens sent by Persons",
-        subtitle = paste(starttime, " - ", endtime)
-      ) +
-      xlab("Person") +
-      ylab("No. of Tokens") +
-      theme(axis.text.x = element_text(angle = 90, hjust = 1))
+    output <- ggplot(Plottingframe, aes(x = stats::reorder(Sender, TokCount, FUN = sum),
+                                        y = TokCount, fill = Sender)) +
+      geom_col(width = 0.72) +
+      coord_flip() +
+      scale_fill_manual(values = sender_palette) +
+      labs(title = "Tokens by sender", subtitle = time_label,
+           x = NULL, y = "Tokens") +
+      plot_theme +
+      theme(panel.grid.major.y = element_blank(), legend.position = "none")
   }
 
   if (plot == "box") {
@@ -116,15 +124,13 @@ plot_tokens <- function(data,
         color = Sender
       )
     ) +
-      theme_minimal() +
-      geom_boxplot() +
-      labs(
-        title = "Distribution of Message length by Person",
-        subtitle = paste(starttime, " - ", endtime)
-      ) +
-      theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
-      xlab("Persons") +
-      ylab("Tokens per Message")
+      geom_boxplot(width = 0.6, outlier.alpha = 0.45) +
+      coord_flip() +
+      scale_color_manual(values = sender_palette) +
+      labs(title = "Message length by sender", subtitle = time_label,
+           x = NULL, y = "Tokens per message") +
+      plot_theme +
+      theme(panel.grid.major.y = element_blank(), legend.position = "none")
   }
 
   if (plot == "violin") {
@@ -141,15 +147,15 @@ plot_tokens <- function(data,
       Plottingframe,
       aes(x = Sender, y = TokCount, fill = Sender, color = Sender)
     ) +
-      theme_minimal() +
-      geom_violin() +
-      labs(
-        title = "Distribution of Message length by Person",
-        subtitle = paste(starttime, " - ", endtime)
-      ) +
-      theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
-      xlab("Persons") +
-      ylab("Tokens per Message")
+      geom_violin(alpha = 0.75) +
+      geom_boxplot(width = 0.12, fill = "white", colour = "grey25", outlier.shape = NA) +
+      coord_flip() +
+      scale_fill_manual(values = sender_palette) +
+      scale_color_manual(values = sender_palette) +
+      labs(title = "Message length by sender", subtitle = time_label,
+           x = NULL, y = "Tokens per message") +
+      plot_theme +
+      theme(panel.grid.major.y = element_blank(), legend.position = "none")
   }
 
   if (plot == "cumsum") {
@@ -164,15 +170,12 @@ plot_tokens <- function(data,
     Plottingframe <- data[!is.na(data$TokCount), ]
 
     output <- ggplot(Plottingframe, aes(x = DateTime, y = total, color = Sender)) +
-      theme_minimal() +
-      geom_line() +
-      labs(
-        title = "Cumulative number of Tokens sent",
-        subtitle = paste(starttime, " - ", endtime)
-      ) +
-      theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
-      xlab("Time") +
-      ylab("Total Tokens Sent")
+      geom_step(direction = "hv", linewidth = 0.8) +
+      geom_point(size = 1.6) +
+      scale_color_manual(values = sender_palette) +
+      labs(title = "Cumulative tokens", subtitle = time_label,
+           x = NULL, y = "Tokens", color = "Sender") +
+      plot_theme
   }
 
   if (return_data == TRUE) {
