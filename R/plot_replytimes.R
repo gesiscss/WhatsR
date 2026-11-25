@@ -45,6 +45,8 @@ plot_replytimes <- function(data,
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
   if (nrow(data) == 0) stop("No messages available for reply-time plotting.", call. = FALSE)
+  sender_levels <- sort(unique(as.character(data$Sender)))
+  sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
   if (!is.numeric(data$TimeOrder)) {stop("'TimeOrder' must be a numeric column in input dataframe")}
 
   # start- and endtime are convertable to POSIXct
@@ -105,6 +107,12 @@ plot_replytimes <- function(data,
   # limiting data to time and namescope
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
   if (nrow(data) == 0) stop("No messages available for reply-time plotting after filtering.", call. = FALSE)
+  time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
+                       format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+  plot_theme <- theme_minimal(base_size = 12) +
+    theme(plot.title = element_text(face = "bold"),
+          plot.subtitle = element_text(colour = "grey35"),
+          panel.grid.minor = element_blank())
 
   # TimeOrder is a permutation of row positions, not a chronological rank.
   # Keep the original row order when timestamps are equal.
@@ -201,15 +209,13 @@ plot_replytimes <- function(data,
 
       # Distribution of response times per person (logscale)
       out <- ggplot(Plottingframe, aes(x = Sender, y = log(ReactionTime + 1), color = Sender)) +
-        theme_minimal() +
-        geom_boxplot() +
-        theme(axis.text.x = element_text(angle = 90, hjust = 0.95, vjust = 0.2)) +
-        labs(
-          title = "Distribution of Time it takes to respond per Person",
-          subtitle = paste(starttime, " - ", endtime)
-        ) +
-        theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
-        ylab("Distribution of Reply times in log(Minutes+1)")
+        geom_boxplot(width = 0.6, linewidth = 0.65) +
+        scale_color_manual(values = sender_palette) +
+        coord_flip() +
+        labs(title = "Time to reply by sender", subtitle = time_label,
+             x = NULL, y = "log(minutes + 1)") +
+        plot_theme +
+        theme(panel.grid.major.y = element_blank(), legend.position = "none")
     }
 
     if (type == "reactiontime") {
@@ -219,15 +225,13 @@ plot_replytimes <- function(data,
 
       # Distribution of responsetimes per person (logscale)
       out <- ggplot(Plottingframe, aes(x = Sender, y = log(RepliedToAfter + 1), color = Sender)) +
-        theme_minimal() +
-        geom_boxplot() +
-        theme(axis.text.x = element_text(angle = 90, hjust = 0.95, vjust = 0.2)) +
-        labs(
-          title = "Distribution of how quickly messages are responded to per Person",
-          subtitle = paste(starttime, " - ", endtime)
-        ) +
-        theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
-        ylab("Distribution of Reply times in log(Minutes+1)")
+        geom_boxplot(width = 0.6, linewidth = 0.65) +
+        scale_color_manual(values = sender_palette) +
+        coord_flip() +
+        labs(title = "Time until response by sender", subtitle = time_label,
+             x = NULL, y = "log(minutes + 1)") +
+        plot_theme +
+        theme(panel.grid.major.y = element_blank(), legend.position = "none")
     }
   }
 
@@ -265,37 +269,26 @@ plot_replytimes <- function(data,
     }
 
     if (type == "reactiontime") {
-      title_string <- "Median Answer Time"
+      title_string <- "Reaction time by weekday and hour"
     } else {
-      title_string <- "Median Reply time"
+      title_string <- "Reply time by weekday and hour"
     }
 
     # plotting Heatmap
     out <- ggplot(helperframe2, aes(hour, day)) +
-      theme_minimal() +
-      geom_tile(aes(fill = `Median Reply time`), colour = "black", width = 1) +
-      labs(
-        title = "Links by Weekday and Hour",
-        subtitle = paste(starttime, " - ", endtime),
-        x = "",
-        y = ""
-      ) +
-      scale_fill_distiller(palette = "YlGnBu", direction = 1) +
+      geom_tile(aes(fill = `Median Reply time`), colour = "white", linewidth = 0.2, width = 1) +
+      labs(title = title_string, subtitle = time_label,
+           x = "Hour (UTC)", y = NULL,
+           caption = "Blank cells: no measured interval in the selected data") +
+      scale_fill_viridis_c(name = "Median (minutes)", option = "D", na.value = "transparent") +
       scale_y_discrete(drop = FALSE) +
-      theme_minimal() +
-      theme(
-        axis.text.x = element_text(angle = 90, hjust = 1),
-        axis.ticks.x = element_blank(),
-        legend.position = "bottom",
-        legend.key.width = unit(2, "cm"),
-        panel.grid = element_blank()
-      ) +
+      plot_theme +
+      theme(axis.ticks.x = element_blank(), legend.position = "bottom",
+            legend.key.width = unit(2, "cm"), panel.grid = element_blank()) +
       coord_equal() +
-      scale_x_continuous(
-        breaks = 0:23,
-        limits = c(-0.5, 23.5),
-        labels = sprintf("%02d:00", 0:23)
-      )
+      scale_x_continuous(breaks = seq(0, 22, by = 2),
+                         limits = c(-0.5, 23.5),
+                         labels = sprintf("%02d:00", seq(0, 22, by = 2)))
   }
 
   # printing output
