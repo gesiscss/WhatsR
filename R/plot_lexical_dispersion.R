@@ -98,7 +98,25 @@ plot_lexical_dispersion <- function(data,
   }
 
   # make plot
+  dots <- list(...)
   out <- with(data, suppressWarnings(dispersion_plot(Flat, keywords, grouping.var = list(Sender), ...)))
+  if (inherits(out, "ggplot")) {
+    time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
+                         format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+    out <- out + theme_minimal(base_size = 12) +
+      labs(title = if ("title" %in% base::names(dots)) dots$title else "Keyword positions in the conversation",
+           subtitle = time_label,
+           x = if ("xlab" %in% base::names(dots)) dots$xlab else "Position in conversation (words)",
+           y = if ("ylab" %in% base::names(dots)) dots$ylab else "Sender",
+           caption = "Each tick marks one keyword occurrence; 'all' summarizes the conversation.") +
+      theme(plot.title = element_text(face = "bold"),
+            plot.subtitle = element_text(colour = "grey35"),
+            plot.caption = element_text(colour = "grey35"),
+            strip.text = element_text(face = "bold"),
+            strip.text.y.right = element_text(angle = 0),
+            strip.background = element_rect(fill = "grey95", colour = NA),
+            panel.grid.minor = element_blank())
+  }
   print(out)
 
   if (return_data == TRUE) {
