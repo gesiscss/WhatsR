@@ -52,6 +52,8 @@ plot_media <- function(data,
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
   if (nrow(data) == 0) stop("No messages available for media plotting.", call. = FALSE)
+  sender_levels <- sort(unique(as.character(data$Sender)))
+  sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -111,6 +113,12 @@ plot_media <- function(data,
   # limiting data to time and namescope
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
   if (nrow(data) == 0) stop("No messages available for media plotting after filtering.", call. = FALSE)
+  time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
+                       format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+  plot_theme <- theme_minimal(base_size = 12) +
+    theme(plot.title = element_text(face = "bold"),
+          plot.subtitle = element_text(colour = "grey35"),
+          panel.grid.minor = element_blank())
 
   # Count nonmissing attachments per message to keep flattened values aligned.
   NoElements <- vapply(data$Media, function(x) sum(!is.na(x)), integer(1))
@@ -189,18 +197,19 @@ plot_media <- function(data,
     # plotting Heatmap
     out <- ggplot(helperframe2, aes(hour, day)) +
       theme_minimal() +
-      geom_tile(aes(fill = `Number of Media files`), colour = "black", width = 1) +
+      geom_tile(aes(fill = `Number of Media files`), colour = "white", linewidth = 0.2, width = 1) +
       labs(
         title = "Media by Weekday and Hour",
-        subtitle = paste(starttime, " - ", endtime),
+        subtitle = time_label,
+        caption = "Blank cells indicate no observed media (not measured zero).",
         x = "",
         y = ""
       ) +
-      scale_fill_distiller(palette = "YlGnBu", direction = 1) +
+      scale_fill_viridis_c() +
       scale_y_discrete(drop = FALSE) +
-      theme_minimal() +
+      plot_theme +
       theme(
-        axis.text.x = element_text(angle = 90, hjust = 1),
+        axis.text.x = element_text(angle = 0),
         axis.ticks.x = element_blank(),
         legend.position = "bottom",
         legend.key.width = unit(2, "cm"),
@@ -208,9 +217,9 @@ plot_media <- function(data,
       ) +
       coord_equal() +
       scale_x_continuous(
-        breaks = 0:23,
+        breaks = seq(0, 22, by = 2),
         limits = c(-0.5, 23.5),
-        labels = sprintf("%02d:00", 0:23)
+        labels = sprintf("%02d:00", seq(0, 22, by = 2))
       )
 
     # printing
@@ -235,10 +244,11 @@ plot_media <- function(data,
     # Each sender has an independent cumulative series.
     out <- ggplot(NewFrame, aes(x = Dates, y = total, color = Sender, group = Sender)) +
       theme_minimal() +
-      geom_line() +
+      geom_step(direction = "hv", linewidth = 0.8) +
+      scale_color_manual(values = sender_palette) +
       labs(
         title = "Cumulative number of Media files sent",
-        subtitle = paste(starttime, " - ", endtime)
+        subtitle = time_label
       ) +
       theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
       xlab("Time") +
@@ -277,18 +287,17 @@ plot_media <- function(data,
     }
 
     # Visualizig the distribution of media file types (file types sent more than x)
-    out <- ggplot(df, aes(x = Media, y = Frequency, fill = Media)) +
-      theme_minimal() +
-      geom_bar(stat = "identity") +
+    out <- ggplot(df, aes(x = stats::reorder(Media, Frequency), y = Frequency, fill = Media)) +
+      plot_theme +
+      geom_col(width = 0.72) +
+      coord_flip() +
       labs(
         title = "Distribution of sent Media files",
-        subtitle = paste(starttime, " - ", endtime),
+        subtitle = time_label,
         x = "Media file types",
         y = "Frequency"
       ) +
-      theme(#legend.title = element_text("Media"),
-        axis.text.x = element_text(angle = 90, hjust = 0.95, vjust = 0.2)
-      )
+      theme(panel.grid.major.y = element_blank(), legend.position = "none")
 
     # printing
     print(out)
@@ -313,13 +322,14 @@ plot_media <- function(data,
 
     # building graph object
     out <- ggplot(SumFrame, aes(x = Sender, y = Frequency, fill = as.factor(Media))) +
-      theme_minimal() +
+      plot_theme +
       geom_bar(stat = "identity", position = position_dodge()) +
       labs(
         title = "Media files sent per Person",
-        subtitle = paste(starttime, " - ", endtime),
+        subtitle = time_label,
         x = "Sender",
-        y = "Frequency"
+        y = "Frequency",
+        fill = "Media type"
       ) #+
     # theme(legend.title = element_text("Media"))
 
