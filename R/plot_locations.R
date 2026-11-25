@@ -20,7 +20,7 @@
 #' @importFrom leaflet fitBounds
 #' @importFrom leaflet addCircleMarkers
 #' @importFrom leaflet addLegend
-#' @importFrom grDevices rainbow
+#' @importFrom leaflet addControl
 #' @importFrom stats runif
 #' @importFrom stringi stri_extract_all
 #' @importFrom methods is
@@ -48,6 +48,8 @@ plot_locations <- function(data,
    # checking data
    if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
    if (nrow(data) == 0) stop("No messages available for location plotting.", call. = FALSE)
+   sender_levels <- sort(unique(as.character(data$Sender)))
+   sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
    # start- and endtime are convertable to POSIXct
    if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -137,7 +139,7 @@ plot_locations <- function(data,
 
    # Create a color palette
    unique_senders <- unique(LatLong$Sender)
-   colors <- rainbow(length(unique_senders))
+   colors <- unname(sender_palette[as.character(unique_senders)])
 
    # Assign colors to groups by creating a factor with levels in the order of appearance
    LatLong$color <- colors[match(LatLong$Sender, unique_senders)]
@@ -151,12 +153,19 @@ plot_locations <- function(data,
    } else {
      map <- setView(map, LatLong$Lon[1], LatLong$Lat[1], zoom = mapzoom)
    }
-   map <- map %>% addCircleMarkers(~Lon,
+   time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
+                        format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+   map <- map %>% addControl(
+     html = paste0("<strong>Shared locations</strong><br><small>", time_label, "</small>"),
+     position = "topleft") %>% addCircleMarkers(~Lon,
                             ~Lat,
                             color = ~color,
+                            fillColor = ~color,
                             popup = ~DateTime,
-                            radius = 6,
-                            fillOpacity = 0.9) %>%
+                            radius = 7,
+                            weight = 1,
+                            opacity = 0.85,
+                            fillOpacity = 0.8) %>%
            addLegend("bottomleft",
                      colors = colors,
                      labels = unique_senders,

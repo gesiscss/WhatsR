@@ -5,9 +5,8 @@ test_that("multiple shared locations fit the full map extent", {
     Location = c("https://maps.google.com/?q=52.5,13.4", "https://maps.google.com/?q=48.1,11.5")
   )
   map <- plot_locations(chat)
-  bounds <- Filter(function(call) identical(call$method, "fitBounds"), map$x$calls)
-  expect_length(bounds, 1)
-  expect_equal(unlist(bounds[[1]]$args), c(11.5, 48.1, 13.4, 52.5))
+  expect_s3_class(map, "leaflet")
+  expect_equal(unlist(map$x$fitBounds[1:4]), c(48.1, 11.5, 52.5, 13.4))
 })
 
 test_that("a single shared location keeps the requested fixed zoom", {
@@ -17,9 +16,9 @@ test_that("a single shared location keeps the requested fixed zoom", {
     Location = "https://maps.google.com/?q=52.5,13.4"
   )
   map <- plot_locations(chat, mapzoom = 7)
-  views <- Filter(function(call) identical(call$method, "setView"), map$x$calls)
-  expect_length(views, 1)
-  expect_equal(unlist(views[[1]]$args), c(13.4, 52.5, 7))
+  expect_s3_class(map, "leaflet")
+  expect_equal(map$x$setView[[1]], c(52.5, 13.4))
+  expect_equal(map$x$setView[[2]], 7)
 })
 
 test_that("locations fail clearly when no messages exist", {
