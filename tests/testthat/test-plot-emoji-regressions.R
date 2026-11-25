@@ -34,8 +34,8 @@ test_that("emoji heatmap uses hour-centered labels", {
   chat$EmojiDescriptions <- list("Grinning_Face")
   plot <- plot_emoji(chat, plot = "heatmap")
   scale <- plot$scales$get_scales("x")
-  expect_equal(scale$breaks, 0:23)
-  expect_identical(scale$labels, sprintf("%02d:00", 0:23))
+  expect_equal(scale$breaks, seq(0, 22, by = 2))
+  expect_identical(scale$labels, sprintf("%02d:00", seq(0, 22, by = 2)))
 })
 
 test_that("emoji plots reject an empty chat", {

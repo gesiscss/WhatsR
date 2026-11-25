@@ -56,6 +56,8 @@ plot_emoji <- function(data,
   # checking data
   if(!is.data.frame(data)){stop("'data' must be a dataframe parsed with parse_chat()")}
   if (nrow(data) == 0) stop("No messages available for emoji plotting.", call. = FALSE)
+  sender_levels <- sort(unique(as.character(data$Sender)))
+  sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(anytime(starttime, asUTC=TRUE,tz="UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by anytime().")
@@ -129,6 +131,12 @@ plot_emoji <- function(data,
   # limiting data to time and namescope
   data <- data[is.element(data$Sender,names) & data$DateTime >= starttime & data$DateTime <= endtime,]
   if (nrow(data) == 0) stop("No messages available for emoji plotting after filtering.", call. = FALSE)
+  time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
+                       format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+  plot_theme <- theme_minimal(base_size = 12) +
+    theme(plot.title = element_text(face = "bold"),
+          plot.subtitle = element_text(colour = "grey35"),
+          panel.grid.minor = element_blank())
 
   # This tells us if at least one emoji is present (if TRUE then there's at least one emoji)
   EmojiPresent <- !sapply(sapply(data$Emoji, is.na),sum)
@@ -218,24 +226,19 @@ plot_emoji <- function(data,
 
     # plotting Heatmap
     out <- ggplot(helperframe2, aes(hour, day)) +
-      theme_minimal() +
-      geom_tile(aes(fill = `Number of Emoji`), colour = "black",width=1) +
-      labs(title = "Emoji by Weekday and Hour",
-           subtitle = paste(starttime, " - ", endtime),
-           x = "",
-           y = "") +
-      scale_fill_distiller(palette = "YlGnBu", direction = 1) +
+      geom_tile(aes(fill = `Number of Emoji`), colour = "white", linewidth = 0.2, width = 1) +
+      labs(title = "Emoji by weekday and hour", subtitle = time_label,
+           x = "Hour (UTC)", y = NULL,
+           caption = "Blank cells: no emoji in the selected data") +
+      scale_fill_viridis_c(name = "Emoji", option = "D") +
       scale_y_discrete(drop = FALSE) +
-      theme_minimal() +
-      theme(axis.text.x = element_text(angle = 90, hjust = 1),
-            axis.ticks.x = element_blank(),
-            legend.position = "bottom",
-            legend.key.width = unit(2, "cm"),
-            panel.grid = element_blank()) +
+      plot_theme +
+      theme(axis.ticks.x = element_blank(), legend.position = "bottom",
+            legend.key.width = unit(2, "cm"), panel.grid = element_blank()) +
       coord_equal() +
-      scale_x_continuous(breaks = 0:23,
+      scale_x_continuous(breaks = seq(0, 22, by = 2),
         limits = c(-0.5, 23.5),
-        labels = sprintf("%02d:00", 0:23))
+        labels = sprintf("%02d:00", seq(0, 22, by = 2)))
 
     if (return_data == TRUE) {
 
@@ -259,14 +262,12 @@ plot_emoji <- function(data,
 
     # constructing graph
     out <- ggplot(NewFrame, aes(x = Date, y = total, color = Sender)) +
-      theme_minimal() +
-      geom_line() +
-      labs(title = "Cumulative number of Emoji sent",
-           subtitle = paste(starttime, " - ", endtime))  +
-      theme(axis.text.x = element_text(angle = 90))  +
-      xlab("Time") +
-      ylab("Emoji Sent") +
-      geom_point()
+      geom_step(direction = "hv", linewidth = 0.8) +
+      geom_point(size = 1.6) +
+      scale_color_manual(values = sender_palette) +
+      labs(title = "Cumulative emoji", subtitle = time_label,
+           x = NULL, y = "Emoji sent", color = "Sender") +
+      plot_theme
 
     # pinting plot
     print(out)
@@ -312,19 +313,16 @@ plot_emoji <- function(data,
     df$Glyph <- sapply(gsub("Emoji_","",df$Emoji), function(x){Dictionary[x == Dictionary$Desc,]$R.native})
 
     # Visualizig the distribution of emoji and putting the emoji on top of the bars
-    out <- ggplot(df,aes(x = factor(Emoji,levels = Emoji[order(Freq, decreasing = TRUE)]),y = Freq, fill = Emoji, label = Dictionary$HTML[indicator])) +
-      theme_minimal() +
-      geom_bar(stat = "identity") +
-      labs(title = "Distribution of sent Emoji",
-           subtitle = paste(starttime, " - ", endtime),
-           x = "Emojis",
-           y = "Frequency") +
-      theme(axis.text.x = element_text(angle = 90, hjust = 0.95, vjust = 0.2), legend.position = "none") +
-      geom_label(aes(label = Glyph),
-                 family = font_family,
-                 linewidth = NA,
-                 fill = alpha(c("white"),0),
-                 size = emoji_size)
+    out <- ggplot(df, aes(x = stats::reorder(Emoji, Freq), y = Freq)) +
+      geom_col(fill = "#397A88", width = 0.72) +
+      geom_text(aes(label = Glyph), family = font_family, size = emoji_size,
+                hjust = -0.15, show.legend = FALSE) +
+      coord_flip(clip = "off") +
+      scale_y_continuous(expand = expansion(mult = c(0, 0.18))) +
+      labs(title = "Emoji frequency", subtitle = time_label,
+           x = NULL, y = "Occurrences") +
+      plot_theme +
+      theme(panel.grid.major.y = element_blank(), legend.position = "none")
 
     # printing
     print(out)
@@ -363,20 +361,18 @@ plot_emoji <- function(data,
     SumFrame$Glyph <- sapply(gsub("Emoji_","",SumFrame$Emoji), function(x){Dictionary[x == Dictionary$Desc,]$R.native})
 
     # building graph object
-    out <-   ggplot(SumFrame, aes(x = Sender, y = n,fill = Emoji, label = Glyph)) +
-      theme_minimal() +
-      geom_bar(stat = "identity", position = position_dodge2(width = 0.9, preserve = "single")) +
-      labs(title = "Emoji sent per Person",
-           subtitle = paste(starttime, " - ", endtime),
-           x = "Sender",
-           y = "Frequency") +
-      theme(legend.title = element_text("Emoji")) +
-      geom_label(aes(label = Glyph, fill = Emoji),
-                 family = font_family,
-                 linewidth = NA,
-                 fill = alpha(c("white"),0),
-                 size = emoji_size,
-                 position = position_dodge2(width = 0.9, preserve = "single"))
+    out <- ggplot(SumFrame, aes(x = Sender, y = n, fill = Emoji)) +
+      geom_col(position = position_dodge2(width = 0.9, preserve = "single"), width = 0.72) +
+      scale_fill_manual(name = "Emoji", values = stats::setNames(
+        grDevices::hcl.colors(length(sort(unique(NewFrame$NewEmoji))), "Dark 3"),
+        sort(unique(NewFrame$NewEmoji)))) +
+      labs(title = "Emoji by sender", subtitle = time_label,
+           x = NULL, y = "Occurrences") +
+      plot_theme +
+      geom_text(aes(label = Glyph), family = font_family, size = emoji_size,
+                position = position_dodge2(width = 0.9, preserve = "single"),
+                vjust = -0.2, show.legend = FALSE) +
+      theme(panel.grid.major.x = element_blank())
 
 
 
