@@ -43,6 +43,8 @@ plot_wordcloud <- function(data,
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
   if (nrow(data) == 0) stop("No messages available for wordcloud plotting.", call. = FALSE)
+  sender_levels <- sort(unique(as.character(data$Sender)))
+  sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -107,6 +109,16 @@ plot_wordcloud <- function(data,
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
   if (nrow(data) == 0) stop("No messages available for wordcloud plotting after filtering.", call. = FALSE)
   if (all(is.na(unlist(data$TokVec)))) stop("No words available in the selected messages.", call. = FALSE)
+  time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
+                       format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+  threshold_label <- paste0("Words appearing at least ", min_occur,
+                            if (min_occur == 1) " time" else " times")
+  cloud_theme <- theme_void(base_size = 12) +
+    theme(plot.title = element_text(face = "bold", hjust = 0),
+          plot.subtitle = element_text(colour = "grey35", hjust = 0),
+          plot.caption = element_text(colour = "grey35", hjust = 0),
+          plot.margin = margin(18, 24, 16, 24),
+          legend.position = "none")
 
 
   # comparisons
@@ -137,11 +149,11 @@ plot_wordcloud <- function(data,
 
     # plotting basic wordcloud
     out <- ggplot(words, aes(label = tokens, size = freq)) +
-      geom_text_wordcloud_area(rm_outside = TRUE) +
+      geom_text_wordcloud_area(rm_outside = TRUE, colour = "#397A88") +
       scale_size_area(max_size = font_size) +
-      theme_minimal() +
-      labs(title = "Wordcloud", subtitle = paste("Including words occuring at least ", min_occur, " times", sep = "")) +
-      theme(plot.title = element_text(hjust = 0.5), plot.subtitle = element_text(hjust = 0.5))
+      labs(title = "Words in the conversation", subtitle = time_label,
+           caption = threshold_label) +
+      cloud_theme
   }
 
   if (comparison == TRUE) {
@@ -183,12 +195,16 @@ plot_wordcloud <- function(data,
     }
 
     # Plotting facetted plot
-    out <- ggplot(FreqFrame, aes(label = word, size = freq)) +
+    out <- ggplot(FreqFrame, aes(label = word, size = freq, colour = sender)) +
       geom_text_wordcloud_area() +
       scale_size_area(max_size = font_size) +
-      theme_minimal() +
-      labs(title = "Wordclouds by Sender", subtitle = paste("Including words occuring at least ", min_occur, " times", sep = "")) +
-      theme(plot.title = element_text(hjust = 0.5), plot.subtitle = element_text(hjust = 0.5)) +
+      scale_colour_manual(values = sender_palette) +
+      labs(title = "Words by sender", subtitle = time_label,
+           caption = threshold_label) +
+      cloud_theme +
+      theme(strip.text = element_text(face = "bold", size = 11),
+            strip.background = element_rect(fill = "grey95", colour = NA),
+            panel.spacing = unit(1, "cm")) +
       facet_wrap(~sender)
   }
 
