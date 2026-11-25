@@ -40,6 +40,8 @@ plot_network <- function(data,
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
   if (nrow(data) == 0) stop("No messages available for network plotting.", call. = FALSE)
+  sender_names <- sort(unique(as.character(data$Sender)))
+  sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_names), "Dark 3"), sender_names)
   if (!is.numeric(data$TimeOrder)) {stop("'TimeOrder' must be a numeric column in input dataframe")}
 
   # start- and endtime are convertable to POSIXct
@@ -92,6 +94,9 @@ plot_network <- function(data,
   # limiting data to time and namescope
   data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
   if (nrow(data) == 0) stop("No messages available for network plotting after filtering.", call. = FALSE)
+
+  period_label <- paste0(format(min(data$DateTime), "%Y-%m-%d %H:%M", tz = "UTC"),
+                         " to ", format(max(data$DateTime), "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
 
   # TimeOrder stores an ordering permutation, not a chronological rank per row.
   # Sort by the timestamps themselves, keeping original order for ties.
@@ -316,6 +321,11 @@ plot_network <- function(data,
 
   # defining function for drawing network with parameters
   draw_network <- function(dataframe, edgewidth = edgetype) {
+    metric_labels <- c(TokCount = "Tokens sent", EmojiCount = "Emoji sent",
+                       SmilieCount = "Smilies sent", LocationCount = "Locations sent",
+                       URLCount = "Links sent", MediaCount = "Media sent",
+                       n = "Reply interactions")
+    metric <- unname(metric_labels[edgewidth])
     # putting together senders and recipients from unique interactions
     Sender_answered <- strsplit(dataframe$Interaction, " ")
     dataframe$Sender <- sapply(Sender_answered, `[[`, 1)
@@ -325,10 +335,14 @@ plot_network <- function(data,
 
     # Building network
     participants <- unique(c(dataframe$Sender, dataframe$AnsweredTo))
+    # Preserve the graph's existing IDs while displaying the original names.
+    participant_names <- as.character(Tempframe$Sender)
+    original_names <- participant_names[match(participants, gsub(" ", "_", participant_names))]
     nodes <- data.frame(
       id = participants,
-      title = participants,
-      label = participants
+      title = original_names,
+      label = original_names,
+      color = unname(sender_palette[original_names])
     )
 
     # scaling function from https://stackoverflow.com/questions/18303420/how-to-map-a-vector-to-a-different-range-in-r
@@ -350,18 +364,16 @@ plot_network <- function(data,
       to = dataframe$AnsweredTo[dataframe[edgewidth] > 0],
       width = linMap(dataframe[dataframe[edgewidth] > 0, edgewidth], 1, 10),
       arrows = "to",
-      title = as.character(sapply(dataframe[dataframe[edgewidth] > 0, edgewidth], function(x) {
-        paste(edgewidth, ": ", x)
-      }))
+      title = paste0(metric, ": ", dataframe[dataframe[edgewidth] > 0, edgewidth])
     )
 
     # plotting network
     network <- visNetwork(nodes,
       edges,
-      height = "1000px",
+      height = "560px",
       width = "100%",
-      main = "Network of WhatsApp Chat Replies",
-      submain = paste("Edges are representing sent ", edgewidth)
+      main = "Reply network",
+      submain = paste0(period_label, " · Edge width: ", tolower(metric))
     ) |> visEdges(
       physics = FALSE,
       smooth = list(
