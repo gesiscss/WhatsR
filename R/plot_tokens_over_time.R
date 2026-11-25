@@ -40,6 +40,8 @@ plot_tokens_over_time <- function(data,
   if (nrow(data) == 0) stop("No messages available for the token timeline.", call. = FALSE)
   if (!is.numeric(data$TimeOrder)) {stop("'TimeOrder' must be a numeric column in input dataframe")}
   if (!is.character(names_col) || length(names_col) != 1 || !names_col %in% colnames(data)) stop("'names_col' must name a sender column in data")
+  sender_levels <- sort(unique(as.character(data[[names_col]])))
+  sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -89,6 +91,12 @@ plot_tokens_over_time <- function(data,
   data <- data[is.element(data[[names_col]], names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
   if (nrow(data) == 0) stop("No messages available for the token timeline after filtering.", call. = FALSE)
   if (all(is.na(data$TokCount))) stop("No token counts available in the selected messages.", call. = FALSE)
+  time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
+                       format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+  plot_theme <- theme_minimal(base_size = 12) +
+    theme(plot.title = element_text(face = "bold"),
+          plot.subtitle = element_text(colour = "grey35"),
+          panel.grid.minor = element_blank())
 
   # Ordering data by TimeOrder
   data <- data[order(data$TimeOrder),]
@@ -112,13 +120,15 @@ plot_tokens_over_time <- function(data,
 
     # plotting chart
     out <- ggplot(Plottingframe, aes(x = DateTime, y = TokCount, color = Sender, fill = Sender)) +
-      theme_minimal() +
+      plot_theme +
       geom_bar(stat = "identity") +
+      scale_color_manual(values = sender_palette) +
+      scale_fill_manual(values = sender_palette) +
       labs(
         title = "Sent Tokens by Persons over Time",
-        subtitle = paste(starttime, " - ", endtime)
+        subtitle = time_label
       ) +
-      xlab("Persons") +
+      xlab("Time") +
       ylab("Sent Tokens")
   }
 
@@ -130,11 +140,13 @@ plot_tokens_over_time <- function(data,
 
     # plotting by year
     out <- ggplot(Plottingframe, aes(x = as.factor(year), y = TokCount, color = Sender, fill = Sender)) +
-      theme_minimal() +
+      plot_theme +
       geom_bar(stat = "identity") +
+      scale_color_manual(values = sender_palette) +
+      scale_fill_manual(values = sender_palette) +
       labs(
         title = "Tokens by Years",
-        subtitle = paste(starttime, " - ", endtime)
+        subtitle = time_label
       ) +
       xlab("Year") #+
     # scale_x_discrete(limits = as.factor(unique(helperframe$year)))
@@ -148,11 +160,13 @@ plot_tokens_over_time <- function(data,
 
     # plotting by weekday
     out <- ggplot(Plottingframe, aes(x = day, y = TokCount, color = Sender, fill = Sender)) +
-      theme_minimal() +
+      plot_theme +
       geom_bar(stat = "identity") +
+      scale_color_manual(values = sender_palette) +
+      scale_fill_manual(values = sender_palette) +
       labs(
         title = "Tokens by day of the week",
-        subtitle = paste(starttime, " - ", endtime)
+        subtitle = time_label
       ) +
       xlab("Weekday") +
       scale_x_discrete(limits = as.factor(c(
@@ -178,11 +192,13 @@ plot_tokens_over_time <- function(data,
 
     # plotting by hour
     out <- ggplot(Plottingframe, aes(x = hour, y = TokCount, color = Sender, fill = Sender)) +
-      theme_minimal() +
+      plot_theme +
       geom_bar(stat = "identity") +
+      scale_color_manual(values = sender_palette) +
+      scale_fill_manual(values = sender_palette) +
       labs(
         title = "Tokens by hour of the day",
-        subtitle = paste(starttime, " - ", endtime)
+        subtitle = time_label
       ) +
       xlab("Hour of Day") +
       scale_x_discrete(drop = FALSE)
@@ -218,29 +234,29 @@ plot_tokens_over_time <- function(data,
 
     # plotting Heatmap
     out <- ggplot(helperframe, aes(hour, day)) +
-      theme_minimal() +
-      geom_tile(aes(fill = `Number of Tokens`), colour = "black", width=1) +
+      geom_tile(aes(fill = `Number of Tokens`), colour = "white", linewidth = 0.2, width=1) +
       labs(
         title = "Tokens by Weekday and Hour",
-        subtitle = paste(starttime, " - ", endtime),
+        subtitle = time_label,
+        caption = "Blank cells indicate no observed messages; zero is a measured token total.",
         x = "",
         y = ""
       ) +
-      scale_fill_distiller(palette = "YlGnBu", direction = 1) +
+      scale_fill_viridis_c() +
       scale_y_discrete(drop = FALSE) +
-      theme_minimal() +
+      plot_theme +
       theme(
-        axis.text.x = element_text(angle = 90, hjust = 1),
+        axis.text.x = element_text(angle = 0),
         axis.ticks.x = element_blank(),
         legend.position = "bottom",
         legend.key.width = unit(2, "cm"),
         panel.grid = element_blank()
       ) +
       coord_equal() +
-      scale_x_binned(
-        breaks = 0:23,
+      scale_x_continuous(
+        breaks = seq(0, 22, by = 2),
         limits = c(-0.5, 23.5),
-        labels = sprintf("%02d:00", 0:23)
+        labels = sprintf("%02d:00", seq(0, 22, by = 2))
       )
   }
 
