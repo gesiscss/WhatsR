@@ -36,7 +36,7 @@ plot_wordcloud <- function(data,
                            exclude_sm = FALSE) {
 
   # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
-  `tokens` <- `freq` <- `word` <- NULL
+  `tokens` <- `freq` <- `word` <- `sender` <- NULL
 
   # catching bad params
 

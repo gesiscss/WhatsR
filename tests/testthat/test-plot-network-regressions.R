@@ -1,5 +1,5 @@
 test_that("network renders interactions with the available summary columns", {
-  chat <- readRDS(test_path("../../inst/ParsedWhatsAppChat.rds"))
+  chat <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
   expect_s3_class(plot_network(chat, exclude_sm = TRUE), "visNetwork")
 })
 

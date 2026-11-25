@@ -373,7 +373,7 @@ plot_network <- function(data,
       height = "560px",
       width = "100%",
       main = "Reply network",
-      submain = paste0(period_label, " · Edge width: ", tolower(metric))
+      submain = paste0(period_label, " | Edge width: ", tolower(metric))
     ) |> visEdges(
       physics = FALSE,
       smooth = list(
