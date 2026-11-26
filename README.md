@@ -216,14 +216,16 @@ plot_emoji(data, plot = "splitbar", min_occur = 50, exclude_sm = TRUE)
 ![](man/figures/plot_emoji()_splitbar.png)
 
 ### Location Visualization
-Plot shared locations by sender on an interactive offline map. Bundled Natural Earth country outlines are intentionally coarse; there is no street-level detail. The exported file needs no tile service, account, API key, internet connection, or local server to **view**.
+Plot shared locations by sender on the original detailed Leaflet basemap. The map uses online tiles; an internet connection is needed to display the background.
 
 ```R
 plot_locations(data)
-plot_locations(data, output_file = "chat-locations.html") # one self-contained HTML file
+plot_locations(data, output_file = "chat-locations.html") # one HTML file
 ```
 
-Creating the HTML file requires Pandoc (included with many RStudio installations). Once created, it can be opened by double-clicking it without Pandoc.
+Creating the HTML file requires Pandoc (included with many RStudio installations). Its Leaflet code is embedded, but the detailed map tiles are still loaded online when the file is viewed.
+
+![](man/figures/plot_locations().png)
 
 ### Replytimes
 Plotting time it takes to respond

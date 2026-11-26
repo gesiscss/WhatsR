@@ -36,13 +36,13 @@ plot_locations(
 
 \item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
 
-\item{output_file}{Optional path ending in .html. If provided, writes one self-contained interactive HTML file that can be opened directly without a server or internet. An existing file is never overwritten. Requires Pandoc when exporting; the returned widget or data frame is otherwise unchanged.}
+\item{output_file}{Optional path ending in .html. If provided, writes one HTML file with the Leaflet code embedded; detailed map tiles are still loaded online when viewed. An existing file is never overwritten. Requires Pandoc when exporting; the returned widget or data frame is otherwise unchanged.}
 }
 \value{
-An interactive offline Leaflet map or a data frame of latitude and longitude coordinates. If output_file is provided, also writes a self-contained HTML file.
+An interactive Leaflet map or a data frame of latitude and longitude coordinates. If output_file is provided, also writes an HTML file; the basemap requires internet access.
 }
 \description{
-Plots locations from the unanonymized 'Location' column on an interactive, offline map with bundled Natural Earth country outlines. No map tile server is contacted.
+Plots locations from the unanonymized 'Location' column on an interactive Leaflet map with the original detailed online tile basemap.
 }
 \examples{
 data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))

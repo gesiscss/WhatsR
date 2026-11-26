@@ -1,12 +1,12 @@
 #' @title Plotting locations sent in 'WhatsApp' chat logs on maps
-#' @description Plots locations from the unanonymized 'Location' column on an interactive, offline map with bundled Natural Earth country outlines. No map tile server is contacted.
+#' @description Plots locations from the unanonymized 'Location' column on an interactive Leaflet map with the original detailed online tile basemap.
 #' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}}with anonymize= FALSE or anonymize = "add".
 #' @param names A vector of author names that the plots will be restricted to.
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param mapzoom Zoom level for one location (or several identical locations). Distinct locations are fitted automatically. Default is 5.
 #' @param return_data If TRUE, returns a data frame of LatLon coordinates extracted from the chat for more elaborate plotting. Default is FALSE.
-#' @param output_file Optional path ending in .html. If provided, writes one self-contained interactive HTML file that can be opened directly without a server or internet. An existing file is never overwritten. Requires Pandoc when exporting; the returned widget or data frame is otherwise unchanged.
+#' @param output_file Optional path ending in .html. If provided, writes one HTML file with the Leaflet code embedded; detailed map tiles are still loaded online when viewed. An existing file is never overwritten. Requires Pandoc when exporting; the returned widget or data frame is otherwise unchanged.
 #' @param jitter_value Amount of random jitter to add to the geolocations to hide exact locations. Default value is 0.01. Can be NA for exact locations.
 #' @param jitter_seed Seed for adding random jitter to coordinates. Passed to \code{\link[base]{set.seed}}
 #' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
@@ -16,7 +16,7 @@
 #' @importFrom dplyr group_by
 #' @importFrom dplyr summarise
 #' @importFrom leaflet leaflet
-#' @importFrom leaflet addGeoJSON
+#' @importFrom leaflet addTiles
 #' @importFrom leaflet setView
 #' @importFrom leaflet fitBounds
 #' @importFrom leaflet addCircleMarkers
@@ -26,7 +26,7 @@
 #' @importFrom stringi stri_extract_all
 #' @importFrom methods is
 #' @export
-#' @return An interactive offline Leaflet map or a data frame of latitude and longitude coordinates. If output_file is provided, also writes a self-contained HTML file.
+#' @return An interactive Leaflet map or a data frame of latitude and longitude coordinates. If output_file is provided, also writes an HTML file; the basemap requires internet access.
 #' @examples
 #' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_locations(data)
@@ -154,13 +154,8 @@ plot_locations <- function(data,
    # Assign colors to groups by creating a factor with levels in the order of appearance
    LatLong$color <- colors[match(LatLong$Sender, unique_senders)]
 
-   # Bundled generalized country boundaries make the widget independent of tile servers.
-   basemap_path <- system.file("NaturalEarth110mCountries.geojson", package = "WhatsR")
-   if (!nzchar(basemap_path)) stop("Bundled Natural Earth country boundaries are missing.", call. = FALSE)
-   countries <- paste(readLines(basemap_path, encoding = "UTF-8", warn = FALSE), collapse = "\n")
-   map <- leaflet(LatLong) %>% addGeoJSON(
-     countries, color = "#A9B2B8", weight = 0.7, opacity = 0.85,
-     fillColor = "#F0F2EF", fillOpacity = 1)
+   # Retain the original detailed Leaflet tile basemap.
+   map <- leaflet(LatLong) %>% addTiles()
    if (nrow(LatLong) > 1 &&
        (diff(range(LatLong$Lon)) > 0 || diff(range(LatLong$Lat)) > 0)) {
      map <- fitBounds(map, min(LatLong$Lon), min(LatLong$Lat),
@@ -184,9 +179,7 @@ plot_locations <- function(data,
            addLegend("bottomleft",
                      colors = colors,
                      labels = unique_senders,
-                     title = "Sender") %>%
-           addControl("<small>Made with Natural Earth (offline country outlines)</small>",
-                      position = "bottomright")
+                     title = "Sender")
 
    if (!is.null(output_file)) {
      export_tmp <- tempfile(pattern = ".whatsr-map-", tmpdir = dirname(output_file), fileext = ".html")

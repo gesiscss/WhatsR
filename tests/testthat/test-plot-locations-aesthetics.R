@@ -16,25 +16,24 @@ test_that("location map has a concise accessible report title", {
                      Location = "https://maps.google.com/?q=52.5,13.4")
   map <- plot_locations(chat)
   controls <- Filter(function(call) identical(call$method, "addControl"), map$x$calls)
-  expect_length(controls, 2)
+  expect_length(controls, 1)
   expect_true(any(vapply(controls, function(control) {
     any(grepl("Shared locations", unlist(control$args), fixed = TRUE))
   }, logical(1))))
 })
 
-test_that("location map embeds public-domain country boundaries without remote tiles", {
+test_that("location map retains the original detailed Leaflet tile backbone", {
   chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"),
                      Location = "https://maps.google.com/?q=52.5,13.4")
   map <- plot_locations(chat)
   methods <- vapply(map$x$calls, `[[`, character(1), "method")
-  expect_false("addTiles" %in% methods)
-  expect_equal(sum(methods == "addGeoJSON"), 1)
-  geojson <- map$x$calls[[which(methods == "addGeoJSON")]]$args[[1]]
-  expect_match(geojson, '"FeatureCollection"', fixed = TRUE)
-  expect_gt(nchar(geojson), 10000)
+  expect_equal(sum(methods == "addTiles"), 1)
+  expect_false("addGeoJSON" %in% methods)
+  tiles <- map$x$calls[[which(methods == "addTiles")]]$args[[1]]
+  expect_match(tiles, "tile.openstreetmap.org", fixed = TRUE)
 })
 
-test_that("location HTML export is one offline file and never overwrites", {
+test_that("location HTML export bundles code and never overwrites", {
   skip_if_not(nzchar(Sys.which("pandoc")))
   chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"),
                      Location = "https://maps.google.com/?q=52.5,13.4")
@@ -46,8 +45,7 @@ test_that("location HTML export is one offline file and never overwrites", {
   expect_s3_class(map, "leaflet")
   expect_true(file.exists(file))
   html <- paste(readLines(file, warn = FALSE), collapse = "\n")
-  expect_match(html, "FeatureCollection", fixed = TRUE)
-  expect_false(grepl("tile.openstreetmap.org", html, fixed = TRUE))
+  expect_match(html, "tile.openstreetmap.org", fixed = TRUE)
   expect_false(dir.exists(sub("\\.html$", "_files", file)))
   expect_error(plot_locations(chat, output_file = file), "already exists")
 })
