@@ -8,9 +8,10 @@
 #' @param return_data If TRUE, returns the subsetted data frame used for plotting. Default is FALSE.
 #' @param emoji_vec A vector of emoji that the visualizations and data will be restricted to.
 #' @param plot The type of plot that should be returned. Options are "heatmap", "cumsum", "bar" and "splitbar".
-#' @param emoji_size Determines the size of the emoji displayed on top of the bars for "bar" and "splitbar", default is 10.
+#' @param emoji_size Determines the size of the emoji displayed on top of bars for "bar"; the crowded splitbar uses a compact legend instead. Default is 10.
 #' @param font_family Character string for indicating font family used to plot_emoji. Fonts might need to be installed manually, see \code{\link[extrafont]{font_import}}.
 #' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
+#' @param max_categories Maximum number of individually named emoji types in the splitbar plot. Remaining types appear as "Other"; return_data still contains every qualifying emoji. Default is 8.
 #' @import ggplot2 ragg
 #' @importFrom anytime anytime
 #' @importFrom dplyr group_by
@@ -45,7 +46,8 @@ plot_emoji <- function(data,
                        plot = "bar",
                        emoji_size = 10,
                        font_family = "Noto Color Emoji",
-                       exclude_sm = FALSE) {
+                       exclude_sm = FALSE,
+                       max_categories = 8) {
 
 
   # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
@@ -66,6 +68,10 @@ plot_emoji <- function(data,
 
   # min_occur needs to be 1 or bigger
   if (min_occur < 1) stop("Please provide a min_occur of >= 1.")
+  if (!is.numeric(max_categories) || length(max_categories) != 1 || is.na(max_categories) ||
+      !is.finite(max_categories) || max_categories < 1 || max_categories != floor(max_categories)) {
+    stop("max_categories must be a positive whole number.", call. = FALSE)
+  }
 
   # return_data must be bool
   if (!is.logical(return_data)) stop("return_data has to be either TRUE or FALSE.")
@@ -360,19 +366,39 @@ plot_emoji <- function(data,
     # retranslating emoji to description
     SumFrame$Glyph <- sapply(gsub("Emoji_","",SumFrame$Emoji), function(x){Dictionary[x == Dictionary$Desc,]$R.native})
 
-    # building graph object
-    out <- ggplot(SumFrame, aes(x = Sender, y = n, fill = Emoji)) +
-      geom_col(position = position_dodge2(width = 0.9, preserve = "single"), width = 0.72) +
-      scale_fill_manual(name = "Emoji", values = stats::setNames(
-        grDevices::hcl.colors(length(sort(unique(NewFrame$NewEmoji))), "Dark 3"),
-        sort(unique(NewFrame$NewEmoji)))) +
+    # Keep the detailed return_data; only the crowded display is condensed.
+    totals <- stats::aggregate(n ~ Emoji, SumFrame, sum)
+    top <- as.character(totals$Emoji[order(-totals$n, as.character(totals$Emoji))])
+    top <- top[seq_len(min(length(top), max_categories))]
+    other_count <- nrow(totals) - length(top)
+    PlotFrame <- data.frame(Sender = as.character(SumFrame$Sender),
+      Emoji = ifelse(as.character(SumFrame$Emoji) %in% top, as.character(SumFrame$Emoji), "Other"),
+      n = SumFrame$n, stringsAsFactors = FALSE)
+    PlotFrame <- stats::aggregate(n ~ Sender + Emoji, PlotFrame, sum)
+    PlotFrame$Emoji <- factor(PlotFrame$Emoji, levels = c(top, if (other_count > 0) "Other"))
+    glyph <- as.character(SumFrame$Glyph[match(top, as.character(SumFrame$Emoji))])
+    descriptions <- gsub("_", " ", top)
+    descriptions <- ifelse(nchar(descriptions) > 32,
+                           paste0(substr(descriptions, 1, 29), "..."), descriptions)
+    legend_labels <- c(paste(glyph, descriptions),
+                       if (other_count > 0) sprintf("Other (%d types)", other_count))
+    palette <- stats::setNames(grDevices::hcl.colors(length(top), "Dark 3"), top)
+    if (other_count > 0) palette <- c(palette, Other = "#C8CDD0")
+    caption <- if (other_count > 0) {
+      sprintf("Top %d emoji types; Other combines %d types. Full counts: return_data=TRUE.",
+              length(top), other_count)
+    } else "All qualifying emoji types shown."
+
+    out <- ggplot(PlotFrame, aes(x = Sender, y = n, fill = Emoji)) +
+      geom_col(width = 0.72) +
+      coord_flip() +
+      scale_fill_manual(name = "Emoji", values = palette,
+                        breaks = levels(PlotFrame$Emoji), labels = legend_labels) +
       labs(title = "Emoji by sender", subtitle = time_label,
-           x = NULL, y = "Occurrences") +
+           x = NULL, y = "Occurrences", caption = caption) +
       plot_theme +
-      geom_text(aes(label = Glyph), family = font_family, size = emoji_size,
-                position = position_dodge2(width = 0.9, preserve = "single"),
-                vjust = -0.2, show.legend = FALSE) +
-      theme(panel.grid.major.x = element_blank())
+      guides(fill = guide_legend(ncol = 2, byrow = TRUE)) +
+      theme(panel.grid.major.y = element_blank(), legend.position = "bottom")
 
 
 

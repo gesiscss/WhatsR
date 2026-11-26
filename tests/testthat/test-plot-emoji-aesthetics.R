@@ -20,6 +20,17 @@ test_that('emoji grouped bars retain per-sender counts with a named legend', {
   expect_identical(p$scales$get_scales('fill')$name,'Emoji')
   expect_equal(sum(p$data$n),4)
 })
+
+test_that('dense emoji split bars keep full data while grouping lower ranks visibly', {
+  chat <- emoji_chart_chat()
+  p <- plot_emoji(chat,plot='splitbar',max_categories=1,font_family='sans',emoji_size=4)
+  raw <- plot_emoji(chat,plot='splitbar',max_categories=1,return_data=TRUE,font_family='sans',emoji_size=4)
+  expect_s3_class(p$coordinates,'CoordFlip')
+  expect_setequal(as.character(p$data$Emoji),c('Grinning_Face','Other'))
+  expect_equal(sum(p$data$n),sum(raw$n))
+  expect_equal(length(unique(raw$Emoji)),3)
+  expect_match(p$labels$caption,'Other')
+})
 test_that('cumulative emoji are discrete steps with stable sender colours', {
   chat <- emoji_chart_chat()
   full <- plot_emoji(chat,plot='cumsum')

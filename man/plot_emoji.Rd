@@ -15,7 +15,8 @@ plot_emoji(
   plot = "bar",
   emoji_size = 10,
   font_family = "Noto Color Emoji",
-  exclude_sm = FALSE
+  exclude_sm = FALSE,
+  max_categories = 8
 )
 }
 \arguments{
@@ -35,11 +36,13 @@ plot_emoji(
 
 \item{plot}{The type of plot that should be returned. Options are "heatmap", "cumsum", "bar" and "splitbar".}
 
-\item{emoji_size}{Determines the size of the emoji displayed on top of the bars for "bar" and "splitbar", default is 10.}
+\item{emoji_size}{Determines the size of the emoji displayed on top of bars for "bar"; the crowded splitbar uses a compact legend instead. Default is 10.}
 
 \item{font_family}{Character string for indicating font family used to plot_emoji. Fonts might need to be installed manually, see \code{\link[extrafont]{font_import}}.}
 
 \item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
+
+\item{max_categories}{Maximum number of individually named emoji types in the splitbar plot. Remaining types appear as "Other"; return_data still contains every qualifying emoji. Default is 8.}
 }
 \value{
 Plots and/or the subset data frame based on author names, datetime and emoji occurrence
