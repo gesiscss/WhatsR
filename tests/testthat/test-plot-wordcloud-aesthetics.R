@@ -27,3 +27,21 @@ test_that('comparison wordcloud gives every sender a consistent identity colour'
   expect_equal(sum(p$data$freq),9)
   expect_gt(nrow(ggplot2::ggplot_build(p)$data[[1]]),0)
 })
+
+test_that('wordcloud display limits are explicit without truncating return_data', {
+  chat <- wordcloud_chart_chat()
+  single <- plot_wordcloud(chat,min_occur=1,remove_stops=FALSE,max_words=1)
+  single_raw <- plot_wordcloud(chat,min_occur=1,remove_stops=FALSE,max_words=1,return_data=TRUE)
+  expect_equal(nrow(single$data),1)
+  expect_equal(nrow(single_raw),3)
+  expect_match(single$labels$caption,'full frequencies')
+  comparison <- plot_wordcloud(chat,comparison=TRUE,min_occur=1,
+                                remove_stops=FALSE,max_words_per_sender=1)
+  comparison_raw <- plot_wordcloud(chat,comparison=TRUE,min_occur=1,
+                                    remove_stops=FALSE,max_words_per_sender=1,return_data=TRUE)
+  expect_equal(nrow(comparison$data),2)
+  expect_gt(nrow(comparison_raw),nrow(comparison$data))
+  expect_equal(sum(comparison_raw$freq),9)
+  expect_match(comparison$labels$caption,'full frequencies')
+  expect_equal(comparison$facet$params$ncol,2)
+})

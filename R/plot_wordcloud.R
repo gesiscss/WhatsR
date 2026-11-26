@@ -6,11 +6,13 @@
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param stop The language for stopword removal. Stopwords are taken from \code{\link[tm]{stopwords}}. Options are "english" and "german".
 #' @param comparison Must be TRUE or FALSE. If TRUE, will split up wordcloud by sender. Default is FALSE.
-#' @param return_data Will return the data frame used to create the plot if TRUE. Default is FALSE.
+#' @param return_data If TRUE, returns the complete frequency table after stopword/min_occur filtering, including words omitted from the top-word display. Default is FALSE.
 #' @param font_size Size of the words in the wordcloud, passed to \code{\link[ggplot2]{scale_size_area}}. Default is 10, a good starting value is 0.0125 * number of messages in data frame.
 #' @param remove_stops Either TRUE or FALSE, default is TRUE. Configures whether stopwords from \code{\link[tm]{stopwords}} are removed from the text strings.
 #' @param min_occur Sets the minimum frequency a token must occur in the chat for it to be included in the plot. Default is 5.
 #' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from word clouds. Default is FALSE.
+#' @param max_words Maximum number of words shown in the single wordcloud. The complete frequency table remains available with return_data = TRUE. Default is 100.
+#' @param max_words_per_sender Maximum number of words shown per sender in comparison mode. The complete frequency table remains available with return_data = TRUE. Default is 20.
 #' @import ggplot2
 #' @importFrom anytime anytime
 #' @importFrom dplyr bind_rows
@@ -33,7 +35,9 @@ plot_wordcloud <- function(data,
                            return_data = FALSE,
                            font_size = 10,
                            min_occur = 5,
-                           exclude_sm = FALSE) {
+                           exclude_sm = FALSE,
+                           max_words = 100,
+                           max_words_per_sender = 20) {
 
   # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
   `tokens` <- `freq` <- `word` <- `sender` <- NULL
@@ -56,6 +60,12 @@ plot_wordcloud <- function(data,
 
   # min_occur must be >= 1
   if (min_occur < 1) stop("Please provide a 'min_occur' of >= 1.")
+  for (value in list(max_words = max_words, max_words_per_sender = max_words_per_sender)) {
+    if (!is.numeric(value) || length(value) != 1 || is.na(value) ||
+        !is.finite(value) || value < 1 || value != floor(value)) {
+      stop("max_words and max_words_per_sender must be positive whole numbers.", call. = FALSE)
+    }
+  }
 
   # return_data must be bool
   if (!is.logical(return_data)) stop("'return_data' has to be either TRUE or FALSE.")
@@ -147,12 +157,18 @@ plot_wordcloud <- function(data,
       stop("No words available after stopword and min_occur filtering; try lowering min_occur.", call. = FALSE)
     }
 
+    PlotWords <- words[order(-words$freq, as.character(words$tokens)), , drop = FALSE]
+    PlotWords <- utils::head(PlotWords, max_words)
+    caption <- if (nrow(PlotWords) < nrow(words)) {
+      paste0(threshold_label, "; top ", nrow(PlotWords), " of ", nrow(words),
+             " words shown; full frequencies: return_data=TRUE.")
+    } else threshold_label
     # plotting basic wordcloud
-    out <- ggplot(words, aes(label = tokens, size = freq)) +
+    out <- ggplot(PlotWords, aes(label = tokens, size = freq)) +
       geom_text_wordcloud_area(rm_outside = TRUE, colour = "#397A88") +
       scale_size_area(max_size = font_size) +
       labs(title = "Words in the conversation", subtitle = time_label,
-           caption = threshold_label) +
+           caption = caption) +
       cloud_theme
   }
 
@@ -194,18 +210,26 @@ plot_wordcloud <- function(data,
       stop("No words available after stopword and min_occur filtering; try lowering min_occur.", call. = FALSE)
     }
 
+    PlotFrame <- FreqFrame[order(as.character(FreqFrame$sender), -FreqFrame$freq,
+                                 as.character(FreqFrame$word)), , drop = FALSE]
+    rank <- ave(seq_len(nrow(PlotFrame)), as.character(PlotFrame$sender), FUN = seq_along)
+    PlotFrame <- PlotFrame[rank <= max_words_per_sender, , drop = FALSE]
+    caption <- if (nrow(PlotFrame) < nrow(FreqFrame)) {
+      paste0(threshold_label, "; top ", max_words_per_sender,
+             " words per sender shown; full frequencies: return_data=TRUE.")
+    } else threshold_label
     # Plotting facetted plot
-    out <- ggplot(FreqFrame, aes(label = word, size = freq, colour = sender)) +
+    out <- ggplot(PlotFrame, aes(label = word, size = freq, colour = sender)) +
       geom_text_wordcloud_area() +
       scale_size_area(max_size = font_size) +
       scale_colour_manual(values = sender_palette) +
       labs(title = "Words by sender", subtitle = time_label,
-           caption = threshold_label) +
+           caption = caption) +
       cloud_theme +
       theme(strip.text = element_text(face = "bold", size = 11),
             strip.background = element_rect(fill = "grey95", colour = NA),
             panel.spacing = unit(1, "cm")) +
-      facet_wrap(~sender)
+      facet_wrap(~sender, ncol = 2)
   }
 
   # returning data if desired

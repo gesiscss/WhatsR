@@ -15,7 +15,9 @@ plot_wordcloud(
   return_data = FALSE,
   font_size = 10,
   min_occur = 5,
-  exclude_sm = FALSE
+  exclude_sm = FALSE,
+  max_words = 100,
+  max_words_per_sender = 20
 )
 }
 \arguments{
@@ -33,13 +35,17 @@ plot_wordcloud(
 
 \item{comparison}{Must be TRUE or FALSE. If TRUE, will split up wordcloud by sender. Default is FALSE.}
 
-\item{return_data}{Will return the data frame used to create the plot if TRUE. Default is FALSE.}
+\item{return_data}{If TRUE, returns the complete frequency table after stopword/min_occur filtering, including words omitted from the top-word display. Default is FALSE.}
 
 \item{font_size}{Size of the words in the wordcloud, passed to \code{\link[ggplot2]{scale_size_area}}. Default is 10, a good starting value is 0.0125 * number of messages in data frame.}
 
 \item{min_occur}{Sets the minimum frequency a token must occur in the chat for it to be included in the plot. Default is 5.}
 
 \item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from word clouds. Default is FALSE.}
+
+\item{max_words}{Maximum number of words shown in the single wordcloud. The complete frequency table remains available with return_data = TRUE. Default is 100.}
+
+\item{max_words_per_sender}{Maximum number of words shown per sender in comparison mode. The complete frequency table remains available with return_data = TRUE. Default is 20.}
 }
 \value{
 A wordcloud plot per author for 'WhatsApp' chat logs
