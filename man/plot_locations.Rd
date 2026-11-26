@@ -13,7 +13,8 @@ plot_locations(
   return_data = FALSE,
   jitter_value = NA,
   jitter_seed = 12345,
-  exclude_sm = FALSE
+  exclude_sm = FALSE,
+  output_file = NULL
 )
 }
 \arguments{
@@ -34,12 +35,14 @@ plot_locations(
 \item{jitter_seed}{Seed for adding random jitter to coordinates. Passed to \code{\link[base]{set.seed}}}
 
 \item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
+
+\item{output_file}{Optional path ending in .html. If provided, writes one self-contained interactive HTML file that can be opened directly without a server or internet. An existing file is never overwritten. Requires Pandoc when exporting; the returned widget or data frame is otherwise unchanged.}
 }
 \value{
-Plots for geolocation and/or a data frame of latitude and longitude coordinates
+An interactive offline Leaflet map or a data frame of latitude and longitude coordinates. If output_file is provided, also writes a self-contained HTML file.
 }
 \description{
-Plots the location data that is sent in the 'WhatsApp' chatlog on an auto-scaled map. Requires unanonymized 'Location' column in data. When saving the HTML map, view it through an HTTP(S) page; direct file:// viewing may cause the OpenStreetMap tile server to block map tiles because no HTTP Referer is sent.
+Plots locations from the unanonymized 'Location' column on an interactive, offline map with bundled Natural Earth country outlines. No map tile server is contacted.
 }
 \examples{
 data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))

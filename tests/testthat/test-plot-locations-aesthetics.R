@@ -16,16 +16,36 @@ test_that("location map has a concise accessible report title", {
                      Location = "https://maps.google.com/?q=52.5,13.4")
   map <- plot_locations(chat)
   controls <- Filter(function(call) identical(call$method, "addControl"), map$x$calls)
-  expect_length(controls, 1)
-  expect_true(any(grepl("Shared locations", unlist(controls[[1]]$args), fixed = TRUE)))
+  expect_length(controls, 2)
+  expect_true(any(vapply(controls, function(control) {
+    any(grepl("Shared locations", unlist(control$args), fixed = TRUE))
+  }, logical(1))))
 })
 
-test_that("location tiles use the OSM policy URL and visible attribution", {
+test_that("location map embeds public-domain country boundaries without remote tiles", {
   chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"),
                      Location = "https://maps.google.com/?q=52.5,13.4")
   map <- plot_locations(chat)
-  tiles <- Filter(function(call) identical(call$method, "addTiles"), map$x$calls)
-  expect_length(tiles, 1)
-  expect_identical(tiles[[1]]$args[[1]], "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
-  expect_match(tiles[[1]]$args[[4]]$attribution, "openstreetmap.org/copyright", fixed = TRUE)
+  methods <- vapply(map$x$calls, `[[`, character(1), "method")
+  expect_false("addTiles" %in% methods)
+  expect_equal(sum(methods == "addGeoJSON"), 1)
+  geojson <- map$x$calls[[which(methods == "addGeoJSON")]]$args[[1]]
+  expect_match(geojson, '"FeatureCollection"', fixed = TRUE)
+  expect_gt(nchar(geojson), 10000)
+})
+
+test_that("location HTML export is one offline file and never overwrites", {
+  skip_if_not(nzchar(Sys.which("pandoc")))
+  chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"),
+                     Location = "https://maps.google.com/?q=52.5,13.4")
+  file <- tempfile(fileext = ".html")
+  on.exit(unlink(file), add = TRUE)
+  map <- plot_locations(chat, output_file = file)
+  expect_s3_class(map, "leaflet")
+  expect_true(file.exists(file))
+  html <- paste(readLines(file, warn = FALSE), collapse = "\n")
+  expect_match(html, "FeatureCollection", fixed = TRUE)
+  expect_false(grepl("tile.openstreetmap.org", html, fixed = TRUE))
+  expect_false(dir.exists(sub("\\.html$", "_files", file)))
+  expect_error(plot_locations(chat, output_file = file), "already exists")
 })
