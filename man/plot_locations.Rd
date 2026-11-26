@@ -25,21 +25,21 @@ plot_locations(
 
 \item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
 
-\item{mapzoom}{Value for zoom into the map passed down to \code{\link[ggmap]{get_map}}. Default value is 5. Higher zoom will auto-download more map files which can take a while.}
+\item{mapzoom}{Zoom level for a single location or coincident points. Distinct locations are fitted automatically. Default is 5.}
 
 \item{return_data}{If TRUE, returns a data frame of LatLon coordinates extracted from the chat for more elaborate plotting. Default is FALSE.}
 
-\item{jitter_value}{Amount of random jitter to add to the geolocations to hide exact locations. Default value is 0.01. Can be NA for exact locations.}
+\item{jitter_value}{Amount of random jitter to add to coordinates. Default NA leaves exact locations unchanged.}
 
 \item{jitter_seed}{Seed for adding random jitter to coordinates. Passed to \code{\link[base]{set.seed}}}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes 'WhatsApp' system messages, including when names are selected explicitly. Default is FALSE.}
 }
 \value{
 Plots for geolocation and/or a data frame of latitude and longitude coordinates
 }
 \description{
-Plots the location data that is sent in the 'WhatsApp' chatlog on an auto-scaled map. Requires unanonymized 'Location' column in data
+Plots shared coordinates from the unanonymized 'Location' column on the original detailed Leaflet tile map. Distinct points are fitted into view; the tile basemap requires an internet connection.
 }
 \examples{
 data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))

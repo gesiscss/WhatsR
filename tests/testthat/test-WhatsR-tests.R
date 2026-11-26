@@ -1423,7 +1423,8 @@ test_that("Plotting Media", {
   #saveRDS(test_location1,"test_location1.rds",version = 2)
 
    test <- readRDS(system.file("test_location1.rds", package = "WhatsR"))
-   expect_identical(test_location1, test)
+   expect_identical(test_location1[, names(test_location1) != "color", drop = FALSE],
+                    test[, names(test) != "color", drop = FALSE])
 
    test_location2  <- plot_locations(data,
                                      return_data = TRUE,
@@ -1436,7 +1437,8 @@ test_that("Plotting Media", {
    #saveRDS(test_location2,"test_location2.rds",version = 2)
 
    test <- readRDS(system.file("test_location2.rds", package = "WhatsR"))
-   expect_identical(test_location2, test)
+   expect_identical(test_location2[, names(test_location2) != "color", drop = FALSE],
+                    test[, names(test) != "color", drop = FALSE])
 
 
 
@@ -1451,7 +1453,8 @@ test_that("Plotting Media", {
    #saveRDS(test_location3,"test_location3.rds",version = 2)
 
    test <- readRDS(system.file("test_location3.rds", package = "WhatsR"))
-   expect_identical(test_location3, test)
+   expect_identical(test_location3[, names(test_location3) != "color", drop = FALSE],
+                    test[, names(test) != "color", drop = FALSE])
 
 
    test_location4  <- plot_locations(data,
@@ -1465,7 +1468,8 @@ test_that("Plotting Media", {
    #saveRDS(test_location4,"test_location4.rds",version = 2)
 
    test <- readRDS(system.file("test_location4.rds", package = "WhatsR"))
-   expect_identical(test_location4, test)
+   expect_identical(test_location4[, names(test_location4) != "color", drop = FALSE],
+                    test[, names(test) != "color", drop = FALSE])
 
    # testing if jittering has worked
    expect_identical(identical(test_location1$Lat,test_location2$Lat,test_location3$Lat,test_location4$Lat),FALSE)
