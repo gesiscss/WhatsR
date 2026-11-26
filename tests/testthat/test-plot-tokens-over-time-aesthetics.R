@@ -1,6 +1,6 @@
 test_that("token timeline retains temporal groups with compact UTC labeling", {
   chat <- data.frame(Sender=c("Bob","Alice","Bob"), Sender_anon=c("B","A","B"), DateTime=as.POSIXct(c("2024-01-01 12:00","2024-01-02 13:00","2024-01-03 14:00"),tz="UTC"), TokCount=c(2,3,4), TimeOrder=1:3)
-  for (mode in c("alltime","year","day","hour")) {
+  for (mode in c("year","day","hour")) {
     p <- plot_tokens_over_time(chat, plot=mode)
     expect_match(p$labels$subtitle,"UTC",info=mode)
     expect_true(inherits(p$layers[[1]]$geom,"GeomBar"),info=mode)
@@ -10,6 +10,26 @@ test_that("token timeline retains temporal groups with compact UTC labeling", {
   full <- plot_tokens_over_time(chat,plot="alltime",names_col="Sender_anon")
   subset <- plot_tokens_over_time(chat,plot="alltime",names_col="Sender_anon",names="B")
   expect_equal(full$scales$get_scales("fill")$palette(2)[[2]],subset$scales$get_scales("fill")$palette(2)[[2]])
+  expect_s3_class(full$layers[[1]]$geom, "GeomArea")
+  expect_equal(sum(full$data$Tokens), 9)
+  expect_equal(sum(plot_tokens_over_time(chat,plot="alltime",return_data=TRUE)$TokCount), 9)
+})
+
+test_that("alltime uses non-cumulative daily, weekly or monthly sender panels", {
+  chat <- data.frame(Sender = c("Alice", "Bob", "Alice"),
+    DateTime = as.POSIXct(c("2020-01-01", "2020-01-02", "2024-01-01"), tz="UTC"),
+    TokCount = c(2, 3, 4), TimeOrder = 1:3)
+  monthly <- plot_tokens_over_time(chat, plot = "alltime")
+  expect_s3_class(monthly$facet, "FacetWrap")
+  expect_match(monthly$labels$y, "month")
+  expect_equal(sum(monthly$data$Tokens), 9)
+  expect_true(any(monthly$data$Tokens == 0))
+  chat$DateTime[3] <- as.POSIXct("2020-04-01", tz="UTC")
+  weekly <- plot_tokens_over_time(chat, plot = "alltime")
+  expect_match(weekly$labels$y, "week")
+  chat$DateTime[3] <- as.POSIXct("2020-01-03", tz="UTC")
+  daily <- plot_tokens_over_time(chat, plot = "alltime")
+  expect_match(daily$labels$y, "day")
 })
 
 test_that("token heatmap uses sparse aligned ticks and distinguishes empty cells", {

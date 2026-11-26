@@ -5,7 +5,7 @@
 #' @param names_col Name of the column used for sender filtering and plot labels. Use "Sender_anon" for anonymized labels when the chat was parsed with anonymize = "add". Default is "Sender".
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param plot Type of plot to be returned. Options are "year", "day", "hour", "heatmap" and "alltime". Default is "alltime".
+#' @param plot Type of plot to be returned. Options are "year", "day", "hour", "heatmap" and "alltime". The "alltime" view shows non-cumulative token totals per sender in daily, weekly, or monthly bins, chosen from the selected time span. Default is "alltime".
 #' @param return_data If TRUE, returns the subset data frame. Default is FALSE.
 #' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
 #' @import ggplot2
@@ -112,24 +112,36 @@ plot_tokens_over_time <- function(data,
   helperframe$year <- as.POSIXlt(helperframe$DateTime,tz="UTC")$year + 1900
   helperframe$day <- weekdays(as.POSIXlt(helperframe$DateTime,tz="UTC"), abbreviate = FALSE)
 
-  # basic barchart
+  # Non-cumulative activity by sender; bin size adapts to the selected span.
   if (plot == "alltime") {
+    Plottingframe <- helperframe[!is.na(helperframe$TokCount), , drop = FALSE]
+    span_days <- as.numeric(difftime(max(Plottingframe$DateTime),
+                                     min(Plottingframe$DateTime), units = "days"))
+    period <- if (span_days <= 60) "day" else if (span_days <= 730) "week" else "month"
+    Plottingframe$Period <- lubridate::floor_date(Plottingframe$DateTime, unit = period,
+                                                  week_start = 1)
+    totals <- aggregate(TokCount ~ Period + Sender, Plottingframe, sum)
+    colnames(totals)[3] <- "Tokens"
+    totals$Sender <- as.character(totals$Sender)
+    bins <- seq(min(totals$Period), max(totals$Period), by = period)
+    all_periods <- expand.grid(Period = bins, Sender = unique(as.character(data$Sender)),
+                               KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE)
+    Plottingframe <- merge(all_periods, totals, by = c("Period", "Sender"), all.x = TRUE)
+    Plottingframe$Tokens[is.na(Plottingframe$Tokens)] <- 0
+    Plottingframe <- Plottingframe[order(Plottingframe$Sender, Plottingframe$Period), ]
 
-    # removing NAs for plotting
-    Plottingframe <- data[!is.na(data$TokCount),]
-
-    # plotting chart
-    out <- ggplot(Plottingframe, aes(x = DateTime, y = TokCount, color = Sender, fill = Sender)) +
-      plot_theme +
-      geom_bar(stat = "identity") +
-      scale_color_manual(values = sender_palette) +
+    out <- ggplot(Plottingframe, aes(x = Period, y = Tokens, fill = Sender)) +
+      geom_area(alpha = 0.8, colour = "grey30", linewidth = 0.15) +
       scale_fill_manual(values = sender_palette) +
-      labs(
-        title = "Sent Tokens by Persons over Time",
-        subtitle = time_label
-      ) +
-      xlab("Time") +
-      ylab("Sent Tokens")
+      facet_wrap(~Sender, ncol = 2) +
+      plot_theme +
+      theme(legend.position = "none", strip.text = element_text(face = "bold"),
+            strip.background = element_rect(fill = "grey95", colour = NA),
+            panel.spacing = unit(0.6, "cm")) +
+      labs(title = "Tokens over time by sender", subtitle = time_label,
+           x = "Date (UTC)", y = paste("Tokens per", period),
+           caption = paste("Non-cumulative", period, "totals; empty periods within the selected chat span are zero."))
+    if (length(bins) == 1) out <- out + geom_point(size = 2)
   }
 
   # barchart by year

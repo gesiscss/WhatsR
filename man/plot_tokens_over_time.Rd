@@ -26,7 +26,7 @@ plot_tokens_over_time(
 
 \item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
 
-\item{plot}{Type of plot to be returned. Options are "year", "day", "hour", "heatmap" and "alltime". Default is "alltime".}
+\item{plot}{Type of plot to be returned. Options are "year", "day", "hour", "heatmap" and "alltime". The "alltime" view shows non-cumulative token totals per sender in daily, weekly, or monthly bins, chosen from the selected time span. Default is "alltime".}
 
 \item{return_data}{If TRUE, returns the subset data frame. Default is FALSE.}
 
