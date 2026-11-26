@@ -15,7 +15,8 @@ plot_links(
   return_data = FALSE,
   link_vec = "all",
   plot = "bar",
-  exclude_sm = FALSE
+  exclude_sm = FALSE,
+  max_categories = 10
 )
 }
 \arguments{
@@ -40,6 +41,8 @@ plot_links(
 \item{plot}{The type of plot that should be returned Options are "heatmap", "cumsum", "bar" and "splitbar".}
 
 \item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
+
+\item{max_categories}{Maximum number of individually named domains in splitbar. Remaining domains are summed into "Other"; return_data keeps all qualifying domains. Default is 10.}
 }
 \value{
 Plots and/or the subset data frame based on author names, datetime and emoji occurrence

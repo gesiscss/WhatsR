@@ -19,6 +19,19 @@ test_that("link cumulative counts render as steps and grouped bars remain groupe
   expect_s3_class(grouped$layers[[1]]$geom,"GeomBar")
   expect_equal(sum(grouped$data$n),3)
 })
+
+test_that("dense link split bars group lower-ranked domains without losing full data", {
+  chat <- data.frame(Sender=c("Alice","Bob","Alice","Bob"),
+    DateTime=as.POSIXct("2024-01-01",tz="UTC") + 0:3 * 60)
+  chat$URL <- as.list(c("https://a.org/1","https://b.org/2","https://a.org/3","https://c.org/4"))
+  p <- plot_links(chat,plot="splitbar",max_categories=1)
+  raw <- plot_links(chat,plot="splitbar",max_categories=1,return_data=TRUE)
+  expect_s3_class(p$coordinates,"CoordFlip")
+  expect_setequal(as.character(p$data$URL),c("https://a.org/","Other"))
+  expect_equal(sum(p$data$n),sum(raw$n))
+  expect_equal(length(unique(raw$URL)),3)
+  expect_match(p$labels$caption,"Other")
+})
 test_that("link heatmap preserves sparse observations and aligned ticks", {
   chat <- data.frame(Sender="Alice",DateTime=as.POSIXct("2024-01-01 12:00",tz="UTC"))
   chat$URL <- list("https://b.org/1")

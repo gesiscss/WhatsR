@@ -11,6 +11,7 @@
 #' @param link_vec A vector of links that the visualizations will be restricted to.
 #' @param plot The type of plot that should be returned Options are "heatmap", "cumsum", "bar" and "splitbar".
 #' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
+#' @param max_categories Maximum number of individually named domains in splitbar. Remaining domains are summed into "Other"; return_data keeps all qualifying domains. Default is 10.
 #' @import ggplot2
 #' @importFrom anytime anytime
 #' @importFrom dplyr group_by
@@ -35,7 +36,8 @@ plot_links <- function(data,
                        return_data = FALSE,
                        link_vec = "all",
                        plot = "bar",
-                       exclude_sm = FALSE) {
+                       exclude_sm = FALSE,
+                       max_categories = 10) {
 
   # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
   Date <- Sender <- Links <- URL <- day <- hour <- n <- `Number of Links` <- ave <- total <- Var1 <- Freq <- NULL
@@ -55,6 +57,10 @@ plot_links <- function(data,
 
   # min_occur must be >= 1
   if (min_occur < 1) stop("Please provide a min_occur of >= 1.")
+  if (!is.numeric(max_categories) || length(max_categories) != 1 || is.na(max_categories) ||
+      !is.finite(max_categories) || max_categories < 1 || max_categories != floor(max_categories)) {
+    stop("max_categories must be a positive whole number.", call. = FALSE)
+  }
 
   # return_data must be bool
   if (!is.logical(return_data)) stop("return_data has to be either TRUE or FALSE.")
@@ -340,24 +346,38 @@ plot_links <- function(data,
     # renaming to fix legend title
     names(SumFrame) <- c("Sender", "URL", "n")
 
-    # building graph object
-    out <- ggplot(SumFrame, aes(x = Sender, y = n, fill = URL)) +
+    # Show the leading domains and a counted Other category; retain full return_data.
+    totals <- stats::aggregate(n ~ URL, SumFrame, sum)
+    top <- as.character(totals$URL[order(-totals$n, as.character(totals$URL))])
+    top <- top[seq_len(min(length(top), max_categories))]
+    other_count <- nrow(totals) - length(top)
+    PlotFrame <- data.frame(Sender = as.character(SumFrame$Sender),
+      URL = ifelse(as.character(SumFrame$URL) %in% top, as.character(SumFrame$URL), "Other"),
+      n = SumFrame$n, stringsAsFactors = FALSE)
+    PlotFrame <- stats::aggregate(n ~ Sender + URL, PlotFrame, sum)
+    PlotFrame$URL <- factor(PlotFrame$URL, levels = c(top, if (other_count > 0) "Other"))
+    palette <- stats::setNames(grDevices::hcl.colors(length(top), "Dark 3"), top)
+    if (other_count > 0) palette <- c(palette, Other = "#C8CDD0")
+    domain_labels <- sub("/$", "", sub("^https?://", "", top))
+    domain_labels <- ifelse(nchar(domain_labels) > 35,
+                            paste0(substr(domain_labels, 1, 32), "..."), domain_labels)
+    legend_labels <- c(domain_labels,
+                       if (other_count > 0) sprintf("Other (%d domains)", other_count))
+    caption <- if (other_count > 0) {
+      sprintf("Top %d domains; Other combines %d domains. Full counts: return_data=TRUE.",
+              length(top), other_count)
+    } else "All qualifying domains shown."
+    out <- ggplot(PlotFrame, aes(x = Sender, y = n, fill = URL)) +
       plot_theme +
-      geom_bar(stat = "identity", position = position_dodge()) +
-      labs(
-        title = "Links sent per Person and Domain",
-        subtitle = time_label,
-        x = "Sender",
-        y = "Frequency"
-      )
-
-    # only printing legend if we have 20 unique websites or less
-    if (length(unique(SumFrame$URL)) <= 20) {
-      print(out)
-    } else {
-      warning("Legend was dropped because it contained too many links")
-      print(out + theme(legend.position = "none"))
-    }
+      geom_col(width = 0.72) +
+      coord_flip() +
+      scale_fill_manual(name = "Domain", values = palette,
+                        breaks = levels(PlotFrame$URL), labels = legend_labels) +
+      guides(fill = guide_legend(ncol = 2, byrow = TRUE)) +
+      labs(title = "Links by sender", subtitle = time_label,
+           x = NULL, y = "Links", caption = caption) +
+      theme(panel.grid.major.y = element_blank(), legend.position = "bottom")
+    print(out)
 
     # return data
     if (return_data == TRUE) {
