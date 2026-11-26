@@ -1,12 +1,11 @@
 #' @title Plotting locations sent in 'WhatsApp' chat logs on maps
-#' @description Plots locations from the unanonymized 'Location' column on an interactive Leaflet map with the original detailed online tile basemap.
+#' @description Plots the location data that is sent in the 'WhatsApp' chatlog on an auto-scaled map. Requires unanonymized 'Location' column in data
 #' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}}with anonymize= FALSE or anonymize = "add".
 #' @param names A vector of author names that the plots will be restricted to.
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param mapzoom Zoom level for one location (or several identical locations). Distinct locations are fitted automatically. Default is 5.
+#' @param mapzoom Value for zoom into the map passed down to \code{\link[ggmap]{get_map}}. Default value is 5. Higher zoom will auto-download more map files which can take a while.
 #' @param return_data If TRUE, returns a data frame of LatLon coordinates extracted from the chat for more elaborate plotting. Default is FALSE.
-#' @param output_file Optional path ending in .html. If provided, writes one HTML file with the Leaflet code embedded; detailed map tiles are still loaded online when viewed. An existing file is never overwritten. Requires Pandoc when exporting; the returned widget or data frame is otherwise unchanged.
 #' @param jitter_value Amount of random jitter to add to the geolocations to hide exact locations. Default value is 0.01. Can be NA for exact locations.
 #' @param jitter_seed Seed for adding random jitter to coordinates. Passed to \code{\link[base]{set.seed}}
 #' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
@@ -18,15 +17,14 @@
 #' @importFrom leaflet leaflet
 #' @importFrom leaflet addTiles
 #' @importFrom leaflet setView
-#' @importFrom leaflet fitBounds
 #' @importFrom leaflet addCircleMarkers
 #' @importFrom leaflet addLegend
-#' @importFrom leaflet addControl
+#' @importFrom grDevices rainbow
 #' @importFrom stats runif
 #' @importFrom stringi stri_extract_all
 #' @importFrom methods is
 #' @export
-#' @return An interactive Leaflet map or a data frame of latitude and longitude coordinates. If output_file is provided, also writes an HTML file; the basemap requires internet access.
+#' @return Plots for geolocation and/or a data frame of latitude and longitude coordinates
 #' @examples
 #' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_locations(data)
@@ -40,8 +38,7 @@ plot_locations <- function(data,
                            return_data = FALSE,
                            jitter_value = NA,
                            jitter_seed = 12345,
-                           exclude_sm = FALSE,
-                           output_file = NULL
+                           exclude_sm = FALSE
                            ) {
 
    # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
@@ -49,9 +46,6 @@ plot_locations <- function(data,
 
    # checking data
    if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
-   if (nrow(data) == 0) stop("No messages available for location plotting.", call. = FALSE)
-   sender_levels <- sort(unique(as.character(data$Sender)))
-   sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
    # start- and endtime are convertable to POSIXct
    if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -64,14 +58,6 @@ plot_locations <- function(data,
 
    # return_data must be bool
    if (!is.logical(return_data)) stop("return_data has to be either TRUE or FALSE.")
-
-   if (!is.null(output_file)) {
-     if (!is.character(output_file) || length(output_file) != 1 || is.na(output_file) ||
-         !grepl("\\.html?$", output_file, ignore.case = TRUE)) {
-       stop("output_file must be a single path ending in .html or .htm.", call. = FALSE)
-     }
-     if (file.exists(output_file)) stop("output_file already exists; choose a new filename.", call. = FALSE)
-   }
 
    # exclude_sm must be bool
    if (!is.logical(exclude_sm)) stop("exclude_sm has to be either TRUE or FALSE.")
@@ -108,7 +94,6 @@ plot_locations <- function(data,
 
    # limiting data to time and namescope
    data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
-   if (nrow(data) == 0) stop("No messages available for location plotting after filtering.", call. = FALSE)
 
    # extracting locations with geo-coordinates
    Places <- unlist(stri_extract_all(data$Location, regex = "(<?)https://maps.google.com.*"))
@@ -116,7 +101,8 @@ plot_locations <- function(data,
 
    # breaking out of function if no locations are present
    if (length(Places) == 0) {
-     stop("No valid locations were found in the selected messages.", call. = FALSE)
+     warning("No locations in the format www.maps.google.com/q=Latitude,Longitude contained in the chat", immediate. = TRUE)
+     return(NA)
    }
 
    # extracting latitude and longitude
@@ -149,48 +135,25 @@ plot_locations <- function(data,
 
    # Create a color palette
    unique_senders <- unique(LatLong$Sender)
-   colors <- unname(sender_palette[as.character(unique_senders)])
+   colors <- rainbow(length(unique_senders))
 
    # Assign colors to groups by creating a factor with levels in the order of appearance
    LatLong$color <- colors[match(LatLong$Sender, unique_senders)]
 
-   # Retain the original detailed Leaflet tile basemap.
-   map <- leaflet(LatLong) %>% addTiles()
-   if (nrow(LatLong) > 1 &&
-       (diff(range(LatLong$Lon)) > 0 || diff(range(LatLong$Lat)) > 0)) {
-     map <- fitBounds(map, min(LatLong$Lon), min(LatLong$Lat),
-                      max(LatLong$Lon), max(LatLong$Lat))
-   } else {
-     map <- setView(map, LatLong$Lon[1], LatLong$Lat[1], zoom = mapzoom)
-   }
-   time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
-                        format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
-   map <- map %>% addControl(
-     html = paste0("<strong>Shared locations</strong><br><small>", time_label, "</small>"),
-     position = "topleft") %>% addCircleMarkers(~Lon,
+   # plotting
+   map <- leaflet(LatLong) %>%
+           addTiles() %>%
+           setView(LatLong$Lon[1],LatLong$Lat[1],zoom = mapzoom) %>%
+           addCircleMarkers(~Lon,
                             ~Lat,
                             color = ~color,
-                            fillColor = ~color,
                             popup = ~DateTime,
-                            radius = 7,
-                            weight = 1,
-                            opacity = 0.85,
-                            fillOpacity = 0.8) %>%
+                            radius = 6,
+                            fillOpacity = 0.9) %>%
            addLegend("bottomleft",
                      colors = colors,
                      labels = unique_senders,
                      title = "Sender")
-
-   if (!is.null(output_file)) {
-     export_tmp <- tempfile(pattern = ".whatsr-map-", tmpdir = dirname(output_file), fileext = ".html")
-     export_assets <- sub("\\.html$", "_files", export_tmp)
-     on.exit(unlink(export_tmp), add = TRUE)
-     on.exit(unlink(export_assets, recursive = TRUE), add = TRUE)
-     htmlwidgets::saveWidget(map, file = export_tmp, selfcontained = TRUE)
-     if (file.exists(output_file) || !file.rename(export_tmp, output_file)) {
-       stop("Could not create output_file without overwriting an existing file.", call. = FALSE)
-     }
-   }
 
      # returning LatLon data if desired
      if (return_data == TRUE) {

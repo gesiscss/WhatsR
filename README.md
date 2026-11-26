@@ -216,15 +216,11 @@ plot_emoji(data, plot = "splitbar", min_occur = 50, exclude_sm = TRUE)
 ![](man/figures/plot_emoji()_splitbar.png)
 
 ### Location Visualization
-Plot shared locations by sender on the original detailed Leaflet basemap. The map uses online tiles; an internet connection is needed to display the background.
+Plotting mentioned locations by persons
 
-```R
-plot_locations(data)
-plot_locations(data, output_file = "chat-locations.html") # one HTML file
 ```
-
-Creating the HTML file requires Pandoc (included with many RStudio installations). Its Leaflet code is embedded, but the detailed map tiles are still loaded online when the file is viewed.
-
+plot_locations(data)
+```
 ![](man/figures/plot_locations().png)
 
 ### Replytimes
