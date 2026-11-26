@@ -190,7 +190,9 @@ plot_locations <- function(data,
 
    if (!is.null(output_file)) {
      export_tmp <- tempfile(pattern = ".whatsr-map-", tmpdir = dirname(output_file), fileext = ".html")
+     export_assets <- sub("\\.html$", "_files", export_tmp)
      on.exit(unlink(export_tmp), add = TRUE)
+     on.exit(unlink(export_assets, recursive = TRUE), add = TRUE)
      htmlwidgets::saveWidget(map, file = export_tmp, selfcontained = TRUE)
      if (file.exists(output_file) || !file.rename(export_tmp, output_file)) {
        stop("Could not create output_file without overwriting an existing file.", call. = FALSE)
