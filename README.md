@@ -113,6 +113,17 @@ Android exports use the same newline inside messages and between records. The pa
 The regular tests include real Android timer and multiline excerpts for all 82 captured system locales, historical English and German iPhone missed calls, and short records from each of the 155 current iPhone exports. To run the full-archive comparisons, set `WHATSR_ANDROID_CORPUS` and `WHATSR_IOS_CORPUS` to the respective December 2026 `1on1` directories and run the test suite. The Android comparison checks message boundaries and timer attribution in all 328 ZIPs. The iPhone comparison checks each ZIP against the reference conversation, attachment list, and observed clock output. Set `WHATSR_GROUP_CORPUS` to the directory containing `group-language-exports.tsv` to check the group ZIPs against independently annotated system notices and reference timestamps. This also checks attachment and location coverage.
 
 
+## Searchable HTML transcripts
+
+```r
+chat <- parse_chat("chat-export.txt")
+export_chat_html(chat, "chat.html", title = "Group chat", outgoing = "Alice")
+```
+
+Open the resulting file in a browser to scroll through the conversation or navigate search matches. The transcript is self-contained and works offline. Use `background = "wallpaper.png"` to embed a PNG. If you already have a parsed object in an `.rds` or `.RData` file, load it into R and pass that data frame directly.
+
+For a transcript that omits message text and shows anonymized sender names and retained metadata, pass data parsed with `anonymize = TRUE`, or use `export_chat_html(chat, "anonymous.html", anonymize = TRUE)` with a combined parse.
+
 ## Examples
 
 The package also includes some functions to compute additional metrics and visualize them. We will provide some basic examples for chats with two participants and for group chats with multiple participants here, for a complete overview, you can check the [documentation](man/) or the [figure section](man/figures/). The used chat is a chat that was parsed with the `anonimize = TRUE` parameter to exclude participant names. All plotting functions include multiple types of plots and additional parameters to restrict the range of the data.
