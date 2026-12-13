@@ -7,14 +7,13 @@
 #' @param stop The language for stopword removal. Stopwords are taken from \code{\link[tm]{stopwords}}. Options are "english" and "german".
 #' @param comparison Must be TRUE or FALSE. If TRUE, will split up wordcloud by sender. Default is FALSE.
 #' @param return_data If TRUE, returns the complete frequency table after stopword/min_occur filtering, including words omitted from the top-word display. Default is FALSE.
-#' @param font_size Size of the words in the wordcloud, passed to \code{\link[ggplot2]{scale_size_area}}. Default is 10, a good starting value is 0.0125 * number of messages in data frame.
+#' @param font_size Relative text size for the word cloud. The default of 10 fits the words to each panel. Smaller values give the layout more room between words.
 #' @param remove_stops Either TRUE or FALSE, default is TRUE. Configures whether stopwords from \code{\link[tm]{stopwords}} are removed from the text strings.
 #' @param min_occur Sets the minimum frequency a token must occur in the chat for it to be included in the plot. Default is 5.
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from word clouds. Default is FALSE.
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from word clouds. Default is FALSE.
 #' @param max_words Maximum number of words shown in the single wordcloud. The complete frequency table remains available with return_data = TRUE. Default is 100.
 #' @param max_words_per_sender Maximum number of words shown per sender in comparison mode. The complete frequency table remains available with return_data = TRUE. Default is 20.
 #' @import ggplot2
-#' @importFrom anytime anytime
 #' @importFrom dplyr bind_rows
 #' @importFrom ggwordcloud geom_text_wordcloud_area
 #' @importFrom methods is
@@ -56,7 +55,10 @@ plot_wordcloud <- function(data,
   if (as.POSIXct(starttime,tz = "UTC") >= as.POSIXct(endtime,tz = "UTC")) stop("starttime has to be before endtime.")
 
   # font_size must be >= 1
-  if (font_size < 1) stop("Please provide a 'font_size' of >= 1.")
+  if (!is.numeric(font_size) || length(font_size) != 1L ||
+      !is.finite(font_size) || font_size < 1) {
+    stop("Please provide a finite 'font_size' of >= 1.", call. = FALSE)
+  }
 
   # min_occur must be >= 1
   if (min_occur < 1) stop("Please provide a 'min_occur' of >= 1.")
@@ -127,7 +129,7 @@ plot_wordcloud <- function(data,
     theme(plot.title = element_text(face = "bold", hjust = 0),
           plot.subtitle = element_text(colour = "grey35", hjust = 0),
           plot.caption = element_text(colour = "grey35", hjust = 0),
-          plot.margin = margin(18, 24, 16, 24),
+          plot.margin = margin(10, 12, 10, 12),
           legend.position = "none")
 
 
@@ -165,8 +167,8 @@ plot_wordcloud <- function(data,
     } else threshold_label
     # plotting basic wordcloud
     out <- ggplot(PlotWords, aes(label = tokens, size = freq)) +
-      geom_text_wordcloud_area(rm_outside = TRUE, colour = "#397A88") +
-      scale_size_area(max_size = font_size) +
+      wordcloud_panel(font_size, colour = "#397A88") +
+      scale_size_area(max_size = 10) +
       labs(title = "Words in the conversation", subtitle = time_label,
            caption = caption) +
       cloud_theme
@@ -212,7 +214,7 @@ plot_wordcloud <- function(data,
 
     PlotFrame <- FreqFrame[order(as.character(FreqFrame$sender), -FreqFrame$freq,
                                  as.character(FreqFrame$word)), , drop = FALSE]
-    rank <- ave(seq_len(nrow(PlotFrame)), as.character(PlotFrame$sender), FUN = seq_along)
+    rank <- stats::ave(seq_len(nrow(PlotFrame)), as.character(PlotFrame$sender), FUN = seq_along)
     PlotFrame <- PlotFrame[rank <= max_words_per_sender, , drop = FALSE]
     caption <- if (nrow(PlotFrame) < nrow(FreqFrame)) {
       paste0(threshold_label, "; top ", max_words_per_sender,
@@ -220,16 +222,16 @@ plot_wordcloud <- function(data,
     } else threshold_label
     # Plotting facetted plot
     out <- ggplot(PlotFrame, aes(label = word, size = freq, colour = sender)) +
-      geom_text_wordcloud_area() +
-      scale_size_area(max_size = font_size) +
+      wordcloud_panel(font_size) +
+      scale_size_area(max_size = 10) +
       scale_colour_manual(values = sender_palette) +
       labs(title = "Words by sender", subtitle = time_label,
            caption = caption) +
       cloud_theme +
       theme(strip.text = element_text(face = "bold", size = 11),
             strip.background = element_rect(fill = "grey95", colour = NA),
-            panel.spacing = unit(1, "cm")) +
-      facet_wrap(~sender, ncol = 2)
+            panel.spacing = unit(0.4, "cm")) +
+      facet_wrap(~sender, ncol = min(2L, length(unique(PlotFrame$sender))))
   }
 
   # returning data if desired
@@ -247,4 +249,44 @@ plot_wordcloud <- function(data,
     print(out)
     return(out)
   }
+}
+
+# Keep ggwordcloud's collision-aware packing and size the words for the panel it draws in.
+wordcloud_panel <- function(font_size, ...) {
+  cloud <- geom_text_wordcloud_area(..., rm_outside = TRUE, shape = "square",
+                                    area_corr = FALSE, grid_margin = 2, use_richtext = FALSE)
+  base_geom <- cloud$geom
+  cloud$geom <- ggproto("GeomWhatsRWordcloud", base_geom,
+    parameters = function(extra = FALSE) base_geom$parameters(extra),
+    draw_panel = function(data, panel_params, coord, ...) {
+      words <- base_geom$draw_panel(data, panel_params, coord, ...)
+      grid::gTree(words = words, relative_size = font_size / 10,
+                  cl = "whatsr_wordcloud_panel")
+    }
+  )
+  cloud
+}
+
+#' @export
+makeContent.whatsr_wordcloud_panel <- function(x) {
+  width <- grid::convertWidth(grid::unit(1, "npc"), "pt", valueOnly = TRUE)
+  height <- grid::convertHeight(grid::unit(1, "npc"), "pt", valueOnly = TRUE)
+  words <- x$words
+  if (!length(words$lab) || width <= 0 || height <= 0) return(x)
+
+  dimensions <- vapply(seq_along(words$lab), function(i) {
+    label <- grid::textGrob(words$lab[i], gp = grid::gpar(
+      fontsize = words$data$size[i] * .pt, fontfamily = words$data$family[i],
+      fontface = words$data$fontface[i]))
+    c(grid::convertWidth(grid::grobWidth(label), "pt", valueOnly = TRUE),
+      grid::convertHeight(grid::grobHeight(label), "pt", valueOnly = TRUE))
+  }, numeric(2))
+
+  # Budget space for word shapes and gaps, while keeping the longest word inside.
+  text_area <- sum((dimensions[1, ] + 4) * (dimensions[2, ] + 4))
+  scale <- min(x$relative_size * sqrt(0.24 * width * height / text_area),
+               0.86 * width / max(1, dimensions[1, ]),
+               0.36 * height / max(1, dimensions[2, ]))
+  words$data$size <- words$data$size * scale
+  grid::setChildren(x, grid::gList(words))
 }

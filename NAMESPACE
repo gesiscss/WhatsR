@@ -3,6 +3,7 @@
 S3method(print,whatsr_chat_summary)
 S3method("[",whatsr_token_summary)
 S3method(makeContent,whatsr_emoji_labels)
+S3method(makeContent,whatsr_wordcloud_panel)
 S3method(print,whatsr_token_summary)
 export(create_chatlog)
 export(download_emoji)

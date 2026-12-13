@@ -37,11 +37,11 @@ plot_wordcloud(
 
 \item{return_data}{If TRUE, returns the complete frequency table after stopword/min_occur filtering, including words omitted from the top-word display. Default is FALSE.}
 
-\item{font_size}{Size of the words in the wordcloud, passed to \code{\link[ggplot2]{scale_size_area}}. Default is 10, a good starting value is 0.0125 * number of messages in data frame.}
+\item{font_size}{Relative text size for the word cloud. The default of 10 fits the words to each panel. Smaller values give the layout more room between words.}
 
 \item{min_occur}{Sets the minimum frequency a token must occur in the chat for it to be included in the plot. Default is 5.}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from word clouds. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from word clouds. Default is FALSE.}
 
 \item{max_words}{Maximum number of words shown in the single wordcloud. The complete frequency table remains available with return_data = TRUE. Default is 100.}
 
