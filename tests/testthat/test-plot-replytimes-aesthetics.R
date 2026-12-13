@@ -21,7 +21,7 @@ test_that('reply heatmaps identify measure and preserve sparse hour centers', {
     p <- plot_replytimes(chat,plot='heatmap',type=type)
     expect_match(p$labels$title,if (type=='replytime') 'Reply' else 'Reaction')
     expect_equal(p$scales$get_scales('x')$breaks,seq(0,22,by=2))
-    expect_match(p$labels$caption,'Blank')
+    expect_null(p$labels$caption)
     expect_identical(p$scales$get_scales('fill')$name,'Median (minutes)')
     expect_gt(nrow(ggplot2::ggplot_build(p)$data[[1]]),0)
   }

@@ -33,7 +33,7 @@ plot_replytimes(
 
 \item{type}{If "replytime", plots display how much time it takes authors to reply to previous message, if "reactiontime", plots display how much time it takes for authors to get responded to.}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the data. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the data. Default is FALSE.}
 }
 \value{
 Plots for Replytimes or Reactiontimes of authors. Input will be ordered by TimeOrder column.

@@ -8,9 +8,8 @@
 #' @param aggregate_sessions If TRUE, concurrent messages of the same author are aggregated into one session. Default is TRUE.
 #' @param plot Type of plot to be returned, options are "box" and "heatmap".
 #' @param type If "replytime", plots display how much time it takes authors to reply to previous message, if "reactiontime", plots display how much time it takes for authors to get responded to.
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the data. Default is FALSE.
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the data. Default is FALSE.
 #' @import ggplot2
-#' @importFrom anytime anytime
 #' @importFrom data.table .I
 #' @importFrom data.table .N
 #' @importFrom data.table rleid
@@ -208,9 +207,9 @@ plot_replytimes <- function(data,
       Plottingframe <- Sessionframe[!is.na(Sessionframe$ReactionTime),]
 
       # Distribution of response times per person (logscale)
-      out <- ggplot(Plottingframe, aes(x = Sender, y = log(ReactionTime + 1), color = Sender)) +
-        geom_boxplot(width = 0.6, linewidth = 0.65) +
-        scale_color_manual(values = sender_palette) +
+      out <- ggplot(Plottingframe, aes(x = Sender, y = log(ReactionTime + 1), fill = Sender)) +
+        geom_boxplot(width = 0.6, linewidth = 0.65, colour = "black") +
+        scale_fill_manual(values = sender_palette) +
         coord_flip() +
         labs(title = "Time to reply by sender", subtitle = time_label,
              x = NULL, y = "log(minutes + 1)") +
@@ -224,9 +223,9 @@ plot_replytimes <- function(data,
       Plottingframe <- Sessionframe[!is.na(Sessionframe$RepliedToAfter),]
 
       # Distribution of responsetimes per person (logscale)
-      out <- ggplot(Plottingframe, aes(x = Sender, y = log(RepliedToAfter + 1), color = Sender)) +
-        geom_boxplot(width = 0.6, linewidth = 0.65) +
-        scale_color_manual(values = sender_palette) +
+      out <- ggplot(Plottingframe, aes(x = Sender, y = log(RepliedToAfter + 1), fill = Sender)) +
+        geom_boxplot(width = 0.6, linewidth = 0.65, colour = "black") +
+        scale_fill_manual(values = sender_palette) +
         coord_flip() +
         labs(title = "Time until response by sender", subtitle = time_label,
              x = NULL, y = "log(minutes + 1)") +
@@ -239,9 +238,10 @@ plot_replytimes <- function(data,
     NewFrame <- Sessionframe[c(1, 3, 6, 7)]
 
     # creating time data
-    NewFrame$hour <- as.POSIXlt(NewFrame$Endtime)$hour
-    NewFrame$year <- as.POSIXlt(NewFrame$Endtime)$year + 1900
-    NewFrame$day <- weekdays(as.POSIXlt(NewFrame$Endtime), abbreviate = FALSE)
+    utc <- as.POSIXlt(NewFrame$Endtime, tz = "UTC")
+    NewFrame$hour <- utc$hour
+    NewFrame$year <- utc$year + 1900
+    NewFrame$day <- chat_weekday(utc)
 
 
     # shaping dataframe
@@ -257,16 +257,7 @@ plot_replytimes <- function(data,
         summarise("Median Reply time" = median(RepliedToAfter, na.rm = TRUE), .groups = "drop")
     }
 
-    # factor ordering
-    weekdays <- rev(c("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"))
-    helperframe2$day <- as.factor(helperframe2$day)
-
-    if (sum(weekdays %in% levels(helperframe2$day)) == 7) {
-      helperframe2$day <- factor(helperframe2$day, levels = weekdays)
-    } else {
-      helperframe2$day <- factor(helperframe2$day, c(levels(helperframe2$day), weekdays[!weekdays %in% levels(helperframe2$day)]))
-      helperframe2$day <- factor(helperframe2$day, levels = weekdays)
-    }
+    helperframe2$day <- heatmap_weekday(helperframe2$day)
 
     if (type == "reactiontime") {
       title_string <- "Reaction time by weekday and hour"
@@ -278,16 +269,15 @@ plot_replytimes <- function(data,
     out <- ggplot(helperframe2, aes(hour, day)) +
       geom_tile(aes(fill = `Median Reply time`), colour = "white", linewidth = 0.2, width = 1) +
       labs(title = title_string, subtitle = time_label,
-           x = "Hour (UTC)", y = NULL,
-           caption = "Blank cells: no measured interval in the selected data") +
+           x = "Hour (UTC)", y = NULL) +
       scale_fill_viridis_c(name = "Median (minutes)", option = "D", na.value = "transparent") +
-      scale_y_discrete(drop = FALSE) +
+      scale_y_discrete(drop = FALSE, expand = expansion(add = 0.5)) +
+      coord_fixed() +
       plot_theme +
       theme(axis.ticks.x = element_blank(), legend.position = "bottom",
             legend.key.width = unit(2, "cm"), panel.grid = element_blank()) +
-      coord_equal() +
       scale_x_continuous(breaks = seq(0, 22, by = 2),
-                         limits = c(-0.5, 23.5),
+                         limits = c(-0.5, 23.5), expand = expansion(mult = 0),
                          labels = sprintf("%02d:00", seq(0, 22, by = 2)))
   }
 
