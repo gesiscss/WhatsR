@@ -906,14 +906,14 @@ test_that("Anoynmization & Consent", {
   # column names
   add_cols <- c("DateTime","Sender","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","TokCount","TimeOrder","DisplayOrder")
   expect_identical(sum(colnames(data_e_ios_24_TRUE_mismatch) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_e_android_24_TRUE_mismatch)  == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_e_ios_ampm_TRUE_mismatch)  == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_e_android_ampm_TRUE_mismatch)  == add_cols), as.integer(11))
+  expect_identical(sum(colnames(data_e_android_24_TRUE_mismatch) == add_cols), as.integer(11))
+  expect_identical(sum(colnames(data_e_ios_ampm_TRUE_mismatch) == add_cols), as.integer(11))
+  expect_identical(sum(colnames(data_e_android_ampm_TRUE_mismatch) == add_cols), as.integer(11))
 
-  expect_identical(sum(colnames(data_g_ios_24_TRUE_mismatch)  == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_g_android_24_TRUE_mismatch)  == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_g_ios_ampm_TRUE_mismatch)  == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_g_android_ampm_TRUE_mismatch)  == add_cols), as.integer(11))
+  expect_identical(sum(colnames(data_g_ios_24_TRUE_mismatch) == add_cols), as.integer(11))
+  expect_identical(sum(colnames(data_g_android_24_TRUE_mismatch) == add_cols), as.integer(11))
+  expect_identical(sum(colnames(data_g_ios_ampm_TRUE_mismatch) == add_cols), as.integer(11))
+  expect_identical(sum(colnames(data_g_android_ampm_TRUE_mismatch) == add_cols), as.integer(11))
 
 
 
@@ -959,14 +959,14 @@ test_that("Anoynmization & Consent", {
   # column names
   add_cols <- c("DateTime","Sender","Message","Flat","TokVec","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","TimeOrder","DisplayOrder")
   expect_identical(sum(colnames(data_e_ios_24_FALSE_mismatch) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_e_android_24_FALSE_mismatch)  == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_e_ios_ampm_FALSE_mismatch)  == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_e_android_ampm_FALSE_mismatch)  == add_cols), as.integer(15))
+  expect_identical(sum(colnames(data_e_android_24_FALSE_mismatch) == add_cols), as.integer(15))
+  expect_identical(sum(colnames(data_e_ios_ampm_FALSE_mismatch) == add_cols), as.integer(15))
+  expect_identical(sum(colnames(data_e_android_ampm_FALSE_mismatch) == add_cols), as.integer(15))
 
-  expect_identical(sum(colnames(data_g_ios_24_FALSE_mismatch)  == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_g_android_24_FALSE_mismatch)  == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_g_ios_ampm_FALSE_mismatch)  == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_g_android_ampm_FALSE_mismatch)  == add_cols), as.integer(15))
+  expect_identical(sum(colnames(data_g_ios_24_FALSE_mismatch) == add_cols), as.integer(15))
+  expect_identical(sum(colnames(data_g_android_24_FALSE_mismatch) == add_cols), as.integer(15))
+  expect_identical(sum(colnames(data_g_ios_ampm_FALSE_mismatch) == add_cols), as.integer(15))
+  expect_identical(sum(colnames(data_g_android_ampm_FALSE_mismatch) == add_cols), as.integer(15))
 
 
 })
@@ -990,7 +990,7 @@ test_that("tailoring function", {
   }
 
   data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"), anonymize = "add")
-  attributes(data) <- attributes(data)[-c(4)]
+  attr(data, "parsedAt") <- NULL
 
   tailored_data1 <- tailor_chat(data,
     names = c("Mallory", "Alice"),
@@ -1003,7 +1003,7 @@ test_that("tailoring function", {
   # saveRDS(tailored_data1,"TailoredData1.rds",version = 2)
 
   test <- readRDS(system.file("TailoredData1.rds", package = "WhatsR"))
-  expect_identical(tailored_data1,test)
+  expect_identical(tailored_data1, test)
 
   tailored_data2 <- tailor_chat(data,
     names = "Dave",
@@ -1016,7 +1016,7 @@ test_that("tailoring function", {
   # saveRDS(tailored_data2,"TailoredData2.rds",version = 2)
 
   test <- readRDS(system.file("TailoredData2.rds", package = "WhatsR"))
-  expect_identical(tailored_data2,test)
+  expect_identical(tailored_data2, test)
 
   tailored_data3 <- tailor_chat(data,
     names = "Dave",
