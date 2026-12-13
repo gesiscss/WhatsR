@@ -23,8 +23,10 @@ test_that("a selected emoji is found inside a multi-emoji message", {
   chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01 12:00", tz = "UTC"))
   chat$Emoji <- list(c("😀", "😀"))
   chat$EmojiDescriptions <- list(c("Grinning_Face", "Grinning_Face"))
-  result <- suppressWarnings(plot_emoji(chat, emoji_vec = "Grinning_Face", plot = "bar",
-                                        font_family = "sans", return_data = TRUE))
+  result <- with_emoji_device(
+    plot_emoji(chat, emoji_vec = "Grinning_Face", plot = "bar",
+               font_family = "sans", return_data = TRUE)
+  )
   expect_equal(result$Freq, 2)
 })
 
@@ -64,4 +66,18 @@ test_that("split emoji bars reject thresholds that remove every glyph", {
   chat$Emoji <- list("😀")
   chat$EmojiDescriptions <- list("Grinning_Face")
   expect_error(plot_emoji(chat, min_occur = 2, plot = "splitbar"), "No emoji available")
+})
+
+test_that("emoji date filters use inclusive UTC bounds and exclude selected system messages", {
+  chat <- data.frame(
+    Sender = c("Alice", "Bob", "WhatsApp System Message", "Alice"),
+    DateTime = as.POSIXct("2024-01-01 01:00", tz = "UTC") + c(0, 60, 60, 120)
+  )
+  chat$Emoji <- rep(list("\U0001f600"), 4)
+  chat$EmojiDescriptions <- rep(list("Grinning_Face"), 4)
+  result <- plot_emoji(chat, names = unique(chat$Sender),
+    starttime = "2024-01-01 01:01", endtime = "2024-01-01 01:02",
+    exclude_sm = TRUE, plot = "cumsum", return_data = TRUE)
+  expect_equal(as.character(result$Sender), c("Bob", "Alice"))
+  expect_equal(result$Date, chat$DateTime[c(2L, 4L)])
 })

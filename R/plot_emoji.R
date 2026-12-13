@@ -2,22 +2,21 @@
 #' @description Plots four different types of graphs for the emoji contained in a parsed 'WhatsApp' chat log. Returns dataframe used for plotting if desired.
 #' @param data A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}}.
 #' @param names A vector of author names that the plots will be restricted to.
-#' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[anytime]{anytime}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[anytime]{anytime}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
+#' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
+#' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param min_occur Minimum number of occurrences for emoji to be included in the plots. Default is 1.
 #' @param return_data If TRUE, returns the subsetted data frame used for plotting. Default is FALSE.
 #' @param emoji_vec A vector of emoji that the visualizations and data will be restricted to.
 #' @param plot The type of plot that should be returned. Options are "heatmap", "cumsum", "bar" and "splitbar".
-#' @param emoji_size Determines the size of the emoji displayed on top of bars for "bar"; the crowded splitbar uses a compact legend instead. Default is 10.
+#' @param emoji_size Maximum glyph size for the "bar" and "splitbar" plots in millimetres. Glyphs shrink to fit the available space. Default is 10.
 #' @param font_family Character string for indicating font family used to plot_emoji. Fonts might need to be installed manually, see \code{\link[extrafont]{font_import}}.
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
-#' @param max_categories Maximum number of individually named emoji types in the splitbar plot. Remaining types appear as "Other"; return_data still contains every qualifying emoji. Default is 8.
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
+#' @param max_categories Compatibility alias for top. Supply at most one of these arguments.
+#' @param top Positive whole number of categories to show in the splitbar, ranked by total occurrences across selected senders. The default, NULL, adds no cap. Cannot be combined with min_occur greater than 1. The returned counts include all categories when top is used.
 #' @import ggplot2 ragg
-#' @importFrom anytime anytime
 #' @importFrom dplyr group_by
 #' @importFrom dplyr summarise
 #' @importFrom dplyr %>%
-#' @importFrom mgsub mgsub
 #' @importFrom methods is
 #' @importFrom utils read.csv
 #' @export
@@ -47,11 +46,14 @@ plot_emoji <- function(data,
                        emoji_size = 10,
                        font_family = "Noto Color Emoji",
                        exclude_sm = FALSE,
-                       max_categories = 8) {
+                       max_categories = NULL,
+                       top = NULL) {
 
 
   # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
   Date <- Sender <- day <- hour <- `Number of Emoji` <- ave <- total <- Var1 <- Freq <- n <- emoji <- Emoji <- Glyph <-  NULL
+
+  SplitX <- NULL
 
   # catching bad params
 
@@ -61,17 +63,8 @@ plot_emoji <- function(data,
   sender_levels <- sort(unique(as.character(data$Sender)))
   sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
-  # start- and endtime are convertable to POSIXct
-  if (is.character(starttime) == FALSE | is.na(anytime(starttime, asUTC=TRUE,tz="UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by anytime().")
-  if (is.character(endtime) == FALSE | is.na(anytime(endtime, asUTC=TRUE,tz="UTC"))) stop("endtime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by anytime().")
-  if (anytime(starttime, asUTC=TRUE,tz="UTC") >= anytime(endtime, asUTC=TRUE,tz="UTC")) stop("starttime has to be before endtime.")
-
   # min_occur needs to be 1 or bigger
   if (min_occur < 1) stop("Please provide a min_occur of >= 1.")
-  if (!is.numeric(max_categories) || length(max_categories) != 1 || is.na(max_categories) ||
-      !is.finite(max_categories) || max_categories < 1 || max_categories != floor(max_categories)) {
-    stop("max_categories must be a positive whole number.", call. = FALSE)
-  }
 
   # return_data must be bool
   if (!is.logical(return_data)) stop("return_data has to be either TRUE or FALSE.")
@@ -81,9 +74,15 @@ plot_emoji <- function(data,
 
   # plot must be one of the the preset options
   if (any(!plot %in% c("heatmap", "cumsum", "bar", "splitbar"))) stop("The plot type has to be heatmap, cumsum, bar or splitbar.")
+  top <- splitbar_top(plot, min_occur, max_categories, top)
 
-  # exclude_sm must be bool
-  if (!is.logical(exclude_sm)) stop("exclude_sm has to be either TRUE or FALSE.")
+  chat_dates <- data$DateTime
+  data <- filter_chat_rows(data, names, starttime, endtime, exclude_sm)
+  if (!nrow(data)) stop("No messages available for emoji plotting after filtering.", call. = FALSE)
+  chat_range <- range(as.POSIXct(chat_dates), na.rm = TRUE)
+  attr(chat_range, "tzone") <- "UTC"
+  starttime <- max(chat_range[1L], as.POSIXct(starttime, tz = "UTC"))
+  endtime <- min(chat_range[2L], as.POSIXct(endtime, tz = "UTC"))
 
   # switching off dplyr warning
   old_summarise_inform <- getOption("dplyr.summarise.inform")
@@ -99,44 +98,6 @@ plot_emoji <- function(data,
   # absolutely ensure deduplication
   Dictionary <- Dictionary[!duplicated(Dictionary$Desc),]
 
-  # setting starttime
-  if (as.POSIXct(starttime,tz="UTC") <= min(data$DateTime)) {
-    starttime <- min(data$DateTime)
-  } else {
-    starttime <- as.POSIXct(starttime,tz="UTC")
-  }
-
-  # setting endtime
-  if (as.POSIXct(endtime,tz="UTC") >= max(data$DateTime)) {
-    endtime <- max(anytime(data$DateTime, asUTC=TRUE,tz="UTC"))
-  } else {
-    endtime <- as.POSIXct(endtime,tz="UTC")
-  }
-
-  # setting names argument
-  if (length(names) == 1 && names == "all") {
-
-    if (exclude_sm == TRUE) {
-
-      # All names in the dataframe except System Messages
-      names = unique(data$Sender)[unique(data$Sender) != "WhatsApp System Message"]
-
-      # dropping empty levels
-      if (is.factor(names)) {names <- droplevels(names)}
-
-
-    } else {
-
-      # including system messages
-      names = unique(data$Sender)
-
-    }
-
-  }
-
-  # limiting data to time and namescope
-  data <- data[is.element(data$Sender,names) & data$DateTime >= starttime & data$DateTime <= endtime,]
-  if (nrow(data) == 0) stop("No messages available for emoji plotting after filtering.", call. = FALSE)
   time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
                        format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
   plot_theme <- theme_minimal(base_size = 12) +
@@ -183,9 +144,10 @@ plot_emoji <- function(data,
   NewFrame <- cbind.data.frame(NewDates,NewSender,NewEmoji)
 
   # creating time data
-  NewFrame$hour <- as.POSIXlt(NewFrame$NewDates,tz = "UTC")$hour
-  NewFrame$year <- as.POSIXlt(NewFrame$NewDates,tz = "UTC")$year + 1900
-  NewFrame$day <- weekdays(as.POSIXlt(NewFrame$NewDates,tz = "UTC"), abbreviate = FALSE)
+  utc <- as.POSIXlt(NewFrame$NewDates, tz = "UTC")
+  NewFrame$hour <- utc$hour
+  NewFrame$year <- utc$year + 1900
+  NewFrame$day <- chat_weekday(utc)
 
   # setting correct emoji_vec
   if (length(emoji_vec) == 1 && emoji_vec == "all") {
@@ -209,41 +171,21 @@ plot_emoji <- function(data,
       group_by(day, hour) %>%
       summarise("Number of Emoji" = n())
 
-    # factor ordering
-    weekdays <- rev(c("Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"))
-
-    # translate to english for better compatibility
-    helperframe2$day <- mgsub(helperframe2$day,
-                              pattern = c("Sonntag","Samstag","Freitag","Donnerstag","Mittwoch","Dienstag","Montag"),
-                              replacement = weekdays)
-
-    helperframe2$day <- as.factor(helperframe2$day)
-
-    if (sum(weekdays %in% levels(helperframe2$day)) == 7) {
-
-      helperframe2$day <- factor(helperframe2$day, levels = weekdays)
-
-    } else {
-
-      helperframe2$day <- factor(helperframe2$day,c(levels(helperframe2$day),weekdays[!weekdays %in% levels(helperframe2$day)]))
-      helperframe2$day <- factor(helperframe2$day, levels = weekdays)
-
-    }
+    helperframe2$day <- heatmap_weekday(helperframe2$day)
 
     # plotting Heatmap
     out <- ggplot(helperframe2, aes(hour, day)) +
       geom_tile(aes(fill = `Number of Emoji`), colour = "white", linewidth = 0.2, width = 1) +
       labs(title = "Emoji by weekday and hour", subtitle = time_label,
-           x = "Hour (UTC)", y = NULL,
-           caption = "Blank cells: no emoji in the selected data") +
+           x = "Hour (UTC)", y = NULL) +
       scale_fill_viridis_c(name = "Emoji", option = "D") +
-      scale_y_discrete(drop = FALSE) +
+      scale_y_discrete(drop = FALSE, expand = expansion(add = 0.5)) +
+      coord_fixed() +
       plot_theme +
       theme(axis.ticks.x = element_blank(), legend.position = "bottom",
             legend.key.width = unit(2, "cm"), panel.grid = element_blank()) +
-      coord_equal() +
       scale_x_continuous(breaks = seq(0, 22, by = 2),
-        limits = c(-0.5, 23.5),
+        limits = c(-0.5, 23.5), expand = expansion(mult = 0),
         labels = sprintf("%02d:00", seq(0, 22, by = 2)))
 
     if (return_data == TRUE) {
@@ -319,13 +261,20 @@ plot_emoji <- function(data,
     df$Glyph <- sapply(gsub("Emoji_","",df$Emoji), function(x){Dictionary[x == Dictionary$Desc,]$R.native})
 
     # Visualizig the distribution of emoji and putting the emoji on top of the bars
+    bar_time_label <- if (starttime == endtime) {
+      format(starttime, "%Y-%m-%d %H:%M UTC", tz = "UTC")
+    } else {
+      sub(" to ", "\n to ", time_label, fixed = TRUE)
+    }
     out <- ggplot(df, aes(x = stats::reorder(Emoji, Freq), y = Freq)) +
       geom_col(fill = "#397A88", width = 0.72) +
-      geom_text(aes(label = Glyph), family = font_family, size = emoji_size,
-                hjust = -0.15, show.legend = FALSE) +
-      coord_flip(clip = "off") +
+      layer(geom = GeomWhatsREmoji, stat = "identity", position = "identity",
+            mapping = aes(label = Glyph), show.legend = FALSE,
+            params = list(family = font_family, size = emoji_size, hjust = 0)) +
+      coord_flip() +
+      scale_x_discrete(breaks = NULL) +
       scale_y_continuous(expand = expansion(mult = c(0, 0.18))) +
-      labs(title = "Emoji frequency", subtitle = time_label,
+      labs(title = "Emoji frequency", subtitle = bar_time_label,
            x = NULL, y = "Occurrences") +
       plot_theme +
       theme(panel.grid.major.y = element_blank(), legend.position = "none")
@@ -353,56 +302,23 @@ plot_emoji <- function(data,
     # renaming to fix plot legend
     names(SumFrame)[1:2] <- c("Sender","Emoji")
 
-    # Adding HTML to SumFrame
-    indicator <- NULL
-
-    for (i in seq_along(SumFrame$Emoji)) {
-
-      indicator[i] <- which(Dictionary$Desc == gsub("Emoji_","",SumFrame$Emoji[i]))
-
-    }
-
-    # TODO: When we have an unequal amount of bars per person, the bar width for one person can get mangled up
-    # retranslating emoji to description
-    SumFrame$Glyph <- sapply(gsub("Emoji_","",SumFrame$Emoji), function(x){Dictionary[x == Dictionary$Desc,]$R.native})
-
-    # Keep the detailed return_data; only the crowded display is condensed.
-    totals <- stats::aggregate(n ~ Emoji, SumFrame, sum)
-    top <- as.character(totals$Emoji[order(-totals$n, as.character(totals$Emoji))])
-    top <- top[seq_len(min(length(top), max_categories))]
-    other_count <- nrow(totals) - length(top)
-    PlotFrame <- data.frame(Sender = as.character(SumFrame$Sender),
-      Emoji = ifelse(as.character(SumFrame$Emoji) %in% top, as.character(SumFrame$Emoji), "Other"),
-      n = SumFrame$n, stringsAsFactors = FALSE)
-    PlotFrame <- stats::aggregate(n ~ Sender + Emoji, PlotFrame, sum)
-    PlotFrame$Emoji <- factor(PlotFrame$Emoji, levels = c(top, if (other_count > 0) "Other"))
-    glyph <- as.character(SumFrame$Glyph[match(top, as.character(SumFrame$Emoji))])
-    descriptions <- gsub("_", " ", top)
-    descriptions <- ifelse(nchar(descriptions) > 32,
-                           paste0(substr(descriptions, 1, 29), "..."), descriptions)
-    legend_labels <- c(paste(glyph, descriptions),
-                       if (other_count > 0) sprintf("Other (%d types)", other_count))
-    palette <- stats::setNames(grDevices::hcl.colors(length(top), "Dark 3"), top)
-    if (other_count > 0) palette <- c(palette, Other = "#C8CDD0")
-    caption <- if (other_count > 0) {
-      sprintf("Top %d emoji types; Other combines %d types. Full counts: return_data=TRUE.",
-              length(top), other_count)
-    } else "All qualifying emoji types shown."
-
-    out <- ggplot(PlotFrame, aes(x = Sender, y = n, fill = Emoji)) +
-      geom_col(width = 0.72) +
-      coord_flip() +
-      scale_fill_manual(name = "Emoji", values = palette,
-                        breaks = levels(PlotFrame$Emoji), labels = legend_labels) +
-      labs(title = "Emoji by sender", subtitle = time_label,
-           x = NULL, y = "Occurrences", caption = caption) +
+    SumFrame$Glyph <- Dictionary$R.native[match(gsub("Emoji_", "", SumFrame$Emoji),
+                                               Dictionary$Desc)]
+    layout <- splitbar_layout(SumFrame, "Emoji", "n", top)
+    out <- ggplot(layout$data, aes(x = SplitX, y = n, fill = Emoji)) +
+      geom_col(width = layout$width, position = "identity") +
+      splitbar_sender_scale(layout) +
       plot_theme +
-      guides(fill = guide_legend(ncol = 2, byrow = TRUE)) +
-      theme(panel.grid.major.y = element_blank(), legend.position = "bottom")
+      layer(geom = GeomWhatsREmoji, stat = "identity", position = "identity",
+            mapping = aes(label = Glyph), show.legend = FALSE,
+            params = list(family = font_family, size = emoji_size, hjust = 0.5,
+                          vjust = 0, slot_width = layout$width)) +
+      scale_y_continuous(expand = expansion(mult = c(0, 0.18))) +
+      theme(legend.position = "none") +
+      labs(title = "Emoji by sender", subtitle = time_label, x = "Sender",
+           y = "Occurrences", fill = "Emoji")
+    print(out)
 
-
-
-    # return data
     if (return_data == TRUE) {
 
       # returning
@@ -412,4 +328,48 @@ plot_emoji <- function(data,
 
   }
 
+}
+
+# Fit glyphs at draw time so a resized graphics device uses its current panel size.
+GeomWhatsREmoji <- ggproto("GeomWhatsREmoji", GeomText,
+  parameters = function(extra = FALSE) c(GeomText$parameters(extra), "slot_width"),
+  draw_panel = function(data, panel_params, coord, slot_width = NULL, ...) {
+    labels <- GeomText$draw_panel(data, panel_params, coord, ...)
+    if (!is.null(slot_width)) {
+      slot_width <- diff(coord$transform(data.frame(x = c(1, 1 + slot_width)), panel_params)$x)
+    }
+    grid::gTree(children = grid::gList(labels), slot_width = slot_width,
+                cl = "whatsr_emoji_labels")
+  }
+)
+
+#' @importFrom grid makeContent
+#' @export
+makeContent.whatsr_emoji_labels <- function(x) {
+  labels <- x$children[[1L]]
+  if (!length(labels$label)) return(x)
+
+  panel_height <- grid::convertHeight(grid::unit(1, "npc"), "pt", valueOnly = TRUE)
+  panel_width <- grid::convertWidth(grid::unit(1, "npc"), "pt", valueOnly = TRUE)
+  if (is.null(x$slot_width)) {
+    row_height <- panel_height / (length(labels$label) + 0.2)
+    gap <- min(4, row_height / 8, panel_width / 40)
+    labels$x <- labels$x + grid::unit(gap, "pt")
+    available <- panel_width - max(grid::convertX(labels$x, "pt", valueOnly = TRUE)) - gap
+    labels$gp$fontsize <- pmin(labels$gp$fontsize, 0.7 * row_height)
+  } else {
+    available <- 0.88 * panel_width * x$slot_width
+    gap <- min(4, available / 5)
+    labels$y <- labels$y + grid::unit(gap, "pt")
+    headroom <- panel_height - max(grid::convertY(labels$y, "pt", valueOnly = TRUE)) - gap
+    labels$gp$fontsize <- pmin(labels$gp$fontsize, max(0, headroom))
+  }
+  # Measure glyphs independently of their positions to cap the font size by width.
+  glyph_widths <- vapply(seq_along(labels$label), function(i) {
+    glyph <- grid::textGrob(labels$label[i], gp = grid::gpar(
+      fontsize = labels$gp$fontsize[i], fontfamily = labels$gp$fontfamily[i]))
+    grid::convertWidth(grid::grobWidth(glyph), "pt", valueOnly = TRUE)
+  }, numeric(1))
+  labels$gp$fontsize <- labels$gp$fontsize * min(1, max(0, available) / max(1, glyph_widths))
+  grid::setChildren(x, grid::gList(labels))
 }

@@ -22,7 +22,7 @@ test_that("media heatmap preserves sparse observations with aligned ticks", {
   chat <- data.frame(Sender="Alice",DateTime=as.POSIXct("2024-01-01 12:00",tz="UTC"),Media="a.jpg")
   p <- plot_media(chat,plot="heatmap")
   expect_equal(p$scales$get_scales("x")$breaks,seq(0,22,by=2))
-  expect_match(p$labels$caption,"Blank")
+  expect_null(p$labels$caption)
   expect_equal(nrow(ggplot2::ggplot_build(p)$data[[1]]),1)
   expect_equal(plot_media(chat,plot="heatmap",return_data=TRUE)[["Number of Media files"]],1)
 })

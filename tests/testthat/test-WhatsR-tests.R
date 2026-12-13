@@ -1029,7 +1029,7 @@ test_that("tailoring function", {
   # saveRDS(tailored_data3,"TailoredData3.rds",version = 2)
 
   test <- readRDS(system.file("TailoredData3.rds", package = "WhatsR"))
-  expect_identical(tailored_data3,test)
+  expect_identical(tailored_data3, test)
 
   tailored_data4 <- tailor_chat(data,
     names = "all",
@@ -1042,7 +1042,7 @@ test_that("tailoring function", {
   # saveRDS(tailored_data4,"TailoredData4.rds",version = 2)
 
   test <- readRDS(system.file("TailoredData4.rds", package = "WhatsR"))
-  expect_identical(tailored_data4,test)
+  expect_identical(tailored_data4, test)
 })
 
 
@@ -1053,120 +1053,78 @@ test_that("tailoring function", {
 # # This should be unproblematic in actual use though
 # See: https://github.com/REditorSupport/vscode-R/issues/293
 test_that("Plotting Emoji", {
+  with_emoji_device({
+    data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
 
-  # use ragg to plot emoji
-  require(ragg)
+    test_emoji1 <- plot_emoji(data,
+                              names = "all",
+                              emoji_vec = "all",
+                              plot = "bar",
+                              emoji_size = 10,
+                              font_family = "Times", # "Times" on Windows
+                              return_data = TRUE,
+                              exclude_sm = TRUE
+    )
 
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
+    # generate and write file [Use this to recreate test files when parse_chat() changed]
+    #saveRDS(test_emoji1,"test_emoji1.rds",version = 2)
 
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
+    test <- readRDS(system.file("test_emoji1.rds", package = "WhatsR"))
+    expect_identical(test_emoji1, test)
 
+    test_emoji2 <- plot_emoji(data,
+                              names = "all",
+                              emoji_vec = "all",
+                              plot = "cumsum",
+                              emoji_size = 10,
+                              font_family = "Times", # "Times" on Windows
+                              return_data = TRUE,
+                              exclude_sm = TRUE
+    )
 
-  data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+    # generate and write file [Use this to recreate test files when parse_chat() changed]
+    #saveRDS(test_emoji2,"test_emoji2.rds",version = 2)
 
-  # using agg to plot emoji
-  agg_png(tempfile(), width = 800, height = 600, res = 150)
+    test <- readRDS(system.file("test_emoji2.rds", package = "WhatsR"))
+    expect_identical(test_emoji2, test)
 
-  test_emoji1 <- plot_emoji(data,
-                            names = "all",
-                            emoji_vec = "all",
-                            plot = "bar",
-                            emoji_size = 10,
-                            font_family = "Times", # "Times" on Windows
-                            return_data = TRUE,
-                            exclude_sm = TRUE
-  )
+    test_emoji3 <- plot_emoji(data,
+                              names = "all",
+                              min_occur = 1,
+                              return_data = TRUE,
+                              emoji_vec = c("Grinning_Face_with_Smiling_Eyes"),
+                              plot = "heatmap",
+                              emoji_size = 10,
+                              font_family = "Times", # "Times" on Windows
+                              exclude_sm = TRUE
+    )
 
-  # Close the AGG device
-  dev.off()
+    # generate and write file [Use this to recreate test files when parse_chat() changed]
+    #saveRDS(test_emoji3,"test_emoji3.rds",version = 2)
 
-  # generate and write file [Use this to recreate test files when parse_chat() changed]
-  #saveRDS(test_emoji1,"test_emoji1.rds",version = 2)
+    test <- readRDS(system.file("test_emoji3.rds", package = "WhatsR"))
+    expect_identical(test_emoji3, test)
 
-  test <- readRDS(system.file("test_emoji1.rds", package = "WhatsR"))
-  suppressWarnings(expect_identical(test_emoji1, test))
+    test_emoji4 <- plot_emoji(data,
+                              names = "all",
+                              # starttime=,
+                              # endtime=,
+                              min_occur = 1,
+                              return_data = TRUE,
+                              emoji_vec = c("Grinning_Face_with_Smiling_Eyes"),
+                              plot = "bar",
+                              emoji_size = 10,
+                              font_family = "Times", # "Times" on Windows
+                              exclude_sm = TRUE
+    )
 
-  # using agg to plot emoji
-  agg_png(tempfile(), width = 800, height = 600, res = 150)
+    # generate and write file [Use this to recreate test files when parse_chat() changed]
+    #saveRDS(test_emoji4,"test_emoji4.rds",version = 2)
 
-  test_emoji2 <- plot_emoji(data,
-                            names = "all",
-                            emoji_vec = "all",
-                            plot = "cumsum",
-                            emoji_size = 10,
-                            font_family = "Times", # "Times" on Windows
-                            return_data = TRUE,
-                            exclude_sm = TRUE
-  )
-
-  # Close the AGG device
-  dev.off()
-
-  # generate and write file [Use this to recreate test files when parse_chat() changed]
-  #saveRDS(test_emoji2,"test_emoji2.rds",version = 2)
-
-  test <- readRDS(system.file("test_emoji2.rds", package = "WhatsR"))
-  expect_identical(test_emoji2, test)
-
-  # using agg to plot emoji
-  agg_png(tempfile(), width = 800, height = 600, res = 150)
-
-  test_emoji3 <- plot_emoji(data,
-                            names = "all",
-                            min_occur = 1,
-                            return_data = TRUE,
-                            emoji_vec = c("Grinning_Face_with_Smiling_Eyes"),
-                            plot = "heatmap",
-                            emoji_size = 10,
-                            font_family = "Times", # "Times" on Windows
-                            exclude_sm = TRUE
-  )
-
-  # Close the AGG device
-  dev.off()
-
-  # generate and write file [Use this to recreate test files when parse_chat() changed]
-  #saveRDS(test_emoji3,"test_emoji3.rds",version = 2)
-
-  test <- readRDS(system.file("test_emoji3.rds", package = "WhatsR"))
-  expect_identical(test_emoji3, test)
-
-  # using agg to plot emoji
-  agg_png(tempfile(), width = 800, height = 600, res = 150)
-
-  test_emoji4 <- plot_emoji(data,
-                            names = "all",
-                            # starttime=,
-                            # endtime=,
-                            min_occur = 1,
-                            return_data = TRUE,
-                            emoji_vec = c("Grinning_Face_with_Smiling_Eyes"),
-                            plot = "bar",
-                            emoji_size = 10,
-                            font_family = "Times", # "Times" on Windows
-                            exclude_sm = TRUE
-  )
-
-  # Close the AGG device
-  dev.off()
-
-  # generate and write file [Use this to recreate test files when parse_chat() changed]
-  #saveRDS(test_emoji4,"test_emoji4.rds",version = 2)
-
-  test <- readRDS(system.file("test_emoji4.rds", package = "WhatsR"))
-  expect_identical(test_emoji4, test)
-
+    test <- readRDS(system.file("test_emoji4.rds", package = "WhatsR"))
+    expect_identical(test_emoji4, test)
+  })
 })
-
 
 test_that("Plotting Links", {
 
@@ -1306,7 +1264,7 @@ test_that("Plotting Media", {
     names = "all",
     starttime = "1960-01-01 00:00",
     endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
-    use_filetype = FALSE,
+    use_filetype = TRUE,
     min_occur = 1,
     return_data = TRUE,
     media_vec = "all",
@@ -1314,11 +1272,9 @@ test_that("Plotting Media", {
     exclude_sm = TRUE
   )
 
-  # generate and write file [Use this to recreate test files when parse_chat() changed]
-  #saveRDS(test_media2,"test_media2.rds",version = 2)
-
-  test <- readRDS(system.file("test_media2.rds", package = "WhatsR"))
-  expect_identical(test_media2, test)
+  expect_identical(as.character(test_media2$Media), "opus")
+  expect_identical(test_media2$Sender, "Alice")
+  expect_equal(test_media2$Frequency, 1)
 
   test_media3 <- plot_media(data,
     names = "all",

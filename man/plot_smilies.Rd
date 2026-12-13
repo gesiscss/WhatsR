@@ -13,7 +13,9 @@ plot_smilies(
   return_data = FALSE,
   smilie_vec = "all",
   plot = "bar",
-  exclude_sm = FALSE
+  exclude_sm = FALSE,
+  max_categories = NULL,
+  top = NULL
 )
 }
 \arguments{
@@ -33,7 +35,11 @@ plot_smilies(
 
 \item{plot}{The type of plot that should be returned. Options are "heatmap", "cumsum", "bar" and "splitbar".}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the data. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the data. Default is FALSE.}
+
+\item{max_categories}{Compatibility alias for top. Supply at most one of these arguments.}
+
+\item{top}{Positive whole number of categories to show in the splitbar, ranked by total occurrences across selected senders. The default, NULL, adds no cap. Cannot be combined with min_occur greater than 1. The returned counts include all categories when top is used.}
 }
 \value{
 Plots for distribution of smilies in 'WhatsApp' chats

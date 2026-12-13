@@ -56,3 +56,23 @@ test_that("split media bars reject thresholds that remove every attachment", {
   chat <- data.frame(Sender = "Alice", DateTime = as.POSIXct("2024-01-01", tz = "UTC"), Media = "a.jpg")
   expect_error(plot_media(chat, min_occur = 2, plot = "splitbar"), "No media available")
 })
+
+test_that("every media view works with extensions and the legacy flag cannot expose filenames", {
+  chat <- data.frame(
+    Sender = c("Alice", "Bob", "Alice"),
+    DateTime = as.POSIXct("2024-01-01 12:00", tz = "UTC") + 0:2,
+    Media = c("private.photo.JPG", "private.video.mp4", "jpg")
+  )
+
+  for (mode in c("bar", "splitbar", "cumsum", "heatmap")) {
+    expected <- plot_media(chat, plot = mode, return_data = TRUE)
+    expect_warning(
+      legacy <- plot_media(chat, plot = mode, return_data = TRUE, use_filetype = FALSE),
+      "always use file extensions"
+    )
+    expect_identical(legacy, expected)
+    if (mode != "heatmap") {
+      expect_setequal(as.character(legacy$Media), c("jpg", "mp4"))
+    }
+  }
+})

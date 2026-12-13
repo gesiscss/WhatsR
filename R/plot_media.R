@@ -1,21 +1,22 @@
 #' @title Visualizing media files in 'WhatsApp' chat logs if chats were exported with media files
 #' @description Creates summary data frames or visualizations of sent media files or file types
-#' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}} and was exported usng the "with media" option.
+#' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}} and was exported using the "with media" option.
 #' @param names A vector of author names that the plots will be restricted to.
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param use_filetype If TRUE, shortens sent file attachments to file types.
+#' @param use_filetype Compatibility argument. Attachments are always grouped by file extension.
+#'   Passing FALSE issues a warning.
 #' @param min_occur The minimum number of occurrences a media (type) has to have to be included in the visualization. Default is 1.
 #' @param return_data If TRUE, returns the subset data frame. Default is FALSE.
-#' @param media_vec A vector of media (types) that the visualizations will be restricted to.
+#' @param media_vec File extensions to include, or "all". Legacy filename selectors are matched by their extension.
 #' @param plot The type of plot that should be returned Options include "heatmap", "cumsum", "bar" and "splitbar".
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
+#' @param max_categories Compatibility alias for top. Supply at most one of these arguments.
+#' @param top Positive whole number of categories to show in the splitbar, ranked by total occurrences across selected senders. The default, NULL, adds no cap. Cannot be combined with min_occur greater than 1. The returned counts include all categories when top is used.
 #' @import ggplot2
-#' @importFrom anytime anytime
 #' @importFrom dplyr %>%
 #' @importFrom dplyr group_by
 #' @importFrom dplyr summarise
-#' @importFrom stringi stri_extract_all
 #' @importFrom methods is
 #' @export
 #' @return Plots and/or the subset data frame based on author names, datetime and media (type) occurrence
@@ -33,25 +34,21 @@ plot_media <- function(data,
                        return_data = FALSE,
                        media_vec = "all",
                        plot = "bar",
-                       exclude_sm = FALSE) {
+                       exclude_sm = FALSE,
+                       max_categories = NULL,
+                       top = NULL) {
 
   # First of all, we assign local variables with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
-  defaultW <- Dates <- Sender <- Media <- Frequency <- day <- hour <- n <- `Number of Media files` <- ave <- total <- Var1 <- Freq.Freq <- n <- NULL
+  defaultW <- Dates <- Sender <- Media <- NewSender <- NewMedia <- Frequency <- day <- hour <- n <- `Number of Media files` <- ave <- total <- Var1 <- Freq.Freq <- n <- NULL
 
-  # defining function to shorten media files to filetypes
-  if (use_filetype == TRUE) {
-
-    # function for shortening filenames to filetypes
-    shortener <- function(x) {
-      stri_extract_all(unlist(x), regex = "[^.]+$", simplify = FALSE)}
-
-    }
+  SplitX <- NULL
 
   # catching bad params
 
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
   if (nrow(data) == 0) stop("No messages available for media plotting.", call. = FALSE)
+  if (!"Media" %in% names(data)) stop("'data' must contain a Media column.", call. = FALSE)
   sender_levels <- sort(unique(as.character(data$Sender)))
   sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
@@ -66,19 +63,30 @@ plot_media <- function(data,
   # return_data must be bool
   if (!is.logical(return_data)) stop("return_data has to be either TRUE or FALSE.")
 
-  # Validate against the same representation used for plotting.
-  available_media <- unlist(data$Media)
-  if (use_filetype == TRUE) available_media <- c(available_media, trimws(unlist(shortener(data$Media))))
-  if (!("all" %in% media_vec) & any(!media_vec %in% available_media)) stop("media_vec has to either be \"all\" or a vector of available media types or filenames.")
+  if (!is.logical(use_filetype) || length(use_filetype) != 1L || is.na(use_filetype)) {
+    stop("use_filetype has to be either TRUE or FALSE.", call. = FALSE)
+  }
+  if (!use_filetype) {
+    warning("use_filetype = FALSE is deprecated; media plots always use file extensions.",
+            call. = FALSE)
+  }
+
+  all_media <- identical(media_vec, "all")
+  if (!all_media) {
+    media_vec <- media_plot_extensions(media_vec)
+    available_media <- media_plot_extensions(unlist(data$Media))
+    if (anyNA(media_vec) || any(!media_vec %in% available_media)) {
+      stop('media_vec must be "all" or select available media types.', call. = FALSE)
+    }
+  }
 
   # plot must be one of the the preset options
   if (any(!plot %in% c("heatmap", "cumsum", "bar", "splitbar"))) stop("The plot type has to be heatmap, cumsum, bar or splitbar.")
+  top <- splitbar_top(plot, min_occur, max_categories, top)
+
 
   # exclude_sm must be bool
   if (!is.logical(exclude_sm)) stop("exclude_sm has to be either TRUE or FALSE.")
-
-  # use_filetype must be bool
-  if (!is.logical(use_filetype)) stop("use_filetype has to be either TRUE or FALSE.")
 
   # setting starttime
   if (as.POSIXct(starttime,tz = "UTC") <= min(data$DateTime)) {
@@ -120,51 +128,27 @@ plot_media <- function(data,
           plot.subtitle = element_text(colour = "grey35"),
           panel.grid.minor = element_blank())
 
-  # Count nonmissing attachments per message to keep flattened values aligned.
-  NoElements <- vapply(data$Media, function(x) sum(!is.na(x)), integer(1))
-
-  # Media
-  UnlistedMedia <- unlist(data$Media)
-  NewMedia <- UnlistedMedia[!is.na(UnlistedMedia)]
-
-  # Senders
-  NewSender <- list()
-
-  for (i in seq_along(data$Sender)) {
-    NewSender[[i]] <- rep(data$Sender[i], NoElements[i])
-  }
-
-  NewSender <- unlist(NewSender)
-
-  # New Dates
-  NewDates <- list()
-
-  for (i in seq_along(data$DateTime)) {
-    NewDates[[i]] <- rep(data$DateTime[i], NoElements[i])
-  }
-
-  NewDates <- as.POSIXct(unlist(NewDates), origin = "1970-01-01",tz="UTC")
-
-  # pasting together
-  NewFrame <- cbind.data.frame(NewDates, NewSender, NewMedia)
+  # Normalize each attachment before flattening it with its message metadata.
+  media_types <- lapply(data$Media, function(x) {
+    types <- media_plot_extensions(x)
+    types[!is.na(types)]
+  })
+  source_rows <- rep(seq_len(nrow(data)), lengths(media_types))
+  NewFrame <- data.frame(
+    NewDates = data$DateTime[source_rows],
+    NewSender = data$Sender[source_rows],
+    NewMedia = as.character(unlist(media_types))
+  )
 
   # creating time data
-  NewFrame$hour <- as.POSIXlt(NewFrame$NewDates,tz = "UTC")$hour
-  NewFrame$year <- as.POSIXlt(NewFrame$NewDates,tz = "UTC")$year + 1900
-  NewFrame$day <- weekdays(as.POSIXlt(NewFrame$NewDates,tz = "UTC"), abbreviate = FALSE)
+  utc <- as.POSIXlt(NewFrame$NewDates, tz = "UTC")
+  NewFrame$hour <- utc$hour
+  NewFrame$year <- utc$year + 1900
+  NewFrame$day <- chat_weekday(utc)
 
-  # setting correct media_vec
-  if (length(media_vec) == 1 && media_vec == "all") {
-    media_vec <- unique(NewMedia)
+  if (!all_media) {
+    NewFrame <- NewFrame[NewFrame$NewMedia %in% media_vec, , drop = FALSE]
   }
-
-  if (use_filetype == TRUE) {
-    NewFrame$NewMedia <- trimws(unlist(shortener(NewFrame$NewMedia)))
-    media_vec <- trimws(unlist(shortener(media_vec)))
- } else {}
-
-  # restricting to media_vec range
-  NewFrame <- NewFrame[is.element(NewFrame$NewMedia, media_vec), ]
 
   if (dim(NewFrame)[1] == 0) {
     stop("No media available after filtering; check media_vec and the selected messages.", call. = FALSE)
@@ -176,23 +160,7 @@ plot_media <- function(data,
       group_by(day, hour) %>%
       summarise("Number of Media files" = n())
 
-    # factor ordering
-    weekdays <- rev(c("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"))
-
-    # translate to english for better compatibility
-    helperframe2$day <- mgsub(helperframe2$day,
-      pattern = c("Sonntag", "Samstag", "Freitag", "Donnerstag", "Mittwoch", "Dienstag", "Montag"),
-      replacement = weekdays
-    )
-
-    helperframe2$day <- as.factor(helperframe2$day)
-
-    if (sum(weekdays %in% levels(helperframe2$day)) == 7) {
-      helperframe2$day <- factor(helperframe2$day, levels = weekdays)
-    } else {
-      helperframe2$day <- factor(helperframe2$day, c(levels(helperframe2$day), weekdays[!weekdays %in% levels(helperframe2$day)]))
-      helperframe2$day <- factor(helperframe2$day, levels = weekdays)
-    }
+    helperframe2$day <- heatmap_weekday(helperframe2$day)
 
     # plotting Heatmap
     out <- ggplot(helperframe2, aes(hour, day)) +
@@ -201,12 +169,12 @@ plot_media <- function(data,
       labs(
         title = "Media by Weekday and Hour",
         subtitle = time_label,
-        caption = "Blank cells indicate no observed media (not measured zero).",
         x = "",
         y = ""
       ) +
       scale_fill_viridis_c() +
-      scale_y_discrete(drop = FALSE) +
+      scale_y_discrete(drop = FALSE, expand = expansion(add = 0.5)) +
+      coord_fixed() +
       plot_theme +
       theme(
         axis.text.x = element_text(angle = 0),
@@ -215,10 +183,9 @@ plot_media <- function(data,
         legend.key.width = unit(2, "cm"),
         panel.grid = element_blank()
       ) +
-      coord_equal() +
       scale_x_continuous(
         breaks = seq(0, 22, by = 2),
-        limits = c(-0.5, 23.5),
+        limits = c(-0.5, 23.5), expand = expansion(mult = 0),
         labels = sprintf("%02d:00", seq(0, 22, by = 2))
       )
 
@@ -250,7 +217,7 @@ plot_media <- function(data,
         title = "Cumulative number of Media files sent",
         subtitle = time_label
       ) +
-      theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
+      guides(x = guide_axis(angle = 45, check.overlap = TRUE)) +
       xlab("Time") +
       ylab("Total Media files sent") +
       # theme(legend.title = element_text("Media")) +
@@ -268,18 +235,8 @@ plot_media <- function(data,
   }
 
   if (plot == "bar") {
-    # Converting to dataframe to make it usable by ggplot
-    df <- cbind.data.frame(sort(table(NewFrame$NewMedia)))
-
-    # restructuring when we have only 1 type
-    if (nrow(df) == 1) {
-      names <- rownames(df)
-      rownames(df) <- NULL
-      df <- cbind(names, df)
-    }
-
-    # setting names
-    names(df) <- c("Media", "Frequency")
+    counts <- sort(table(NewFrame$NewMedia))
+    df <- data.frame(Media = names(counts), Frequency = as.integer(counts))
     df <- df[df$Frequency >= min_occur, , drop = FALSE]
 
     if (dim(df)[1] == 0) {
@@ -320,24 +277,15 @@ plot_media <- function(data,
 
     names(SumFrame) <- c("Sender", "Media", "Frequency")
 
-    # building graph object
-    out <- ggplot(SumFrame, aes(x = Sender, y = Frequency, fill = as.factor(Media))) +
+    layout <- splitbar_layout(SumFrame, "Media", "Frequency", top)
+    out <- ggplot(layout$data, aes(x = SplitX, y = Frequency, fill = Media)) +
+      geom_col(width = layout$width, position = "identity") +
+      splitbar_sender_scale(layout) +
       plot_theme +
-      geom_bar(stat = "identity", position = position_dodge()) +
-      labs(
-        title = "Media files sent per Person",
-        subtitle = time_label,
-        x = "Sender",
-        y = "Frequency",
-        fill = "Media type"
-      ) #+
-    # theme(legend.title = element_text("Media"))
-
-
-    # printing
+      labs(title = "Media files by sender", subtitle = time_label, x = "Sender",
+           y = "Media files", fill = "Media type")
     print(out)
 
-    # return data
     if (return_data == TRUE) {
       # returning
       return(as.data.frame(SumFrame))
@@ -346,4 +294,13 @@ plot_media <- function(data,
     }
   }
 
+}
+
+media_plot_extensions <- function(x) {
+  x <- trimws(as.character(x))
+  # Anonymized chats already store bare extensions.
+  x <- ifelse(grepl("[.]", x), sub("^.*[.]", "", x), x)
+  valid <- grepl("^[A-Za-z0-9]{1,16}$", x)
+  x[!valid] <- NA_character_
+  tolower(x)
 }
