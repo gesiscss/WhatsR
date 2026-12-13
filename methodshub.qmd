@@ -1,0 +1,274 @@
+# WhatsR
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.7875621.svg)](https://doi.org/10.5281/zenodo.7875621)
+
+[![R-CMD-check](https://github.com/gesiscss/WhatsR/actions/workflows/r-cmd-check.yml/badge.svg)](https://github.com/gesiscss/WhatsR/actions/workflows/r-cmd-check.yml)
+
+[![CRAN status](https://www.r-pkg.org/badges/version/WhatsR)](https://www.r-pkg.org/badges/version/WhatsR)
+
+[![Downloads](https://cranlogs.r-pkg.org/badges/WhatsR)](https://cran.r-project.org/package=WhatsR)
+
+[![TotalDownloads](https://cranlogs.r-pkg.org/badges/grand-total/WhatsR?color=orange)](https://CRAN.R-project.org/package=WhatsR)
+
+<img src="man/figures/WhatsR_sticker.png" align="right" alt="WhatsR Sticker" width="120">
+
+## Description
+This is an R-package to import exported WhatsApp chatlogs, parse them into a usable dataframe format and thereby enable further analysis. This parser was built with the goal to work with chat logs extracted on Android as well as iOS devices, run on Linux, Mac and Windows, and to be able to handle multiple languages. Currently, only English and German are supported, but in principle, other languages could be added relatively easily (see below). The repo also contains a function to scrape and update the emoji_dictionary, should new emoji be added to WhatsApp in the meantime.
+
+## Use Cases
+- **Measure participation in a group.** In a study of volunteer coordination, use message counts and timelines to compare participation before and after an event. Filter to the relevant dates and exclude platform notices from the counts.
+- **Study when topics appear.** In a study of community information sharing, use lexical dispersion to locate chosen terms in the conversation and link summaries to see which domains participants shared. Review the underlying messages to interpret those patterns.
+- **Describe turn-taking in a discussion.** In a study of group deliberation, use reply-time plots and reply networks to examine who typically follows whom and how long those transitions take. WhatsR infers these transitions from message order, so they measure adjacency in the chat.
+
+## Input Data
+
+This method uses WhatsApp-Chatlogs (in german and english language) as Input. Check the respective faq to see how to extract logs from WhatsApp.
+  - For Android Phones: [https://faq.whatsapp.com/en/android/23756533/?category=5245251](https://faq.whatsapp.com/en/android/23756533/?category=5245251)
+  - For Iphones: [https://faq.whatsapp.com/en/iphone/20888066/?category=5245251#email](https://faq.whatsapp.com/en/iphone/20888066/?category=5245251#email)
+
+### Does this parser work with other languages too?
+
+Currently, only chats exported from phones set to *German* or *English* are supported. Other languages can be added by appending the `languages.csv` file with the necessary regular expressions to differentiate system messages from user generated content. In addition, `parse_chat` would need to be adapted and additional tests would have to be added. If you would like to add a language, please consider doing so via a pull request in this repository.
+
+## Output Data
+
+The parse_chat() method outputs an R data frame where each row represents a single WhatsApp message from the chat log. It includes structured columns such as timestamp, sender, and message text, making the conversation machine-readable and ready for analysis.
+The package also includes some functions to compute additional metrics and visualize them. We will provide some basic examples for chats with two participants and for group chats with multiple participants here, For a complete overview, see the [documentation](man/) or the [figure section](man/figures/). To remove participant names when parsing your own export, use `anonymize = TRUE`. All plotting functions include multiple types of plots and additional parameters to restrict the range of the data.
+
+### Examples
+
+Run the examples with the parsed sample chat bundled with WhatsR. The figures show example outputs.
+
+```r
+library(WhatsR)
+data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+```
+
+#### Token Summary per Person
+
+```
+summarize_tokens_per_person(data)
+```
+
+The console shows token statistics and the selected date range for each sender.
+
+#### Message Distribution
+
+Distribution of sent Messages.
+
+```
+plot_messages(data, plot = "cumsum", exclude_sm = TRUE)
+```
+
+![](man/figures/plot_messages()_cumsum.png)
+
+### Token Distribution
+
+Distribution of sent Tokens (words).
+
+```
+plot_tokens(data, plot = "violin", exclude_sm = TRUE)
+```
+
+![](man/figures/plot_tokens()_violin.png)
+
+#### Tokens over Time
+
+Distribution of sent Tokens per Person over time
+
+```
+plot_tokens_over_time(data, plot = "hour", exclude_sm = TRUE)
+```
+
+![](man/figures/plot_tokens_over_time()_hours.png)
+
+#### Wordcloud
+
+Wordcloud of tokens sent by each participant.
+
+```
+plot_wordcloud(data, comparison = TRUE, exclude_sm = TRUE, font_size = 6, min_occur = 2)
+```
+
+![](man/figures/plot_wordcloud()_comparison.png)
+
+#### Lexical Dispersion Plot
+
+Occurrences of keywords in the chat. This example looks for the German word "Daten" (data).
+
+```
+plot_lexical_dispersion(data, keywords = "daten", exclude_sm = TRUE)
+```
+
+![](man/figures/plot_lexical_dispersion().png)
+
+#### Sent Links
+
+Amount of sent Links per person and over time
+
+```
+plot_links(data, plot = "heatmap", exclude_sm = TRUE)
+```
+
+![](man/figures/plot_links()_heatmap.png)
+
+#### Sent Smilies
+
+Amount of sent Smilies over time
+
+```
+plot_smilies(data, plot = "cumsum", exclude_sm = TRUE)
+```
+
+![](man/figures/plot_smilies()_cumsum.png)
+
+#### Sent Emoji
+
+Amount of sent emoji per person
+
+```
+plot_emoji(data, plot = "splitbar", min_occur = 1, exclude_sm = TRUE)
+```
+
+![](man/figures/plot_emoji()_splitbar.png)
+
+#### Location Visualization
+
+Plotting mentioned locations by persons
+
+```
+plot_locations(data)
+```
+
+![](man/figures/plot_locations().png)
+
+#### Replytimes
+
+Plotting time it takes to respond
+
+```
+plot_replytimes(data, type = "replytime", exclude_sm = TRUE)
+```
+
+![](man/figures/plot_replytimes().png)
+
+#### Sent Media
+
+Amount of sent Media files per person and over time
+
+```
+plot_media(data, plot = "bar", exclude_sm = TRUE)
+```
+
+![](man/figures/plot_media()_bar.png)
+
+#### Interactive Networks
+
+Interactive network of chat participants. A connection represents a response to a message. Each Message is interpreted as a response to the previous message. Set `collapse_sessions = TRUE` to treat consecutive messages from the same participant as a single turn. The function returns an interactive HTML widget.
+
+```
+plot_network(data)
+```
+
+![](man/figures/plot_network()_image.png)
+
+## Hardware Requirements
+
+This package runs on any hardware that can run R.
+
+## Environment Setup
+
+
+ - On Windows, install Rtools if you need to build packages from source.
+ - plotting emoji requires the `ragg` package and you need to set your graphics backend to `AGG` (In Rstudio: Tools > Global Options > Graphics > Backend)
+
+### Installing it
+
+```R
+ # for the most up-to-date GitHub version
+ library(devtools)
+ devtools::install_github("gesiscss/WhatsR")
+ # from CRAN
+ install.packages("WhatsR")
+```
+
+## How to Use
+
+### Parsing a chat export
+
+```R
+ library(WhatsR)
+chat <- parse_chat("PATH/TO/YOUR/EXPORTED/FILE.txt")
+plot_emoji(chat, plot = "bar")
+```
+
+### Try the workflow with a simulated chat
+
+```{r}
+library(WhatsR)
+
+set.seed(49)
+chat_file <- tempfile(fileext = ".txt")
+consent <- "I consent to this chat analysis."
+messages <- create_chatlog(
+  language = "english",
+  n_chatters = 5,
+  consent = consent,
+  n_consent = 3,
+  path = NA
+)
+writeLines(enc2utf8(messages), chat_file, useBytes = TRUE)
+chat <- parse_chat(chat_file, language = "english", anonymize = TRUE, consent = consent)
+unlink(chat_file)
+plot_messages(chat, plot = "cumsum", exclude_sm = TRUE)
+```
+
+## Technical Details
+
+See the official [repository](https://github.com/gesiscss/WhatsR) for further information about technical details.
+
+## Contact Details
+
+In case of questions, contact [Julian Kohne](mailto:julian.kohne@gesis.org).
+Issue Tracker: [https://github.com/gesiscss/WhatsR/issues](https://github.com/gesiscss/WhatsR/issues).
+
+## Scientific use
+
+If you are using this package for your research, please cite the corresponding paper accordingly. You get the citation as a BibTex by running
+
+```R
+
+citation("WhatsR")
+
+```
+```
+
+To cite package ‘WhatsR’ in publications use:
+
+Kohne, J., Montag, C. ChatDashboard: A Framework to collect, link, and process donated WhatsApp Chat Log Data. Behav Res 56, 3658–3684 (2024). https://doi.org/10.3758/s13428-023-02276-1
+
+A BibTeX entry for LaTeX users is
+
+@article{kohne2024chatdashboard,
+
+  title={Chat{D}ashboard: {A} {F}ramework to collect, link, and process donated {W}hats{A}pp {C}hat {L}og {D}ata},
+
+  author={Kohne, Julian and Montag, Christian},
+
+  journal={Behavior Research Methods},
+
+  volume={56},
+
+  number = {4},
+
+  pages={3658--3684},
+
+  year={2024},
+
+  publisher={Springer},
+
+  doi={10.3758/s13428-023-02276-1}
+
+}
+
+```

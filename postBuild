@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+quarto_version=1.7.29
+quarto_install_dir="$HOME/.quarto"
+quarto_root="$quarto_install_dir/opt/quarto"
+quarto_archive="$(mktemp)"
+trap 'rm -f "$quarto_archive"' EXIT
+
+curl --fail --location --silent --show-error \
+  "https://github.com/quarto-dev/quarto-cli/releases/download/v${quarto_version}/quarto-${quarto_version}-linux-amd64.deb" \
+  --output "$quarto_archive"
+mkdir -p "$quarto_install_dir" "$HOME/.local/bin"
+dpkg -x "$quarto_archive" "$quarto_install_dir"
+ln -sfn "$quarto_root/bin/quarto" "$HOME/.local/bin/quarto"
+ln -sfn "$quarto_root/bin/tools/x86_64/pandoc" "$quarto_root/bin/tools/pandoc"
+
+"$HOME/.local/bin/quarto" --version
+python3 -m pip install jupyterlab-quarto
