@@ -1,107 +1,69 @@
-#' @title Scraping a dictionary of emoji from https://www.unicode.org/
+#' @title Downloading the Unicode emoji dictionary
 #'
-#' @description Scrapes a dictionary of emoji from \href{https://www.unicode.org/}{https://www.unicode.org/}, assuming that the website is available and its structure does not change.
-#' Can be used to update the emoji dictionary contained in this package by replacing the file and recompiling the package. The dictionary is ordered according to the length of
-#' the emojis' byte representation (longer ones first) to prevent partial matching of shorter strings when iterating
-#' through the data frame.
-#' @param unicode_page URL to the unicode page containing the emoji dictionary.
-#' @param delete_header Number of lines to delete from the top of the file.
-#' @param nlines Number of lines to read from the file. Passed to \code{\link{readLines}} as n. Negative Integers will read all lines.
+#' @description Reads the Unicode emoji test data and adds the WhatsApp-specific
+#' entries included with the package. The dictionary is ordered by the number
+#' of characters in each emoji string, longest first.
+#' @param unicode_page URL, local file path, or connection for a Unicode
+#'   \code{emoji-test.txt} file.
+#' @param delete_header Number of initial lines to skip, default 0. Comment and
+#'   blank lines are skipped automatically.
+#' @param nlines Number of source lines to read, including comments and blank
+#'   lines. A negative integer reads the entire file. The selected lines must
+#'   contain at least one emoji entry.
 #' @export
 #' @importFrom stringi stri_trans_totitle
-#' @return A data frame containing:\cr
-#'      1) The native representation (glyphs) of all emoji in R \cr
-#'      2) A textual description of what the emoji is displaying \cr
-#'      3) The hexadecimal codepoints of the emoji \cr
-#'      4) The status of the emoji (e.g. "fully-qualified" or "component") \cr
-#'      5) Original order of the .txt file that the emoji were fetched from \cr
-#'
+#' @return A data frame with columns \code{R.native} (emoji glyph),
+#'   \code{Desc} (description), \code{Bytestring} (hexadecimal Unicode code
+#'   points), \code{status} (qualification), and \code{OriginalOrder} (position
+#'   among the parsed Unicode entries before sorting). WhatsApp-specific
+#'   additions have no original Unicode position.
 #' @examples
-#'Emoji_dictionary <- download_emoji(nlines = 50)
-
-
-# Function to scrape an emoji dictionary from https://www.unicode.org/
+#' \dontrun{
+#' emoji_dictionary <- download_emoji()
+#' }
 download_emoji <- function(unicode_page = "https://www.unicode.org/Public/emoji/latest/emoji-test.txt",
-                           delete_header = 32,
+                           delete_header = 0L,
                            nlines = -1L) {
-
-  # checking if input is correct
-  if (nlines <= 0) {} else {
-
-    if (delete_header >= nlines) {stop("delete_header must be smaller than nlines")}
-
+  if (!is.numeric(delete_header) || length(delete_header) != 1L ||
+      !is.finite(delete_header) || delete_header < 0 || delete_header != floor(delete_header)) {
+    stop("'delete_header' must be a nonnegative whole number.", call. = FALSE)
+  }
+  if (!is.numeric(nlines) || length(nlines) != 1L || !is.finite(nlines) ||
+      nlines != floor(nlines) || abs(nlines) > .Machine$integer.max) {
+    stop("'nlines' must be a whole number.", call. = FALSE)
   }
 
-  # downloading emoji list
-  emoji_txt <- readLines(unicode_page, n = nlines)
+  lines <- readLines(unicode_page, n = nlines, encoding = "UTF-8")
+  lines <- trimws(lines[seq_along(lines) > delete_header])
+  entries <- lines[nzchar(lines) & !startsWith(lines, "#")]
+  if (!length(entries)) {
+    stop("No Unicode emoji entries found in the selected lines. Check 'nlines' and 'delete_header'.",
+         call. = FALSE)
+  }
 
-  # deleting the first 32 elements of the emoji_txt file
-  emoji_txt <- emoji_txt[-c(1:delete_header)]
+  # Match the comment delimiter once. A hash can occur in the glyph and name.
+  pattern <- paste0(
+    "^([0-9A-F]{2,6}(?:[ \t]+[0-9A-F]{2,6})*)\\s*;",
+    "\\s*([a-z-]+)\\s*#\\s*(\\S+)\\s+E[0-9]+(?:\\.[0-9]+)+\\s+(.+)$"
+  )
+  fields <- stringi::stri_match_first_regex(entries, pattern)
+  if (anyNA(fields[, 1L])) {
+    stop("The selected lines contain an invalid Unicode emoji entry.", call. = FALSE)
+  }
 
-  # deleting all empty elements from the vector emoji_text
-  emoji_txt <- emoji_txt[emoji_txt != ""]
+  description <- gsub(" ", "_", stri_trans_totitle(fields[, 5L]), fixed = TRUE)
+  description[description == "Grinning_Face_With_Smiling_Eyes"] <- "Grinning_Face_with_Smiling_Eyes"
+  dictionary <- data.frame(
+    R.native = fields[, 4L],
+    Desc = description,
+    Bytestring = gsub("[ \t]+", " ", fields[, 2L]),
+    status = fields[, 3L],
+    OriginalOrder = seq_len(nrow(fields)),
+    stringsAsFactors = FALSE
+  )
 
-  # deleting all elements where the first character is # from the emoji_text vector
-  emoji_txt <- emoji_txt[substr(emoji_txt, 1, 1) != "#"]
-
-  # splitting each string at the first occurance of ";"
-  emoji_split <- strsplit(emoji_txt, ";", fixed = TRUE)
-
-  # extracting the first elements of emoji_split and saving them in a variable named "hex_codepoints"
-  hex_codepoints <- sapply(emoji_split, "[", 1)
-  hex_codepoints <- trimws(hex_codepoints)
-
-  # taking the second elements of emoji_split and saving them in a variable named "status"
-  status <- sapply(emoji_split, "[", 2)
-  status <- strsplit(status, "#", fixed = TRUE)
-  status <- sapply(status, "[", 1)
-  status <- trimws(status)
-
-  # taking the third elements in emoji_split and saving them in a variable named "emoji"
-  emoji <- sapply(emoji_split, "[", 2)
-  emoji <- strsplit(emoji, "#", fixed = TRUE)
-  emoji <- sapply(emoji, "[", 2)
-  emoji <- trimws(emoji)
-  emoji <- strsplit(emoji, " ", fixed = TRUE)
-  emoji <- sapply(emoji, "[", 1)
-  emoji <- trimws(emoji)
-
-  # taking the fourth elements in emoji_split and saving them in a variable named "description"
-  description <- sapply(emoji_split, "[", 2)
-  description <- strsplit(description, "#", fixed = TRUE)
-  description <- sapply(description, "[", 2)
-  description <- trimws(description) # \.\d
-  description <- strsplit(description, "\\.\\d", perl = TRUE)
-  description <- sapply(description, "[", 2)
-  description <- trimws(description)
-  description <- stri_trans_totitle(description)
-  description <- gsub(" ","_",description)
-
-  # Combining into data frame
-  EmojiDF <- data.frame(R.native = emoji,
-                        Desc = description,
-                        Bytestring = hex_codepoints,
-                        status = status)
-
-  # saving original order
-  EmojiDF$OriginalOrder <- as.numeric(rownames(EmojiDF))
-
-  # importing WhatsApp unique emoji and incorrectly parsed emoji to add them manually
-  ManAdd <- readRDS(system.file("ManualEmojiAddtions.rds", package = "WhatsR"))
-
-  # Combining manually added emoji with the rest
-  EmojiDF <- rbind.data.frame(EmojiDF,ManAdd[3:4,])
-
-  # Adding the WhatsApp special Emoji manually
-  EmojiDF[EmojiDF$Bytestring == "0023 20E3",] <- ManAdd[1,]
-  EmojiDF[EmojiDF$Bytestring == "0023 FE0F 20E3",] <- ManAdd[2,]
-
-  # ordering from longest to shortest (prevents partial matching of shorter strings further down the line)
-  EmojiDF <- EmojiDF[rev(order(nchar(as.character(EmojiDF$R.native)))), ]
-
-  # fixing capitalization issue to pass existing checks
-  EmojiDF$Desc[EmojiDF$Desc == "Grinning_Face_With_Smiling_Eyes"] <- "Grinning_Face_with_Smiling_Eyes"
-
-  # return dictionary
-  return(EmojiDF)
+  # The first two manual rows were workarounds for parsing Unicode hash keycaps.
+  additions <- readRDS(system.file("ManualEmojiAddtions.rds", package = "WhatsR"))[3:4, ]
+  dictionary <- rbind(dictionary, additions[!additions$Bytestring %in% dictionary$Bytestring, ])
+  dictionary[rev(order(nchar(dictionary$R.native, type = "chars"))), , drop = FALSE]
 }
