@@ -113,6 +113,16 @@ Android exports use the same newline inside messages and between records. The pa
 The regular tests include real Android timer and multiline excerpts for all 82 captured system locales, historical English and German iPhone missed calls, and short records from each of the 155 current iPhone exports. To run the full-archive comparisons, set `WHATSR_ANDROID_CORPUS` and `WHATSR_IOS_CORPUS` to the respective December 2026 `1on1` directories and run the test suite. The Android comparison checks message boundaries and timer attribution in all 328 ZIPs. The iPhone comparison checks each ZIP against the reference conversation, attachment list, and observed clock output. Set `WHATSR_GROUP_CORPUS` to the directory containing `group-language-exports.tsv` to check the group ZIPs against independently annotated system notices and reference timestamps. This also checks attachment and location coverage.
 
 
+## Explore a chat interactively
+
+```r
+install.packages("shiny") # Once
+chat <- parse_chat("WhatsApp Chat.zip", anonymize = "add")
+explore_chat(chat)
+```
+
+The hourly overview switches between record and token counts. Select a participant to filter the explorer, or select a feature count to open its plot. The dataset offers a compact reading view and a full-field table. Date and sender filters apply across tabs. Combined chats open with anonymized senders and metadata. Switch to the raw view to see messages, keyword plots, word clouds and maps. You can also use raw-only and anonymized-only chats directly.
+
 ## Searchable HTML transcripts
 
 ```r

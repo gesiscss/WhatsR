@@ -17,7 +17,7 @@ Imports: stringi, qdapRegex, readr, tokenizers, data.table, ggplot2, grid, stats
 Encoding: UTF-8
 LazyData: true
 RoxygenNote: 7.3.3
-Suggests: extrafont, tm,
+Suggests: extrafont, shiny, tm,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 URL: https://gesiscss.github.io/WhatsR/, https://github.com/gesiscss/WhatsR
