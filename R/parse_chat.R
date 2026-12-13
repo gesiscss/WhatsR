@@ -40,7 +40,14 @@
 #' @importFrom tokenizers tokenize_words
 #' @importFrom stringi stri_extract_all_regex  stri_replace_all stri_extract_all stri_split_boundaries
 #' @importFrom utils tail read.csv
-#' @return A data frame with one row per message.
+#' @return A data frame with one row per message. \code{Mentions} is a list
+#'   column containing individual WhatsApp tags in message order, including
+#'   repeated tags. Messages without tags have an empty character vector.
+#'   Plain @ text and group-wide tags are excluded. With \code{anonymize = TRUE},
+#'   tags use the same \code{@Person_X} labels as the anonymized senders. With
+#'   \code{anonymize = "add"}, those tags are in \code{Mentions_anon}.
+#'   Tags that cannot be matched to a retained sender are omitted from the
+#'   anonymized columns.
 #'
 #' @examples
 #' data <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"))
@@ -804,6 +811,16 @@ parse_chat <- function(path,
 
   }
 
+  mentions <- extract_chat_mentions(Message, Sender)
+  if (anonymize == TRUE) {
+    DF$Mentions <- I(anonymize_chat_mentions(mentions, Sender, as.character(DF$Sender)))
+  } else {
+    DF$Mentions <- I(mentions)
+    if (anonymize == "add") {
+      DF$Mentions_anon <- I(anonymize_chat_mentions(mentions, Sender, as.character(DF$Sender_anon)))
+    }
+  }
+
   finalize_parsed_chat(DF, language, os)
 }
 
@@ -863,6 +880,8 @@ empty_parsed_chat <- function(timestamps, anonymize) {
       data[c("Emoji", "EmojiDescriptions", "Smilies", "SystemMessage", "TokCount")]
     )
   }
+  data$Mentions <- empty_list
+  if (anonymize == "add") data$Mentions_anon <- empty_list
   data
 }
 

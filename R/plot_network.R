@@ -1,4 +1,4 @@
-#' @title Visualizing reply networks in 'WhatsApp' chat logs
+#' @title Visualizing reply and mention networks in 'WhatsApp' chat logs
 #' @description Plots directed interactions between authors in chat logs.
 #' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}}.
 #' @param names A vector of author names that the visualization will be restricted to. Non-listed authors will be removed.
@@ -6,10 +6,17 @@
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param return_data If TRUE, returns counts for each directed pair, with the
 #'   original names in \code{Sender} and \code{AnsweredTo}. The legacy
-#'   \code{Interaction} label may be shared by multiple pairs. Default is FALSE.
+#'   \code{Interaction} label may be shared by multiple pairs. Mention mode
+#'   returns \code{Sender}, \code{Mentioned}, and the tag count \code{n}. Default is FALSE.
 #' @param collapse_sessions Whether multiple subsequent messages by the same sender should be collapsed into one row. Default is FALSE.
 #' @param edgetype What type of content is displayed as an edge. Must be one of "TokCount","EmojiCount","SmilieCount","LocationCount","URLCount","MediaCount" or "n".
 #' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
+#' @param network_type "reply" counts consecutive replies. "mention" counts each
+#'   individual WhatsApp tag from its author to the tagged participant.
+#'   Both endpoints must be known senders in \code{names}. The date range applies to
+#'   messages that contain tags. Mention networks require a chat with a
+#'   \code{Mentions} column and use \code{edgetype = "n"} and
+#'   \code{collapse_sessions = FALSE}.
 #' @importFrom data.table .I
 #' @importFrom data.table .N
 #' @importFrom data.table rleid
@@ -34,7 +41,9 @@ plot_network <- function(data,
                          return_data = FALSE,
                          collapse_sessions = FALSE,
                          edgetype = "n",
-                         exclude_sm = FALSE) {
+                         exclude_sm = FALSE,
+                         network_type = c("reply", "mention")) {
+  network_type <- match.arg(network_type)
 
   # catching bad params
 
@@ -61,6 +70,15 @@ plot_network <- function(data,
 
   # exclude_sm must be bool
   if (!is.logical(exclude_sm)) stop("exclude_sm has to be either TRUE or FALSE.")
+
+  if (network_type == "mention") {
+    if (!is.list(data$Mentions)) {
+      stop("Mention networks require a Mentions column. Reparse this export with parse_chat().", call. = FALSE)
+    }
+    if (collapse_sessions || edgetype != "n") {
+      stop('Mention networks use collapse_sessions = FALSE and edgetype = "n".', call. = FALSE)
+    }
+  }
 
   # setting starttime
   if (as.POSIXct(starttime,tz = "UTC") <= min(data$DateTime)) {
@@ -99,17 +117,27 @@ plot_network <- function(data,
   period_label <- paste0(format(min(data$DateTime), "%Y-%m-%d %H:%M", tz = "UTC"),
                          " to ", format(max(data$DateTime), "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
 
-  interactions <- network_reply_counts(data, exclude_sm, collapse_sessions)
+  interactions <- if (network_type == "mention") {
+    network_mention_counts(data, names, sender_names)
+  } else {
+    network_reply_counts(data, exclude_sm, collapse_sessions)
+  }
+
   if (!nrow(interactions)) {
+    if (network_type == "mention") {
+      stop("No resolved mentions available in the selected messages.", call. = FALSE)
+    }
     stop("No interactions available in the selected messages.", call. = FALSE)
   }
+
+
 
   # defining function for drawing network with parameters
   draw_network <- function(dataframe, edgewidth = edgetype) {
     metric_labels <- c(TokCount = "Tokens sent", EmojiCount = "Emoji sent",
                        SmilieCount = "Smilies sent", LocationCount = "Locations sent",
                        URLCount = "Links sent", MediaCount = "Media sent",
-                       n = "Reply interactions")
+                       n = if (network_type == "mention") "Mentions" else "Reply interactions")
     metric <- unname(metric_labels[edgewidth])
     participants <- unique(c(dataframe$Sender, dataframe$AnsweredTo))
     nodes <- data.frame(
@@ -146,7 +174,7 @@ plot_network <- function(data,
     visNetwork(nodes, edges,
       height = "800px",
       width = "100%",
-      main = "Reply network",
+      main = if (network_type == "mention") "Mention network" else "Reply network",
       submain = paste0(period_label, " | Edge width: ", tolower(metric))
     ) |>
       visNetwork::visNodes(chosen = FALSE, font = list(color = "#263238")) |>
@@ -211,7 +239,18 @@ plot_network <- function(data,
   widget <- draw_network(interactions, edgewidth = edgetype)
   if (!return_data) return(widget)
   print(widget)
+  if (network_type == "mention") names(interactions)[names(interactions) == "AnsweredTo"] <- "Mentioned"
   as.data.frame(interactions)
+}
+
+network_mention_counts <- function(data, participants, available_senders) {
+  targets <- sub("^@", "", as.character(unlist(data$Mentions, use.names = FALSE)))
+  sources <- rep(as.character(data$Sender), lengths(data$Mentions))
+  people <- setdiff(as.character(participants), "WhatsApp System Message")
+  edges <- data.frame(Sender = sources, AnsweredTo = targets)
+  known_targets <- available_senders[unambiguous_mention_names(available_senders)]
+  edges <- edges[sources %in% people & targets %in% intersect(people, known_targets), , drop = FALSE]
+  dplyr::group_by_at(edges, c("Sender", "AnsweredTo")) %>% summarise(n = n(), .groups = "drop")
 }
 
 network_reply_counts <- function(data, exclude_sm, collapse_sessions) {

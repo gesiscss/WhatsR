@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot_network.R
 \name{plot_network}
 \alias{plot_network}
-\title{Visualizing reply networks in 'WhatsApp' chat logs}
+\title{Visualizing reply and mention networks in 'WhatsApp' chat logs}
 \usage{
 plot_network(
   data,
@@ -12,7 +12,8 @@ plot_network(
   return_data = FALSE,
   collapse_sessions = FALSE,
   edgetype = "n",
-  exclude_sm = FALSE
+  exclude_sm = FALSE,
+  network_type = c("reply", "mention")
 )
 }
 \arguments{
@@ -26,13 +27,21 @@ plot_network(
 
 \item{return_data}{If TRUE, returns counts for each directed pair, with the
 original names in \code{Sender} and \code{AnsweredTo}. The legacy
-\code{Interaction} label may be shared by multiple pairs. Default is FALSE.}
+\code{Interaction} label may be shared by multiple pairs. Mention mode
+returns \code{Sender}, \code{Mentioned}, and the tag count \code{n}. Default is FALSE.}
 
 \item{collapse_sessions}{Whether multiple subsequent messages by the same sender should be collapsed into one row. Default is FALSE.}
 
 \item{edgetype}{What type of content is displayed as an edge. Must be one of "TokCount","EmojiCount","SmilieCount","LocationCount","URLCount","MediaCount" or "n".}
 
 \item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
+
+\item{network_type}{"reply" counts consecutive replies. "mention" counts each
+individual WhatsApp tag from its author to the tagged participant.
+Both endpoints must be known senders in \code{names}. The date range applies to
+messages that contain tags. Mention networks require a chat with a
+\code{Mentions} column and use \code{edgetype = "n"} and
+\code{collapse_sessions = FALSE}.}
 }
 \value{
 An interactive network, or a data frame of directed pairs when \code{return_data = TRUE}.

@@ -60,7 +60,14 @@ December 6 from June 12. Supply "mdy", "dmy", or "ymd" when the order is known.
 An explicit order must be valid for every timestamp.}
 }
 \value{
-A data frame with one row per message.
+A data frame with one row per message. \code{Mentions} is a list
+column containing individual WhatsApp tags in message order, including
+repeated tags. Messages without tags have an empty character vector.
+Plain @ text and group-wide tags are excluded. With \code{anonymize = TRUE},
+tags use the same \code{@Person_X} labels as the anonymized senders. With
+\code{anonymize = "add"}, those tags are in \code{Mentions_anon}.
+Tags that cannot be matched to a retained sender are omitted from the
+anonymized columns.
 }
 \description{
 Creates a data frame from an exported 'WhatsApp' chat log containing one row per message. Some columns

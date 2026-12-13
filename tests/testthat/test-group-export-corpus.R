@@ -68,6 +68,7 @@ test_that("all indexed group ZIPs match the native group history", {
     attached <- setdiff(attached, x$transcript)
     expect_true(all(attached %in% d$Media), info = x$case)
     expect_equal(sum(!is.na(d$Location)), 6L, info = x$case)
+    expect_equal(sum(lengths(d$Mentions)), 6L, info = x$case)
     if (!ios) expect_match(d$Message[29L], "\n\n13.12.26, 14:05 - Friday walk:", fixed = TRUE, info = x$case)
   }
 })

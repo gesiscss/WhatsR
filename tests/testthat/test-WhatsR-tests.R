@@ -187,6 +187,20 @@ test_that("creating chatlogs: English, ios, ampm", {
 
 #### Testing parsing of chats with default options  ####
 
+# These historical gold files precede the mention columns and contain no
+# exported member tags. Check their original fields and the new empty lists.
+reference_with_empty_mentions <- function(reference) {
+  order_columns <- c("TimeOrder", "DisplayOrder")
+  mentions <- I(rep(list(character()), nrow(reference)))
+  fields <- reference[setdiff(names(reference), order_columns)]
+  fields$Mentions <- mentions
+  fields$Mentions_anon <- mentions
+  for (column in order_columns) fields[[column]] <- reference[[column]]
+  attr(fields, "language") <- attr(reference, "language")
+  attr(fields, "detectedOS") <- attr(reference, "detectedOS")
+  fields
+}
+
 ## 24h
 test_that("Parsing Chatlogs: German, Android, 24h; default", {
 
@@ -215,7 +229,7 @@ test_that("Parsing Chatlogs: German, Android, 24h; default", {
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, test)
+  expect_identical(testfile, reference_with_empty_mentions(test))
 })
 
 test_that("Parsing Chatlogs: German, Ios, 24h; default", {
@@ -246,7 +260,7 @@ test_that("Parsing Chatlogs: German, Ios, 24h; default", {
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, test)
+  expect_identical(testfile, reference_with_empty_mentions(test))
 })
 
 test_that("Parsing Chatlogs: English, Android, 24h; default", {
@@ -276,7 +290,7 @@ test_that("Parsing Chatlogs: English, Android, 24h; default", {
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, test)
+  expect_identical(testfile, reference_with_empty_mentions(test))
 })
 
 test_that("Parsing Chatlogs: English, ios, 24h; default", {
@@ -306,7 +320,7 @@ test_that("Parsing Chatlogs: English, ios, 24h; default", {
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, test)
+  expect_identical(testfile, reference_with_empty_mentions(test))
 
 })
 
@@ -341,7 +355,7 @@ test_that("Parsing Chatlogs: German, Android, ampm; default", {
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, test)
+  expect_identical(testfile, reference_with_empty_mentions(test))
 })
 
 test_that("Parsing Chatlogs: German, Ios, ampm; default", {
@@ -371,7 +385,7 @@ test_that("Parsing Chatlogs: German, Ios, ampm; default", {
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, test)
+  expect_identical(testfile, reference_with_empty_mentions(test))
 })
 
 test_that("Parsing Chatlogs: English, Android, ampm; default", {
@@ -401,7 +415,7 @@ test_that("Parsing Chatlogs: English, Android, ampm; default", {
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, test)
+  expect_identical(testfile, reference_with_empty_mentions(test))
 })
 
 test_that("Parsing Chatlogs: English, Ios, ampm; default", {
@@ -431,7 +445,7 @@ test_that("Parsing Chatlogs: English, Ios, ampm; default", {
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, test)
+  expect_identical(testfile, reference_with_empty_mentions(test))
 })
 
 
@@ -502,15 +516,15 @@ test_that("Anoynmization & Consent", {
   #TESTS
 
   # number of columns = 19
-  expect_identical(dim(data_e_ios_24_add_NA)[2], as.integer(19))
-  expect_identical(dim(data_e_android_24_add_NA)[2], as.integer(19))
-  expect_identical(dim(data_e_ios_ampm_add_NA)[2], as.integer(19))
-  expect_identical(dim(data_e_android_ampm_add_NA)[2], as.integer(19))
+  expect_identical(dim(data_e_ios_24_add_NA)[2], as.integer(21))
+  expect_identical(dim(data_e_android_24_add_NA)[2], as.integer(21))
+  expect_identical(dim(data_e_ios_ampm_add_NA)[2], as.integer(21))
+  expect_identical(dim(data_e_android_ampm_add_NA)[2], as.integer(21))
 
-  expect_identical(dim(data_g_ios_24_add_NA)[2], as.integer(19))
-  expect_identical(dim(data_g_android_24_add_NA)[2], as.integer(19))
-  expect_identical(dim(data_g_ios_ampm_add_NA)[2], as.integer(19))
-  expect_identical(dim(data_g_android_ampm_add_NA)[2], as.integer(19))
+  expect_identical(dim(data_g_ios_24_add_NA)[2], as.integer(21))
+  expect_identical(dim(data_g_android_24_add_NA)[2], as.integer(21))
+  expect_identical(dim(data_g_ios_ampm_add_NA)[2], as.integer(21))
+  expect_identical(dim(data_g_android_ampm_add_NA)[2], as.integer(21))
 
   # number of rows = 50
   expect_identical(dim(data_e_ios_24_add_NA)[1], as.integer(50))
@@ -524,16 +538,16 @@ test_that("Anoynmization & Consent", {
   expect_identical(dim(data_g_android_ampm_add_NA)[1], as.integer(50))
 
   # column names
-  add_cols <- c("DateTime","Sender","Sender_anon","Message","Flat","TokVec","URL","URL_anon","Media","Media_anon","Location","Location_anon","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","TimeOrder","DisplayOrder")
-  expect_identical(sum(colnames(data_e_ios_24_add_NA) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_e_android_24_add_NA) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_e_ios_ampm_add_NA) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_e_android_ampm_add_NA) == add_cols), as.integer(19))
+  add_cols <- c("DateTime","Sender","Sender_anon","Message","Flat","TokVec","URL","URL_anon","Media","Media_anon","Location","Location_anon","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","Mentions","Mentions_anon","TimeOrder","DisplayOrder")
+  expect_identical(names(data_e_ios_24_add_NA), add_cols)
+  expect_identical(names(data_e_android_24_add_NA), add_cols)
+  expect_identical(names(data_e_ios_ampm_add_NA), add_cols)
+  expect_identical(names(data_e_android_ampm_add_NA), add_cols)
 
-  expect_identical(sum(colnames(data_g_ios_24_add_NA) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_g_android_24_add_NA) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_g_ios_ampm_add_NA) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_g_android_ampm_add_NA) == add_cols), as.integer(19))
+  expect_identical(names(data_g_ios_24_add_NA), add_cols)
+  expect_identical(names(data_g_android_24_add_NA), add_cols)
+  expect_identical(names(data_g_ios_ampm_add_NA), add_cols)
+  expect_identical(names(data_g_android_ampm_add_NA), add_cols)
 
 #####
 
@@ -553,15 +567,15 @@ test_that("Anoynmization & Consent", {
   #TESTS
 
   # number of columns = 11
-  expect_identical(dim(data_e_ios_24_TRUE_NA)[2], as.integer(11))
-  expect_identical(dim(data_e_android_24_TRUE_NA)[2], as.integer(11))
-  expect_identical(dim(data_e_ios_ampm_TRUE_NA)[2], as.integer(11))
-  expect_identical(dim(data_e_android_ampm_TRUE_NA)[2], as.integer(11))
+  expect_identical(dim(data_e_ios_24_TRUE_NA)[2], as.integer(12))
+  expect_identical(dim(data_e_android_24_TRUE_NA)[2], as.integer(12))
+  expect_identical(dim(data_e_ios_ampm_TRUE_NA)[2], as.integer(12))
+  expect_identical(dim(data_e_android_ampm_TRUE_NA)[2], as.integer(12))
 
-  expect_identical(dim(data_g_ios_24_TRUE_NA)[2], as.integer(11))
-  expect_identical(dim(data_g_android_24_TRUE_NA)[2], as.integer(11))
-  expect_identical(dim(data_g_ios_ampm_TRUE_NA)[2], as.integer(11))
-  expect_identical(dim(data_g_android_ampm_TRUE_NA)[2], as.integer(11))
+  expect_identical(dim(data_g_ios_24_TRUE_NA)[2], as.integer(12))
+  expect_identical(dim(data_g_android_24_TRUE_NA)[2], as.integer(12))
+  expect_identical(dim(data_g_ios_ampm_TRUE_NA)[2], as.integer(12))
+  expect_identical(dim(data_g_android_ampm_TRUE_NA)[2], as.integer(12))
 
   # number of rows = 50
   expect_identical(dim(data_e_ios_24_TRUE_NA)[1], as.integer(50))
@@ -575,16 +589,16 @@ test_that("Anoynmization & Consent", {
   expect_identical(dim(data_g_android_ampm_TRUE_NA)[1], as.integer(50))
 
   # column names
-  add_cols <- c("DateTime","Sender","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","TokCount","TimeOrder","DisplayOrder")
-  expect_identical(sum(colnames(data_e_ios_24_TRUE_NA) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_e_android_24_TRUE_NA) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_e_ios_ampm_TRUE_NA) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_e_android_ampm_TRUE_NA) == add_cols), as.integer(11))
+  add_cols <- c("DateTime","Sender","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","TokCount","Mentions","TimeOrder","DisplayOrder")
+  expect_identical(names(data_e_ios_24_TRUE_NA), add_cols)
+  expect_identical(names(data_e_android_24_TRUE_NA), add_cols)
+  expect_identical(names(data_e_ios_ampm_TRUE_NA), add_cols)
+  expect_identical(names(data_e_android_ampm_TRUE_NA), add_cols)
 
-  expect_identical(sum(colnames(data_g_ios_24_TRUE_NA) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_g_android_24_TRUE_NA) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_g_ios_ampm_TRUE_NA) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_g_android_ampm_TRUE_NA) == add_cols), as.integer(11))
+  expect_identical(names(data_g_ios_24_TRUE_NA), add_cols)
+  expect_identical(names(data_g_android_24_TRUE_NA), add_cols)
+  expect_identical(names(data_g_ios_ampm_TRUE_NA), add_cols)
+  expect_identical(names(data_g_android_ampm_TRUE_NA), add_cols)
 
 
 
@@ -607,15 +621,15 @@ test_that("Anoynmization & Consent", {
   #TESTS
 
   # number of columns = 15
-  expect_identical(dim(data_e_ios_24_FALSE_NA)[2], as.integer(15))
-  expect_identical(dim(data_e_android_24_FALSE_NA)[2], as.integer(15))
-  expect_identical(dim(data_e_ios_ampm_FALSE_NA)[2], as.integer(15))
-  expect_identical(dim(data_e_android_ampm_FALSE_NA)[2], as.integer(15))
+  expect_identical(dim(data_e_ios_24_FALSE_NA)[2], as.integer(16))
+  expect_identical(dim(data_e_android_24_FALSE_NA)[2], as.integer(16))
+  expect_identical(dim(data_e_ios_ampm_FALSE_NA)[2], as.integer(16))
+  expect_identical(dim(data_e_android_ampm_FALSE_NA)[2], as.integer(16))
 
-  expect_identical(dim(data_g_ios_24_FALSE_NA)[2], as.integer(15))
-  expect_identical(dim(data_g_android_24_FALSE_NA)[2], as.integer(15))
-  expect_identical(dim(data_g_ios_ampm_FALSE_NA)[2], as.integer(15))
-  expect_identical(dim(data_g_android_ampm_FALSE_NA)[2], as.integer(15))
+  expect_identical(dim(data_g_ios_24_FALSE_NA)[2], as.integer(16))
+  expect_identical(dim(data_g_android_24_FALSE_NA)[2], as.integer(16))
+  expect_identical(dim(data_g_ios_ampm_FALSE_NA)[2], as.integer(16))
+  expect_identical(dim(data_g_android_ampm_FALSE_NA)[2], as.integer(16))
 
   # number of rows = 50
   expect_identical(dim(data_e_ios_24_FALSE_NA)[1], as.integer(50))
@@ -629,16 +643,16 @@ test_that("Anoynmization & Consent", {
   expect_identical(dim(data_g_android_ampm_FALSE_NA)[1], as.integer(50))
 
   # column names
-  add_cols <- c("DateTime","Sender","Message","Flat","TokVec","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","TimeOrder","DisplayOrder")
-  expect_identical(sum(colnames(data_e_ios_24_FALSE_NA) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_e_android_24_FALSE_NA) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_e_ios_ampm_FALSE_NA) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_e_android_ampm_FALSE_NA) == add_cols), as.integer(15))
+  add_cols <- c("DateTime","Sender","Message","Flat","TokVec","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","Mentions","TimeOrder","DisplayOrder")
+  expect_identical(names(data_e_ios_24_FALSE_NA), add_cols)
+  expect_identical(names(data_e_android_24_FALSE_NA), add_cols)
+  expect_identical(names(data_e_ios_ampm_FALSE_NA), add_cols)
+  expect_identical(names(data_e_android_ampm_FALSE_NA), add_cols)
 
-  expect_identical(sum(colnames(data_g_ios_24_FALSE_NA) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_g_android_24_FALSE_NA) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_g_ios_ampm_FALSE_NA) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_g_android_ampm_FALSE_NA) == add_cols), as.integer(15))
+  expect_identical(names(data_g_ios_24_FALSE_NA), add_cols)
+  expect_identical(names(data_g_android_24_FALSE_NA), add_cols)
+  expect_identical(names(data_g_ios_ampm_FALSE_NA), add_cols)
+  expect_identical(names(data_g_android_ampm_FALSE_NA), add_cols)
 
 
 
@@ -664,15 +678,15 @@ test_that("Anoynmization & Consent", {
   #TESTS
 
   # number of columns = 19
-  expect_identical(dim(data_e_ios_24_add_match)[2], as.integer(19))
-  expect_identical(dim(data_e_android_24_add_match)[2], as.integer(19))
-  expect_identical(dim(data_e_ios_ampm_add_match)[2], as.integer(19))
-  expect_identical(dim(data_e_android_ampm_add_match)[2], as.integer(19))
+  expect_identical(dim(data_e_ios_24_add_match)[2], as.integer(21))
+  expect_identical(dim(data_e_android_24_add_match)[2], as.integer(21))
+  expect_identical(dim(data_e_ios_ampm_add_match)[2], as.integer(21))
+  expect_identical(dim(data_e_android_ampm_add_match)[2], as.integer(21))
 
-  expect_identical(dim(data_g_ios_24_add_match)[2], as.integer(19))
-  expect_identical(dim(data_g_android_24_add_match)[2], as.integer(19))
-  expect_identical(dim(data_g_ios_ampm_add_match)[2], as.integer(19))
-  expect_identical(dim(data_g_android_ampm_add_match)[2], as.integer(19))
+  expect_identical(dim(data_g_ios_24_add_match)[2], as.integer(21))
+  expect_identical(dim(data_g_android_24_add_match)[2], as.integer(21))
+  expect_identical(dim(data_g_ios_ampm_add_match)[2], as.integer(21))
+  expect_identical(dim(data_g_android_ampm_add_match)[2], as.integer(21))
 
   # number of rows = 45
   expect_identical(dim(data_e_ios_24_add_match)[1], as.integer(45))
@@ -686,16 +700,16 @@ test_that("Anoynmization & Consent", {
   expect_identical(dim(data_g_android_ampm_add_match)[1], as.integer(45))
 
   # column names
-  add_cols <- c("DateTime","Sender","Sender_anon","Message","Flat","TokVec","URL","URL_anon","Media","Media_anon","Location","Location_anon","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","TimeOrder","DisplayOrder")
-  expect_identical(sum(colnames(data_e_ios_24_add_match) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_e_android_24_add_match) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_e_ios_ampm_add_match) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_e_android_ampm_add_match) == add_cols), as.integer(19))
+  add_cols <- c("DateTime","Sender","Sender_anon","Message","Flat","TokVec","URL","URL_anon","Media","Media_anon","Location","Location_anon","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","Mentions","Mentions_anon","TimeOrder","DisplayOrder")
+  expect_identical(names(data_e_ios_24_add_match), add_cols)
+  expect_identical(names(data_e_android_24_add_match), add_cols)
+  expect_identical(names(data_e_ios_ampm_add_match), add_cols)
+  expect_identical(names(data_e_android_ampm_add_match), add_cols)
 
-  expect_identical(sum(colnames(data_g_ios_24_add_match) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_g_android_24_add_match) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_g_ios_ampm_add_match) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_g_android_ampm_add_match) == add_cols), as.integer(19))
+  expect_identical(names(data_g_ios_24_add_match), add_cols)
+  expect_identical(names(data_g_android_24_add_match), add_cols)
+  expect_identical(names(data_g_ios_ampm_add_match), add_cols)
+  expect_identical(names(data_g_android_ampm_add_match), add_cols)
 
 
 ######
@@ -719,15 +733,15 @@ test_that("Anoynmization & Consent", {
   #TESTS
 
   # number of columns = 11
-  expect_identical(dim(data_e_ios_24_TRUE_match)[2], as.integer(11))
-  expect_identical(dim(data_e_android_24_TRUE_match)[2], as.integer(11))
-  expect_identical(dim(data_e_ios_ampm_TRUE_match)[2], as.integer(11))
-  expect_identical(dim(data_e_android_ampm_TRUE_match)[2], as.integer(11))
+  expect_identical(dim(data_e_ios_24_TRUE_match)[2], as.integer(12))
+  expect_identical(dim(data_e_android_24_TRUE_match)[2], as.integer(12))
+  expect_identical(dim(data_e_ios_ampm_TRUE_match)[2], as.integer(12))
+  expect_identical(dim(data_e_android_ampm_TRUE_match)[2], as.integer(12))
 
-  expect_identical(dim(data_g_ios_24_TRUE_match)[2], as.integer(11))
-  expect_identical(dim(data_g_android_24_TRUE_match)[2], as.integer(11))
-  expect_identical(dim(data_g_ios_ampm_TRUE_match)[2], as.integer(11))
-  expect_identical(dim(data_g_android_ampm_TRUE_match)[2], as.integer(11))
+  expect_identical(dim(data_g_ios_24_TRUE_match)[2], as.integer(12))
+  expect_identical(dim(data_g_android_24_TRUE_match)[2], as.integer(12))
+  expect_identical(dim(data_g_ios_ampm_TRUE_match)[2], as.integer(12))
+  expect_identical(dim(data_g_android_ampm_TRUE_match)[2], as.integer(12))
 
   # number of rows = 45
   expect_identical(dim(data_e_ios_24_TRUE_match)[1], as.integer(45))
@@ -741,16 +755,16 @@ test_that("Anoynmization & Consent", {
   expect_identical(dim(data_g_android_ampm_TRUE_match)[1], as.integer(45))
 
   # column names
-  add_cols <- c("DateTime","Sender","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","TokCount","TimeOrder","DisplayOrder")
-  expect_identical(sum(colnames(data_e_ios_24_TRUE_match) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_e_android_24_TRUE_match) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_e_ios_ampm_TRUE_match) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_e_android_ampm_TRUE_match) == add_cols), as.integer(11))
+  add_cols <- c("DateTime","Sender","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","TokCount","Mentions","TimeOrder","DisplayOrder")
+  expect_identical(names(data_e_ios_24_TRUE_match), add_cols)
+  expect_identical(names(data_e_android_24_TRUE_match), add_cols)
+  expect_identical(names(data_e_ios_ampm_TRUE_match), add_cols)
+  expect_identical(names(data_e_android_ampm_TRUE_match), add_cols)
 
-  expect_identical(sum(colnames(data_g_ios_24_TRUE_match) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_g_android_24_TRUE_match) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_g_ios_ampm_TRUE_match) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_g_android_ampm_TRUE_match) == add_cols), as.integer(11))
+  expect_identical(names(data_g_ios_24_TRUE_match), add_cols)
+  expect_identical(names(data_g_android_24_TRUE_match), add_cols)
+  expect_identical(names(data_g_ios_ampm_TRUE_match), add_cols)
+  expect_identical(names(data_g_android_ampm_TRUE_match), add_cols)
 
 
 
@@ -773,15 +787,15 @@ test_that("Anoynmization & Consent", {
   #TESTS
 
   # number of columns = 15
-  expect_identical(dim(data_e_ios_24_FALSE_match)[2], as.integer(15))
-  expect_identical(dim(data_e_android_24_FALSE_match)[2], as.integer(15))
-  expect_identical(dim(data_e_ios_ampm_FALSE_match)[2], as.integer(15))
-  expect_identical(dim(data_e_android_ampm_FALSE_match)[2], as.integer(15))
+  expect_identical(dim(data_e_ios_24_FALSE_match)[2], as.integer(16))
+  expect_identical(dim(data_e_android_24_FALSE_match)[2], as.integer(16))
+  expect_identical(dim(data_e_ios_ampm_FALSE_match)[2], as.integer(16))
+  expect_identical(dim(data_e_android_ampm_FALSE_match)[2], as.integer(16))
 
-  expect_identical(dim(data_g_ios_24_FALSE_match)[2], as.integer(15))
-  expect_identical(dim(data_g_android_24_FALSE_match)[2], as.integer(15))
-  expect_identical(dim(data_g_ios_ampm_FALSE_match)[2], as.integer(15))
-  expect_identical(dim(data_g_android_ampm_FALSE_match)[2], as.integer(15))
+  expect_identical(dim(data_g_ios_24_FALSE_match)[2], as.integer(16))
+  expect_identical(dim(data_g_android_24_FALSE_match)[2], as.integer(16))
+  expect_identical(dim(data_g_ios_ampm_FALSE_match)[2], as.integer(16))
+  expect_identical(dim(data_g_android_ampm_FALSE_match)[2], as.integer(16))
 
   # number of rows = 45
   expect_identical(dim(data_e_ios_24_FALSE_match)[1], as.integer(45))
@@ -795,16 +809,16 @@ test_that("Anoynmization & Consent", {
   expect_identical(dim(data_g_android_ampm_FALSE_match)[1], as.integer(45))
 
   # column names
-  add_cols <- c("DateTime","Sender","Message","Flat","TokVec","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","TimeOrder","DisplayOrder")
-  expect_identical(sum(colnames(data_e_ios_24_FALSE_match) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_e_android_24_FALSE_match) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_e_ios_ampm_FALSE_match) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_e_android_ampm_FALSE_match) == add_cols), as.integer(15))
+  add_cols <- c("DateTime","Sender","Message","Flat","TokVec","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","Mentions","TimeOrder","DisplayOrder")
+  expect_identical(names(data_e_ios_24_FALSE_match), add_cols)
+  expect_identical(names(data_e_android_24_FALSE_match), add_cols)
+  expect_identical(names(data_e_ios_ampm_FALSE_match), add_cols)
+  expect_identical(names(data_e_android_ampm_FALSE_match), add_cols)
 
-  expect_identical(sum(colnames(data_g_ios_24_FALSE_match) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_g_android_24_FALSE_match) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_g_ios_ampm_FALSE_match) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_g_android_ampm_FALSE_match) == add_cols), as.integer(15))
+  expect_identical(names(data_g_ios_24_FALSE_match), add_cols)
+  expect_identical(names(data_g_android_24_FALSE_match), add_cols)
+  expect_identical(names(data_g_ios_ampm_FALSE_match), add_cols)
+  expect_identical(names(data_g_android_ampm_FALSE_match), add_cols)
 
 
 
@@ -827,15 +841,15 @@ test_that("Anoynmization & Consent", {
   #TESTS
 
   # number of columns = 15
-  expect_identical(dim(data_e_ios_24_add_mismatch)[2], as.integer(19))
-  expect_identical(dim(data_e_android_24_add_mismatch)[2], as.integer(19))
-  expect_identical(dim(data_e_ios_ampm_add_mismatch)[2], as.integer(19))
-  expect_identical(dim(data_e_android_ampm_add_mismatch)[2], as.integer(19))
+  expect_identical(dim(data_e_ios_24_add_mismatch)[2], as.integer(21))
+  expect_identical(dim(data_e_android_24_add_mismatch)[2], as.integer(21))
+  expect_identical(dim(data_e_ios_ampm_add_mismatch)[2], as.integer(21))
+  expect_identical(dim(data_e_android_ampm_add_mismatch)[2], as.integer(21))
 
-  expect_identical(dim(data_g_ios_24_add_mismatch)[2], as.integer(19))
-  expect_identical(dim(data_g_android_24_add_mismatch)[2], as.integer(19))
-  expect_identical(dim(data_g_ios_ampm_add_mismatch)[2], as.integer(19))
-  expect_identical(dim(data_g_android_ampm_add_mismatch)[2], as.integer(19))
+  expect_identical(dim(data_g_ios_24_add_mismatch)[2], as.integer(21))
+  expect_identical(dim(data_g_android_24_add_mismatch)[2], as.integer(21))
+  expect_identical(dim(data_g_ios_ampm_add_mismatch)[2], as.integer(21))
+  expect_identical(dim(data_g_android_ampm_add_mismatch)[2], as.integer(21))
 
   # number of rows = 8
   expect_identical(dim(data_e_ios_24_add_mismatch)[1], as.integer(8))
@@ -849,16 +863,16 @@ test_that("Anoynmization & Consent", {
   expect_identical(dim(data_g_android_ampm_add_mismatch)[1], as.integer(8))
 
   # column names
-  add_cols <- c("DateTime","Sender","Sender_anon","Message","Flat","TokVec","URL","URL_anon","Media","Media_anon","Location","Location_anon","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","TimeOrder","DisplayOrder")
-  expect_identical(sum(colnames(data_e_ios_24_add_mismatch) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_e_android_24_add_mismatch) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_e_ios_ampm_add_mismatch) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_e_android_ampm_add_mismatch) == add_cols), as.integer(19))
+  add_cols <- c("DateTime","Sender","Sender_anon","Message","Flat","TokVec","URL","URL_anon","Media","Media_anon","Location","Location_anon","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","Mentions","Mentions_anon","TimeOrder","DisplayOrder")
+  expect_identical(names(data_e_ios_24_add_mismatch), add_cols)
+  expect_identical(names(data_e_android_24_add_mismatch), add_cols)
+  expect_identical(names(data_e_ios_ampm_add_mismatch), add_cols)
+  expect_identical(names(data_e_android_ampm_add_mismatch), add_cols)
 
-  expect_identical(sum(colnames(data_g_ios_24_add_mismatch) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_g_android_24_add_mismatch) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_g_ios_ampm_add_mismatch) == add_cols), as.integer(19))
-  expect_identical(sum(colnames(data_g_android_ampm_add_mismatch) == add_cols), as.integer(19))
+  expect_identical(names(data_g_ios_24_add_mismatch), add_cols)
+  expect_identical(names(data_g_android_24_add_mismatch), add_cols)
+  expect_identical(names(data_g_ios_ampm_add_mismatch), add_cols)
+  expect_identical(names(data_g_android_ampm_add_mismatch), add_cols)
 
 
 
@@ -882,15 +896,15 @@ test_that("Anoynmization & Consent", {
   #TESTS
 
   # number of columns = 15
-  expect_identical(dim(data_e_ios_24_TRUE_mismatch)[2], as.integer(11))
-  expect_identical(dim(data_e_android_24_TRUE_mismatch)[2], as.integer(11))
-  expect_identical(dim(data_e_ios_ampm_TRUE_mismatch)[2], as.integer(11))
-  expect_identical(dim(data_e_android_ampm_TRUE_mismatch)[2], as.integer(11))
+  expect_identical(dim(data_e_ios_24_TRUE_mismatch)[2], as.integer(12))
+  expect_identical(dim(data_e_android_24_TRUE_mismatch)[2], as.integer(12))
+  expect_identical(dim(data_e_ios_ampm_TRUE_mismatch)[2], as.integer(12))
+  expect_identical(dim(data_e_android_ampm_TRUE_mismatch)[2], as.integer(12))
 
-  expect_identical(dim(data_g_ios_24_TRUE_mismatch)[2], as.integer(11))
-  expect_identical(dim(data_g_android_24_TRUE_mismatch)[2], as.integer(11))
-  expect_identical(dim(data_g_ios_ampm_TRUE_mismatch)[2], as.integer(11))
-  expect_identical(dim(data_g_android_ampm_TRUE_mismatch)[2], as.integer(11))
+  expect_identical(dim(data_g_ios_24_TRUE_mismatch)[2], as.integer(12))
+  expect_identical(dim(data_g_android_24_TRUE_mismatch)[2], as.integer(12))
+  expect_identical(dim(data_g_ios_ampm_TRUE_mismatch)[2], as.integer(12))
+  expect_identical(dim(data_g_android_ampm_TRUE_mismatch)[2], as.integer(12))
 
   # number of rows = 8
   expect_identical(dim(data_e_ios_24_TRUE_mismatch)[1], as.integer(8))
@@ -904,16 +918,16 @@ test_that("Anoynmization & Consent", {
   expect_identical(dim(data_g_android_ampm_TRUE_mismatch)[1], as.integer(8))
 
   # column names
-  add_cols <- c("DateTime","Sender","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","TokCount","TimeOrder","DisplayOrder")
-  expect_identical(sum(colnames(data_e_ios_24_TRUE_mismatch) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_e_android_24_TRUE_mismatch) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_e_ios_ampm_TRUE_mismatch) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_e_android_ampm_TRUE_mismatch) == add_cols), as.integer(11))
+  add_cols <- c("DateTime","Sender","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","TokCount","Mentions","TimeOrder","DisplayOrder")
+  expect_identical(names(data_e_ios_24_TRUE_mismatch), add_cols)
+  expect_identical(names(data_e_android_24_TRUE_mismatch), add_cols)
+  expect_identical(names(data_e_ios_ampm_TRUE_mismatch), add_cols)
+  expect_identical(names(data_e_android_ampm_TRUE_mismatch), add_cols)
 
-  expect_identical(sum(colnames(data_g_ios_24_TRUE_mismatch) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_g_android_24_TRUE_mismatch) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_g_ios_ampm_TRUE_mismatch) == add_cols), as.integer(11))
-  expect_identical(sum(colnames(data_g_android_ampm_TRUE_mismatch) == add_cols), as.integer(11))
+  expect_identical(names(data_g_ios_24_TRUE_mismatch), add_cols)
+  expect_identical(names(data_g_android_24_TRUE_mismatch), add_cols)
+  expect_identical(names(data_g_ios_ampm_TRUE_mismatch), add_cols)
+  expect_identical(names(data_g_android_ampm_TRUE_mismatch), add_cols)
 
 
 
@@ -935,15 +949,15 @@ test_that("Anoynmization & Consent", {
   #TESTS
 
   # number of columns = 15
-  expect_identical(dim(data_e_ios_24_FALSE_mismatch)[2], as.integer(15))
-  expect_identical(dim(data_e_android_24_FALSE_mismatch)[2], as.integer(15))
-  expect_identical(dim(data_e_ios_ampm_FALSE_mismatch)[2], as.integer(15))
-  expect_identical(dim(data_e_android_ampm_FALSE_mismatch)[2], as.integer(15))
+  expect_identical(dim(data_e_ios_24_FALSE_mismatch)[2], as.integer(16))
+  expect_identical(dim(data_e_android_24_FALSE_mismatch)[2], as.integer(16))
+  expect_identical(dim(data_e_ios_ampm_FALSE_mismatch)[2], as.integer(16))
+  expect_identical(dim(data_e_android_ampm_FALSE_mismatch)[2], as.integer(16))
 
-  expect_identical(dim(data_g_ios_24_FALSE_mismatch)[2], as.integer(15))
-  expect_identical(dim(data_g_android_24_FALSE_mismatch)[2], as.integer(15))
-  expect_identical(dim(data_g_ios_ampm_FALSE_mismatch)[2], as.integer(15))
-  expect_identical(dim(data_g_android_ampm_FALSE_mismatch)[2], as.integer(15))
+  expect_identical(dim(data_g_ios_24_FALSE_mismatch)[2], as.integer(16))
+  expect_identical(dim(data_g_android_24_FALSE_mismatch)[2], as.integer(16))
+  expect_identical(dim(data_g_ios_ampm_FALSE_mismatch)[2], as.integer(16))
+  expect_identical(dim(data_g_android_ampm_FALSE_mismatch)[2], as.integer(16))
 
   # number of rows = 8
   expect_identical(dim(data_e_ios_24_FALSE_mismatch)[1], as.integer(8))
@@ -957,16 +971,16 @@ test_that("Anoynmization & Consent", {
   expect_identical(dim(data_g_android_ampm_FALSE_mismatch)[1], as.integer(8))
 
   # column names
-  add_cols <- c("DateTime","Sender","Message","Flat","TokVec","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","TimeOrder","DisplayOrder")
-  expect_identical(sum(colnames(data_e_ios_24_FALSE_mismatch) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_e_android_24_FALSE_mismatch) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_e_ios_ampm_FALSE_mismatch) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_e_android_ampm_FALSE_mismatch) == add_cols), as.integer(15))
+  add_cols <- c("DateTime","Sender","Message","Flat","TokVec","URL","Media","Location","Emoji","EmojiDescriptions","Smilies","SystemMessage","TokCount","Mentions","TimeOrder","DisplayOrder")
+  expect_identical(names(data_e_ios_24_FALSE_mismatch), add_cols)
+  expect_identical(names(data_e_android_24_FALSE_mismatch), add_cols)
+  expect_identical(names(data_e_ios_ampm_FALSE_mismatch), add_cols)
+  expect_identical(names(data_e_android_ampm_FALSE_mismatch), add_cols)
 
-  expect_identical(sum(colnames(data_g_ios_24_FALSE_mismatch) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_g_android_24_FALSE_mismatch) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_g_ios_ampm_FALSE_mismatch) == add_cols), as.integer(15))
-  expect_identical(sum(colnames(data_g_android_ampm_FALSE_mismatch) == add_cols), as.integer(15))
+  expect_identical(names(data_g_ios_24_FALSE_mismatch), add_cols)
+  expect_identical(names(data_g_android_24_FALSE_mismatch), add_cols)
+  expect_identical(names(data_g_ios_ampm_FALSE_mismatch), add_cols)
+  expect_identical(names(data_g_android_ampm_FALSE_mismatch), add_cols)
 
 
 })
@@ -1003,7 +1017,7 @@ test_that("tailoring function", {
   # saveRDS(tailored_data1,"TailoredData1.rds",version = 2)
 
   test <- readRDS(system.file("TailoredData1.rds", package = "WhatsR"))
-  expect_identical(tailored_data1, test)
+  expect_identical(tailored_data1, reference_with_empty_mentions(test))
 
   tailored_data2 <- tailor_chat(data,
     names = "Dave",
@@ -1016,7 +1030,7 @@ test_that("tailoring function", {
   # saveRDS(tailored_data2,"TailoredData2.rds",version = 2)
 
   test <- readRDS(system.file("TailoredData2.rds", package = "WhatsR"))
-  expect_identical(tailored_data2, test)
+  expect_identical(tailored_data2, reference_with_empty_mentions(test))
 
   tailored_data3 <- tailor_chat(data,
     names = "Dave",
@@ -1029,7 +1043,7 @@ test_that("tailoring function", {
   # saveRDS(tailored_data3,"TailoredData3.rds",version = 2)
 
   test <- readRDS(system.file("TailoredData3.rds", package = "WhatsR"))
-  expect_identical(tailored_data3, test)
+  expect_identical(tailored_data3, reference_with_empty_mentions(test))
 
   tailored_data4 <- tailor_chat(data,
     names = "all",
@@ -1042,7 +1056,7 @@ test_that("tailoring function", {
   # saveRDS(tailored_data4,"TailoredData4.rds",version = 2)
 
   test <- readRDS(system.file("TailoredData4.rds", package = "WhatsR"))
-  expect_identical(tailored_data4, test)
+  expect_identical(tailored_data4, reference_with_empty_mentions(test))
 })
 
 

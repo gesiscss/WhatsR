@@ -273,9 +273,18 @@ plot_media(data, plot = "bar", exclude_sm = TRUE)
 
 
 ### Interactive Networks
-Interactive network of chat participants. A connection represents a response to a message. Each Message is interpreted as a response to the previous message. Consecutive messages by the same chat participant are summarized into one "session". The shown plot is simple image, the actual output is an interactive HTML object, see [man folder](/man/).
-```
+The default network connects each message to the preceding author. Set
+`collapse_sessions = TRUE` to group consecutive messages by the same sender.
+Use `network_type = "mention"` to count WhatsApp member tags from the author to
+the tagged sender. Reparse exports with the updated package to populate the
+`Mentions` column. Parse with `anonymize = TRUE` to draw the network with
+`Person_X` labels.
+
+```r
 plot_network(data)
+group <- parse_chat("group-export.zip", anonymize = TRUE)
+plot_network(group, network_type = "mention")
 ```
+
 ![](man/figures/plot_network()_image.png)
 
