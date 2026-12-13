@@ -24,7 +24,7 @@
 #' @param language Export language. Use a locale tag such as "fr-FR" or "ja-JP", or a
 #'   recorded system language name, for fixtures based on real Android or
 #'   iPhone exports. Lowercase "english" and "german" select the historical
-#'   fixture sets unless an iPhone date format is supplied.
+#'   fixture sets unless `chat_type = "group"` or an iPhone date format is supplied.
 #' @param time_format Clock format, "ampm" or "24h". Localized fixtures require an observed
 #'   clock layout. The Bengali and Urdu iPhone exports used "ampm" under both
 #'   phone clock settings.
@@ -42,6 +42,10 @@
 #'   for August 19, 2026, are DF01 (8/19/26), DF02 (19/8/26), DF03 (8/19/2026),
 #'   DF04 (19/08/2026), DF05 (19.08.2026), DF06 (19-08-2026), DF07 (2026/8/19),
 #'   DF08 (2026.08.19), and DF09 (2026-08-19).
+#' @param chat_type Use "group" for modern group exports with system notices
+#'   observed for the requested platform and locale. NULL preserves the
+#'   default fixture set for the selected language. Group examples use the
+#'   exporting phone's point of view and default to three chatters.
 #' @export
 #' @importFrom checkmate assert_choice assert_flag assert_int assert_string
 #' @importFrom stats rlnorm rnorm
@@ -51,6 +55,8 @@
 #' SimulatedChat <- create_chatlog(path = NA)
 #' iphone <- create_chatlog(os = "ios", language = "fr-FR", time_format = "ampm",
 #'                date_format = "DF09", media_excluded = FALSE, path = NA)
+#' group <- create_chatlog(os = "android", language = "de-DE",
+#'                         chat_type = "group", path = NA)
 #
 create_chatlog <- function(n_messages = 250,
                            n_chatters = 2,
@@ -73,8 +79,10 @@ create_chatlog <- function(n_messages = 250,
                            chatname = "Simulated_WhatsR_chatlog",
                            consent = NA,
                            n_consent = 1,
-                           date_format = NULL) {
+                           date_format = NULL,
+                           chat_type = NULL) {
 
+  if (identical(chat_type, "group") && missing(n_chatters)) n_chatters <- 3L
   assert_int(n_messages, lower = 50, upper = 40000, tol = 0)
   assert_int(n_chatters, lower = 2, upper = 50, tol = 0)
   assert_int(n_emoji, lower = 0, upper = 80000, tol = 0)
@@ -90,7 +98,11 @@ create_chatlog <- function(n_messages = 250,
   assert_string(language, min.chars = 1)
   assert_choice(time_format, c("24h", "ampm"))
   assert_choice(os, c("android", "ios"))
-  localized <- !language %in% c("german", "english") || !is.null(date_format)
+  if (!is.null(chat_type)) assert_choice(chat_type, "group")
+  group <- identical(chat_type, "group")
+  if (group && n_chatters < 3L) stop("Group fixtures require at least three chatters.", call. = FALSE)
+  if (group && os == "android") language <- switch(language, english = "en-US", german = "de-DE", language)
+  localized <- group || !language %in% c("german", "english") || !is.null(date_format)
   if (!is.null(date_format)) {
     if (os != "ios") stop("'date_format' is an iPhone setting.", call. = FALSE)
     assert_choice(date_format, names(ios_date_formats))
@@ -142,6 +154,13 @@ create_chatlog <- function(n_messages = 250,
   system_template_slots <- c(3L, 5:49, 2L)
   if (localized) {
     system_templates <- profile$system
+    if (group) {
+      rules <- profile_pairs(profile$ObservedGroupSystem)
+      if (!nrow(rules)) stop("No observed group notices for this locale.", call. = FALSE)
+      template_style <- sub("^.*[|]", "", rules[, 1L])
+      rules[, 1L] <- sub("[|].*$", "", rules[, 1L])
+      system_templates <- rules
+    }
     opening <- which(system_templates[, 1L] == "encryption")
     if (!length(opening)) stop("No observed encryption notice for this locale.", call. = FALSE)
     system_templates <- system_templates[c(opening, setdiff(seq_len(nrow(system_templates)), opening)), , drop = FALSE]
@@ -229,7 +248,12 @@ create_chatlog <- function(n_messages = 250,
       file_times <- strftime(ts, "%Y-%m-%d-%H-%M-%S", tz = "UTC")
       ts <- format_ios_fixture_times(ts, profile, time_format)
     } else {
-      ts <- format_android_fixture_times(ts, profile)
+      if (group) {
+        fixture_clock <- android_group_fixture_clock(ts, profile)
+        ts <- format_android_fixture_times(fixture_clock$time, profile, fixture_clock$period)
+      } else {
+        ts <- format_android_fixture_times(ts, profile)
+      }
     }
   } else if (language == "german") {
     if (os == "android") {
@@ -353,12 +377,39 @@ create_chatlog <- function(n_messages = 250,
   # so that they are picked up reliably by the excerpt in parse_chat()
   sm_rows <- sample(seq.int(2L, min(n_messages, 200L)), length(system_template_slots))
 
+  if (group) {
+    # The export begins with encryption and creation before ordinary
+    # messages. Use the same positions for styles and notice text.
+    opening_slots <- which(system_templates[-1L, 1L] %in% c("create", "added_self", "multiple_added"))
+    first_creation <- opening_slots[system_templates[opening_slots + 1L, 1L] == "create"][1L]
+    first_addition <- setdiff(opening_slots, first_creation)[1L]
+    opening_slots <- stats::na.omit(c(first_creation, first_addition))
+    sm_rows <- replace(sm_rows, opening_slots, seq_along(opening_slots) + 1L)
+    remaining <- setdiff(seq_along(sm_rows), opening_slots)
+    available_slots <- seq.int(length(opening_slots) + 2L, min(n_messages, 200L))
+    sm_rows[remaining] <- available_slots[sample.int(length(available_slots), length(remaining))]
+  }
+
   if (localized) {
     fixtures <- system_templates[, 2L]
     chatters <- sub(": $", "", chatter_names)
-    fixtures <- stringi::stri_replace_all_fixed(fixtures, c("{person}", "{event}"),
-                                                c(chatters[2L], "Fixture event"), vectorize_all = FALSE)
-    if (os == "android") {
+    if (group) {
+      notice_rows <- c(1L, sm_rows)
+      authors <- sub(": $", "", Names[notice_rows])
+      others <- vapply(authors, function(author) utils::head(setdiff(chatters, author), 2L), character(2L))
+      fixtures <- stringi::stri_replace_all_fixed(fixtures, "{actor}", authors)
+      fixtures <- stringi::stri_replace_all_fixed(fixtures, "{person}", others[1L, ])
+      fixtures <- stringi::stri_replace_all_fixed(fixtures, "{other}", others[2L, ])
+      fixtures <- stringi::stri_replace_all_fixed(
+        fixtures, c("{group}", "{group_alt}", "{event}"),
+        c("WhatsR Fixture Group", "WhatsR Fixture Group 2", "Fixture event"),
+        vectorize_all = FALSE
+      )
+    } else {
+      fixtures <- stringi::stri_replace_all_fixed(fixtures, c("{person}", "{event}"),
+                                                  c(chatters[2L], "Fixture event"), vectorize_all = FALSE)
+    }
+    if (!group && os == "android") {
       peer_timer <- system_templates[, 1L] %in% c("timer_on", "timer_off") &
         grepl("{person}", system_templates[, 2L], fixed = TRUE)
       authors <- sub(": $", "", Names[c(1L, sm_rows)[peer_timer]])
@@ -936,7 +987,8 @@ create_chatlog <- function(n_messages = 250,
 
   # Adding smilies at end of message
   if (localized && length(deleted_rows)) {
-    deleted_template <- fixtures[system_templates[, 1L] == "deleted"]
+    deleted_kind <- if (group) "deleted_other" else "deleted"
+    deleted_template <- fixtures[system_templates[, 1L] == deleted_kind]
     if (!length(deleted_template)) stop("No observed deleted-message template for this locale.", call. = FALSE)
     Messages[deleted_rows] <- deleted_template[1L]
   } else if (!localized) {
@@ -975,7 +1027,13 @@ create_chatlog <- function(n_messages = 250,
   # Opening notices have no author. Android also omits authors on these
   # existing fixtures, whose positions refer to system_template_slots.
   without_sender <- c(1L, sm_rows[length(system_template_slots)])
-  if (localized) {
+  if (group) {
+    without_sender <- c(1L, sm_rows)[template_style == "whole"]
+    if (os == "ios") {
+      Names[1L] <- "WhatsR Fixture Group: "
+      Names[sm_rows[which(system_templates[-1L, 1L] == "added_self")[1L]]] <- "WhatsR Fixture Group: "
+    }
+  } else if (localized) {
     attributed <- system_templates[-1L, 1L] %in% c("timer_on", "timer_off", "deleted")
     without_sender <- c(1L, sm_rows[!attributed])
   } else if (os == "android") {

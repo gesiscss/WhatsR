@@ -165,14 +165,28 @@ parse_android_localized <- function(chat, profiles, language, date_order, rpnl) 
     rules <- profile_pairs(value)
     any(examples %in% normalize_export_text(rules[rules[, 1L] == "encryption", 2L]))
   }, logical(1L))
+  group <- profile_opening_text(profiles$ObservedGroupSystem) %in% examples
+  # The encryption notice can be identical in both kinds of chat. The
+  # following group creation notice also helps distinguish shared locales.
+  created <- group
+  created[group] <- vapply(profiles$ObservedGroupSystem[group], function(value) {
+    rules <- profile_pairs(value)
+    any(examples %in% normalize_export_text(rules[rules[, 1L] == "create|whole", 2L]))
+  }, logical(1L))
   available <- profiles
   if (language != "auto") {
     available <- locale_profile_matches(profiles, language)
   } else {
-    opening <- one_to_one
+    opening <- if (any(created)) created else one_to_one | group
     if (any(opening)) available <- profiles[opening, , drop = FALSE]
   }
-  clock_evidence <- available$ClockPatterns
+  if (any(created)) {
+    available$ClockPatterns <- paste(available$GroupClockPatterns, available$ClockPatterns, sep = "\n")
+    # Prefer the actually observed group clock when it identifies a locale.
+    clock_evidence <- available$GroupClockPatterns
+  } else {
+    clock_evidence <- available$ClockPatterns
+  }
   if (language == "auto") {
     # Comparing numeric values would hide whether a profile uses native digits.
     observed_zero <- stringi::stri_extract_first_regex(stamps[1L], "\\p{Nd}")
@@ -225,9 +239,12 @@ parse_android_localized <- function(chat, profiles, language, date_order, rpnl) 
   body <- normalize_export_text(Message)
   systems <- profile_pairs(available$ObservedSystem)
   timer <- systems[, 1L] %in% c("timer_on", "timer_off")
-  whole_notice <- matches_notice_templates(normalized, normalize_export_text(systems[!timer, 2L]))
+  whole_notice <- matches_notice_templates(
+    normalized, normalize_export_text(c(systems[!timer, 2L], group_notice_templates(available, "whole")[, 2L]))
+  )
   system <- is.na(Message) | whole_notice |
-    body %in% normalize_export_text(systems[systems[, 1L] == "deleted", 2L]) |
+    body %in% normalize_export_text(c(systems[systems[, 1L] == "deleted", 2L],
+                                      group_notice_templates(available, "attributed")[, 2L])) |
     android_timer_records(body, Sender, systems[timer, 2L])
   SystemMessage <- rep(NA_character_, length(payload))
   SystemMessage[system] <- ifelse(is.na(Message[system]) | whole_notice[system], payload[system], Message[system])
@@ -307,6 +324,43 @@ android_fixture_profile <- function(language, time_format, media_excluded, n_med
     stop("No real location marker is available for this Android locale.", call. = FALSE)
   }
   profile
+}
+
+# Pick an observed period spelling for group fixtures. Some locales use the
+# same word at both ends of a day and disambiguate by hour.
+android_group_fixture_clock <- function(timestamps, profile) {
+  if (!grepl("{period}", profile$timestamp, fixed = TRUE)) {
+    return(list(time = timestamps, period = NULL))
+  }
+  zone <- "UTC"
+  clock <- as.POSIXlt(timestamps, tz = zone)
+  hour <- clock$hour
+  half <- ifelse(hour < 12L, "am", "pm")
+  period <- ifelse(half == "am", profile$AM, profile$PM)
+  skeleton <- android_signature(strftime(timestamps[1L], profile$timestamp, tz = zone))
+  pieces <- stringi::stri_split_fixed(skeleton, "{period}")[[1L]]
+  signatures <- profile_pairs(c(profile$GroupClockPatterns, profile$ClockPatterns))
+  signatures[, 1L] <- android_stamp_text(signatures[, 1L])
+  for (side in c("am", "pm")) {
+    rows <- which(half == side)
+    known <- signatures[signatures[, 2L] == side, 1L]
+    default <- if (side == "am") profile$AM else profile$PM
+    signature <- android_stamp_text(paste0(pieces[1L], default, pieces[2L]))
+    if (signature %in% known) next
+    other <- known[startsWith(known, pieces[1L]) & endsWith(known, pieces[2L]) & !grepl("|", known, fixed = TRUE)]
+    if (length(other)) {
+      period[rows] <- stringi::stri_sub(other[1L], nchar(pieces[1L]) + 1L, nchar(other[1L]) - nchar(pieces[2L]))
+    } else {
+      by_hour <- as.integer(sub("^.*[|]", "", known[startsWith(known, paste0(signature, "|"))]))
+      allowed <- by_hour %% 12L + if (side == "am") 0L else 12L
+      if (!length(allowed)) stop("No observed Android day period for this fixture format.", call. = FALSE)
+      adjusted <- vapply(hour[rows], function(h) allowed[which.min(abs(allowed - h))], numeric(1L))
+      clock$hour[rows] <- adjusted
+    }
+  }
+  times <- as.POSIXct(clock, tz = zone)
+  order <- order(times)
+  list(time = times[order], period = period[order])
 }
 
 format_android_fixture_times <- function(timestamps, profile, period = NULL) {

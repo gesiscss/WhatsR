@@ -26,7 +26,8 @@ create_chatlog(
   chatname = "Simulated_WhatsR_chatlog",
   consent = NA,
   n_consent = 1,
-  date_format = NULL
+  date_format = NULL,
+  chat_type = NULL
 )
 }
 \arguments{
@@ -65,7 +66,7 @@ include a location notice even when this argument is zero.}
 \item{language}{Export language. Use a locale tag such as "fr-FR" or "ja-JP", or a
 recorded system language name, for fixtures based on real Android or
 iPhone exports. Lowercase "english" and "german" select the historical
-fixture sets unless an iPhone date format is supplied.}
+fixture sets unless \code{chat_type = "group"} or an iPhone date format is supplied.}
 
 \item{time_format}{Clock format, "ampm" or "24h". Localized fixtures require an observed
 clock layout. The Bengali and Urdu iPhone exports used "ampm" under both
@@ -91,7 +92,10 @@ for August 19, 2026, are DF01 (8/19/26), DF02 (19/8/26), DF03 (8/19/2026),
 DF04 (19/08/2026), DF05 (19.08.2026), DF06 (19-08-2026), DF07 (2026/8/19),
 DF08 (2026.08.19), and DF09 (2026-08-19).}
 
-
+\item{chat_type}{Use "group" for modern group exports with system notices
+observed for the requested platform and locale. NULL preserves the
+default fixture set for the selected language. Group examples use the
+exporting phone's point of view and default to three chatters.}
 }
 \value{
 A character vector with one entry per generated message. When path is supplied, the function also writes the export to a .txt file.
@@ -107,4 +111,6 @@ media, links, or notices in addition to the requested user-message features.
 SimulatedChat <- create_chatlog(path = NA)
 iphone <- create_chatlog(os = "ios", language = "fr-FR", time_format = "ampm",
                date_format = "DF09", media_excluded = FALSE, path = NA)
+group <- create_chatlog(os = "android", language = "de-DE",
+                        chat_type = "group", path = NA)
 }

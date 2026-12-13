@@ -1,0 +1,22 @@
+10.12.26, 10:15 - Nachrichten und Anrufe sind Ende-zu-Ende-verschlüsselt. Nur Personen in diesem Chat können sie lesen, anhören oder teilen. *Mehr erfahren*
+10.12.26, 10:15 - Du hast diese Gruppe erstellt
+10.12.26, 10:15 - ‎Alex und Jules wurden hinzugefügt.
+10.12.26, 10:29 - Du hast die Gruppenbeschreibung geändert.
+10.12.26, 10:30 - Du hast den Gruppennamen von „Field Notes“ zu „Field Notes!“ geändert.
+10.12.26, 12:53 - Mara: ABSTIMMUNG:
+Which day works best?
+OPTION: Friday (‎0 Stimmen)
+OPTION: Saturday (‎1 Stimme)
+10.12.26, 13:02 - Du hast eine Nachricht fixiert.
+10.12.26, 13:03 - Mara: Weekend plan 🗺️: bring water!
+
+13.12.26, 14:05 - Friday walk: meet at the gate 👋🏽
+https://example.org/group/route?day=1#map
+10.12.26, 13:04 - Mara: Du hast diese Nachricht gelöscht.
+10.12.26, 15:31 - Alex: ‎TrailList (Datei angehängt)
+TrailList
+10.12.26, 17:24 - Mara: Test square
+Test square
+Standort: https://maps.google.com/?q=48.0,12.0
+10.12.26, 17:30 - Alex: Mediterranean Sea
+Standort: https://maps.google.com/?q=48.0,12.0

@@ -103,7 +103,14 @@ parse_ios_localized <- function(chat, profiles, language, date_order, rpnl, clas
   # The first notice usually identifies the app language. Several system
   # languages can produce the same WhatsApp localization.
   sample <- normalize_export_text(utils::head(ifelse(is.na(sender), payload, message), 12L))
+  group_openings <- profile_opening_text(available$ObservedGroupSystem) %in% sample
   hits <- profile_opening_text(available$ObservedSystem) %in% sample
+  created <- group_openings
+  created[group_openings] <- vapply(available$ObservedGroupSystem[group_openings], function(value) {
+    rules <- profile_pairs(value)
+    any(matches_notice_templates(sample, normalize_export_text(rules[rules[, 1L] == "create|attributed", 2L])))
+  }, logical(1L))
+  hits <- if (any(created)) created else hits | group_openings
   if (any(hits)) available <- available[hits, , drop = FALSE]
   detected <- if (language != "auto") language else if (nrow(available) == 1L) available$Locale else "auto"
   stamp_time <- ios_timestamps(stamps, profiles, date_order)
@@ -115,6 +122,13 @@ parse_ios_localized <- function(chat, profiles, language, date_order, rpnl, clas
   templates[duration] <- stringi::stri_replace_all_regex(templates[duration], "\\p{Nd}+", "{number}")
   marked <- stringi::stri_detect_regex(body, "^\\h*[\u200e\u200f\u202a-\u202e]")
   has_marks <- any(marked)
+  if (has_marks || any(created)) {
+    group <- group_notice_templates(available, "attributed")
+    group_text <- normalize_export_text(group[, 2L])
+    group_call <- group[, 1L] %in% c("missed_voice", "missed_video", "voice_joined", "voice", "video")
+    group_text[group_call] <- stringi::stri_replace_all_regex(group_text[group_call], "\\p{Nd}+", "{number}")
+    templates <- c(templates, group_text)
+  }
   candidates <- which(is.na(sender) | marked | !has_marks)
   system <- is.na(sender)
   system[candidates] <- system[candidates] | matches_notice_templates(normalized[candidates], templates)

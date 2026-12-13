@@ -7,7 +7,7 @@
 
 <img src="man/figures/WhatsR_sticker.png" align="right" alt="WhatsR Sticker" width="120">
 
-This is an R-package to import exported WhatsApp chatlogs, parse them into a usable dataframe format and thereby enable further analysis. This parser was built with the goal to work with chat logs extracted on Android as well as iOS devices, run on Linux, Mac and Windows, and to be able to handle multiple languages. Currently, only English and German are supported, but in principle, other languages could be added relatively easily (see below). The repo also contains a function to scrape and update the emoji_dictionary, should new emoji be added to WhatsApp in the meantime.
+This is an R-package to import exported WhatsApp chatlogs, parse them into a usable dataframe format and thereby enable further analysis. This parser was built with the goal to work with chat logs extracted on Android as well as iOS devices, run on Linux, Mac and Windows, and to be able to handle multiple languages. WhatsR includes language profiles from real exports for 82 Android and 60 iPhone system language settings. The repo also contains a function to scrape and update the emoji_dictionary, should new emoji be added to WhatsApp in the meantime.
 
 ## How to set it up?
  
@@ -87,7 +87,30 @@ A BibTeX entry for LaTeX users is
 
 ## Does this parser work with other languages too?
 
-Currently, only chats exported from phones set to *German* or *English* are supported. Other languages can be added by appending the `languages.csv` file with the necessary regular expressions to differentiate system messages from user generated content. In addition, `parse_chat` would need to be adapted and additional tests would have to be added. If you would like to add a language, please consider doing so via a pull request in this repository.
+The current one-to-one reference corpus contains 328 Android exports and 155 iPhone exports. The iPhone corpus covers 60 system language settings, nine numeric date layouts, both clock modes, and exports with and without media. Some settings produce the same WhatsApp localization. The corpus samples combinations of these settings. The group reference corpus contains 328 Android and 154 iPhone exports across the same 82 Android and 60 iPhone system language settings. It covers both media modes and the clock and date layouts observed in the original ZIPs. The group exports came from one test group created on Android and exported from both phones.
+
+```r
+# Load the original ZIP. For a known month-first export, specify the date order.
+chat <- parse_chat("chat.zip", date_order = "mdy")
+
+# Write an iPhone transcript with French markers and year-month-day dates.
+create_chatlog(os = "ios", language = "fr-FR", date_format = "DF09",
+               time_format = "ampm", media_excluded = FALSE)
+
+# Generate a French group fixture with native iPhone group notice templates.
+create_chatlog(os = "ios", language = "fr-FR", chat_type = "group",
+               n_chatters = 3, time_format = "ampm", path = NA)
+
+# List the locale tags and language settings for the iPhone profiles.
+rules <- read.csv(system.file("Languages.csv", package = "WhatsR"), fileEncoding = "UTF-8")
+subset(rules, nzchar(Locale) & endsWith(Settings, "ios"), select = c(Locale, LanguageName))
+```
+
+With automatic date detection, ambiguous day/month dates produce a warning and use day first. Set the order from the written export when you know it. WhatsApp sometimes ignores a phone setting. In particular, both Bengali and Urdu exports used 12-hour timestamps even with the phone set to 24 hours. The generator accepts the observed clock layouts for each language. Some Android day-period spellings are tied to particular hours. When a group fixture has only those spellings available, the generator uses the hours supported by the recorded layout.
+
+Android exports use the same newline inside messages and between records. The parser uses surrounding timestamps and sender information to keep recognizable quoted headers in their original message. A typed line indistinguishable from a genuine record can still start a new row.
+
+The regular tests include real Android timer and multiline excerpts for all 82 captured system locales, historical English and German iPhone missed calls, and short records from each of the 155 current iPhone exports. To run the full-archive comparisons, set `WHATSR_ANDROID_CORPUS` and `WHATSR_IOS_CORPUS` to the respective December 2026 `1on1` directories and run the test suite. The Android comparison checks message boundaries and timer attribution in all 328 ZIPs. The iPhone comparison checks each ZIP against the reference conversation, attachment list, and observed clock output. Set `WHATSR_GROUP_CORPUS` to the directory containing `group-language-exports.tsv` to check the group ZIPs against independently annotated system notices and reference timestamps. This also checks attachment and location coverage.
 
 
 ## Examples

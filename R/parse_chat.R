@@ -11,7 +11,7 @@
 #' @param language Export language. The default, "auto", uses the transcript to identify
 #'   WhatsApp language markers. Both platforms accept locale tags such as "fr-FR"
 #'   or "ja-JP", recorded system language names, "german", and "english". The
-#'   localized one-to-one notice and attachment rules come from real exports.
+#'   localized one-to-one and group notice and attachment rules come from real exports.
 #'   Several iPhone language settings can produce identical text. In that case
 #'   the language attribute remains "auto" unless a language was supplied.
 #' @param anonymize TRUE results in the vector of sender names being anonymized and columns containing personal identifiable information to be deleted or restricted, FALSE displays the actual names and all content, "add" adds
@@ -170,7 +170,8 @@ parse_chat <- function(path,
   has_modern_opening <- FALSE
   if (os == "android" && !explicit_profile) {
     rules <- profile_pairs(profiles$ObservedSystem)
-    opening <- normalize_export_text(rules[rules[, 1L] == "encryption", 2L])
+    opening <- c(normalize_export_text(rules[rules[, 1L] == "encryption", 2L]),
+                 profile_opening_text(profiles$ObservedGroupSystem))
     initial_lines <- stringi::stri_split_fixed(normalize_export_text(excerpt), "\n", n = 5L)[[1L]]
     initial_lines <- sub("^.*? - ", "", initial_lines, perl = TRUE)
     has_modern_opening <- any(initial_lines %in% opening)

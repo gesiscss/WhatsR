@@ -39,7 +39,7 @@ profile_pairs <- function(values) {
 }
 
 matches_notice_templates <- function(text, templates) {
-  placeholders <- c("{person}", "{event}", "{number}")
+  placeholders <- c("{person}", "{other}", "{actor}", "{group}", "{group_alt}", "{event}", "{number}")
   variable <- stringi::stri_detect_fixed(templates, "{")
   matched <- text %in% templates[!variable]
   if (any(variable)) {
@@ -58,6 +58,13 @@ matches_notice_templates <- function(text, templates) {
 
 profile_opening_text <- function(values) {
   normalize_export_text(sub("(?s)^[^\t]*\t([^\n]*).*", "\\1", values, perl = TRUE))
+}
+
+group_notice_templates <- function(profiles, style) {
+  rules <- profile_pairs(profiles$ObservedGroupSystem)
+  rules <- rules[endsWith(rules[, 1L], paste0("|", style)), , drop = FALSE]
+  rules[, 1L] <- sub("\\|.*$", "", rules[, 1L])
+  rules
 }
 
 private_media_type <- function(media) {

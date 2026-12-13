@@ -28,7 +28,7 @@ If several files qualify, pass the desired file path.}
 \item{language}{Export language. The default, "auto", uses the transcript to identify
 WhatsApp language markers. Both platforms accept locale tags such as "fr-FR"
 or "ja-JP", recorded system language names, "german", and "english". The
-localized one-to-one notice and attachment rules come from real exports.
+localized one-to-one and group notice and attachment rules come from real exports.
 Several iPhone language settings can produce identical text. In that case
 the language attribute remains "auto" unless a language was supplied.}
 
