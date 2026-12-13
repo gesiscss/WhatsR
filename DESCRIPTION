@@ -13,7 +13,7 @@ Description: Imports 'WhatsApp' chat logs and parses them into
     names from messages. Can be used to create anonymized versions of data.
 License: GPL-3
 Depends: R (>= 4.1.0)
-Imports: stringi, qdapRegex, readr, tokenizers, data.table, ggplot2, anytime, mgsub, grid, stats, ggwordcloud, dplyr, ragg, checkmate, visNetwork, lubridate, methods, leaflet, htmlwidgets
+Imports: stringi, qdapRegex, readr, tokenizers, data.table, ggplot2, grid, stats, ggwordcloud, dplyr, ragg, checkmate, visNetwork, lubridate, methods, leaflet, htmlwidgets
 Encoding: UTF-8
 LazyData: true
 RoxygenNote: 7.3.3
