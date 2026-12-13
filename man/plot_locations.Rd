@@ -33,7 +33,7 @@ plot_locations(
 
 \item{jitter_seed}{Seed for adding random jitter to coordinates. Passed to \code{\link[base]{set.seed}}}
 
-\item{exclude_sm}{If TRUE, excludes 'WhatsApp' system messages, including when names are selected explicitly. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes WhatsApp System Messages, including when names are selected explicitly. Default is FALSE.}
 }
 \value{
 Plots for geolocation and/or a data frame of latitude and longitude coordinates

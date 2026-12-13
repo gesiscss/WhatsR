@@ -8,9 +8,8 @@
 #' @param return_data If TRUE, returns a data frame of LatLon coordinates extracted from the chat for more elaborate plotting. Default is FALSE.
 #' @param jitter_value Amount of random jitter to add to coordinates. Default NA leaves exact locations unchanged.
 #' @param jitter_seed Seed for adding random jitter to coordinates. Passed to \code{\link[base]{set.seed}}
-#' @param exclude_sm If TRUE, excludes 'WhatsApp' system messages, including when names are selected explicitly. Default is FALSE.
+#' @param exclude_sm If TRUE, excludes WhatsApp System Messages, including when names are selected explicitly. Default is FALSE.
 #' @import ggplot2
-#' @importFrom anytime anytime
 #' @importFrom dplyr %>%
 #' @importFrom dplyr group_by
 #' @importFrom dplyr summarise
@@ -187,7 +186,7 @@ plot_locations <- function(data,
    map <- map %>% addControl(
      html = paste0("<strong>Shared locations</strong><br><small>", time_label, "</small>"),
      position = "topleft") %>% addCircleMarkers(~Lon, ~Lat,
-       color = ~color, fillColor = ~color, popup = ~DateTime,
+       color = ~color, fillColor = ~color, popup = format(LatLong$DateTime, "%Y-%m-%d %H:%M:%S UTC", tz = "UTC"),
        radius = 7, weight = 1, opacity = 0.85, fillOpacity = 0.8) %>%
      addLegend("bottomleft", colors = colors, labels = as.character(unique_senders),
                title = "Sender")

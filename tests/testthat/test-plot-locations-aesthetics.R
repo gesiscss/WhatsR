@@ -17,6 +17,7 @@ test_that("location map uses detailed tiles and a concise title", {
   methods <- vapply(map$x$calls, `[[`, character(1), "method")
   expect_identical(methods, c("addTiles", "addControl", "addCircleMarkers", "addLegend"))
   expect_identical(map$x$calls[[1]]$args[[1]], "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
+  expect_true("2024-01-01 00:00:00 UTC" %in% unlist(map$x$calls[[3]]$args))
   controls <- Filter(function(call) identical(call$method, "addControl"), map$x$calls)
   expect_length(controls, 1)
   expect_true(any(grepl("Shared locations", unlist(controls[[1]]$args), fixed = TRUE)))
