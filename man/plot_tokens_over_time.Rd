@@ -10,30 +10,30 @@ plot_tokens_over_time(
   names_col = "Sender",
   starttime = "1960-01-01 00:00",
   endtime = "2200-01-01 00:00",
-  plot = "alltime",
+  plot = "cumsum",
   return_data = FALSE,
   exclude_sm = FALSE
 )
 }
 \arguments{
-\item{data}{A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}} with parameters anonymize = FALSE or anonymize = "add".}
+\item{data}{A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}}.}
 
 \item{names}{A vector of author names that the plots will be restricted to.}
 
-\item{names_col}{A column indicated by a string that should be accessed to determine the names. Only needs to be changed when \code{\link[WhatsR]{parse_chat}} used the parameter anon = "add" and the column "Anonymous" should be used. Default is "Sender".}
+\item{names_col}{Name of the column used for sender filtering and plot labels. Use "Sender_anon" for anonymized labels when the chat was parsed with anonymize = "add". Default is "Sender".}
 
 \item{starttime}{Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
 
 \item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
 
-\item{plot}{Type of plot to be returned. Options are "year", "day", "hour", "heatmap" and "alltime". The "alltime" view shows non-cumulative token totals per sender in daily, weekly, or monthly bins, chosen from the selected time span. Default is "alltime".}
+\item{plot}{"cumsum" (default) shows running totals per sender from the start of the selection. "alltime" shows one point per message with a known token count at its UTC timestamp. Other options are "year", "month", "day", "hour" and "heatmap". The month view pools each calendar month across all selected years.}
 
-\item{return_data}{If TRUE, returns the subset data frame. Default is FALSE.}
+\item{return_data}{If TRUE, returns the subset data frame. The cumsum result adds a total column with the running token count per sender. Default is FALSE.}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
 }
 \value{
-A summary of tokens over time. Input will be ordered by TimeOrder column.
+A summary of tokens over time. Returned rows are ordered by message timestamp, preserving input order for ties.
 }
 \description{
 Summarizes the distribution of user-generated tokens over time

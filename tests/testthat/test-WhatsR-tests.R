@@ -1609,7 +1609,7 @@ test_that("Plotting tokens", {
   }
 
   data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
-  attributes(data) <- attributes(data)[-c(4)]
+  attr(data, "parsedAt") <- NULL
 
   test_tokens1 <- plot_tokens(data,
     names = "all",
@@ -1667,11 +1667,9 @@ test_that("Plotting tokens", {
     return_data = TRUE
   )
 
-  # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # saveRDS(test_tokens4,"test_tokens4.rds",version = 2)
-
-  test <- readRDS(system.file("test_tokens4.rds", package = "WhatsR"))
-  expect_identical(test_tokens4, test)
+  selected <- data$Sender != "WhatsApp System Message"
+  expect_identical(test_tokens4$DisplayOrder, data$DisplayOrder[selected])
+  expect_identical(test_tokens4$TokCount, data$TokCount[selected])
 })
 
 

@@ -6,9 +6,8 @@
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param plot The type of plot to be used. Options include "bar","box","violin" and "cumsum". Default is "bar". NA values will be removed before plotting. For "violin", Senders with less than 2 messages are removed.
 #' @param return_data If TRUE, returns the subsetted data frame. Default is FALSE.
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' System Messages from the descriptive statistics. Default is FALSE.
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
 #' @import ggplot2
-#' @importFrom anytime anytime
 #' @importFrom dplyr %>%
 #' @importFrom dplyr group_by
 #' @importFrom dplyr summarise
@@ -121,12 +120,12 @@ plot_tokens <- function(data,
       Plottingframe,
       aes(
         x = Sender, y = TokCount,
-        color = Sender
+        fill = Sender
       )
     ) +
-      geom_boxplot(width = 0.6, outlier.alpha = 0.45) +
+      geom_boxplot(width = 0.6, colour = "black", outlier.alpha = 0.65) +
       coord_flip() +
-      scale_color_manual(values = sender_palette) +
+      scale_fill_manual(values = sender_palette) +
       labs(title = "Message length by sender", subtitle = time_label,
            x = NULL, y = "Tokens per message") +
       plot_theme +
@@ -148,7 +147,7 @@ plot_tokens <- function(data,
       aes(x = Sender, y = TokCount, fill = Sender, color = Sender)
     ) +
       geom_violin(alpha = 0.75) +
-      geom_boxplot(width = 0.12, fill = "white", colour = "grey25", outlier.shape = NA) +
+      geom_boxplot(width = 0.12, colour = "black", outlier.shape = NA) +
       coord_flip() +
       scale_fill_manual(values = sender_palette) +
       scale_color_manual(values = sender_palette) +
