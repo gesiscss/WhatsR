@@ -43,7 +43,8 @@ test_that("network includes participants who only receive replies", {
     chat[[column]] <- rep(list(NA_character_), nrow(chat))
   }
   network <- plot_network(chat)
-  expect_setequal(network$x$nodes$id, c("Alice", "Bob"))
+  expect_setequal(network$x$nodes$label, c("Alice", "Bob"))
+  expect_equal(anyDuplicated(network$x$nodes$id), 0L)
   expect_equal(nrow(network$x$edges), 1)
 })
 
@@ -88,14 +89,88 @@ test_that("network uses stable participant colours and readable labels in subset
   expect_true(all(nzchar(full$x$nodes$color)))
 })
 
-test_that("network fits a report panel without a tall canvas", {
+test_that("network uses a larger canvas and repulsive layout", {
   chat <- data.frame(Sender = c("Alice", "Bob"),
                      DateTime = as.POSIXct("2024-01-01 12:00", tz = "UTC") + 0:1,
                      TokCount = 1:2, TimeOrder = 1:2)
   for (column in c("Smilies", "Emoji", "Location", "Media", "URL"))
     chat[[column]] <- rep(list(NA_character_), nrow(chat))
   network <- plot_network(chat)
-  expect_identical(network$height, "560px")
+  expect_identical(network$height, "800px")
   expect_identical(network$width, "100%")
   expect_identical(network$x$options$nodes$shape, "dot")
+  expect_lt(network$x$options$physics$barnesHut$gravitationalConstant, -2000)
+  expect_equal(network$x$options$physics$barnesHut$avoidOverlap, 1)
+  expect_false(network$x$options$interaction$selectConnectedEdges)
+
+  empty_metric <- plot_network(chat, edgetype = "EmojiCount")
+  expect_equal(nrow(empty_metric$x$edges), 0)
+  expect_equal(nrow(empty_metric$x$nodes), 2)
+})
+
+test_that("network click handler highlights nodes and edges and clears selection", {
+  node <- Sys.which("node")
+  skip_if(!nzchar(node), "Node.js is needed to execute the widget's click handler.")
+  chat <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+  widget <- plot_network(chat, exclude_sm = TRUE)
+  hook <- widget$jsHooks$render[[1L]]$code
+  script <- tempfile(fileext = ".js")
+  log <- tempfile()
+  on.exit(unlink(c(script, log)))
+  fixture <- readLines(test_path("fixtures", "network-focus.js"))
+  writeLines(c(paste0("const render = (", hook, ");"), fixture), script)
+
+  status <- system2(node, shQuote(script), stdout = log, stderr = log)
+  expect_equal(status, 0L, info = paste(readLines(log, warn = FALSE), collapse = "\n"))
+})
+
+test_that("plot_network preserves a caller's global counter", {
+  had_counter <- exists("counter", envir = .GlobalEnv, inherits = FALSE)
+  if (had_counter) old_counter <- get("counter", envir = .GlobalEnv, inherits = FALSE)
+  on.exit({
+    if (had_counter) {
+      assign("counter", old_counter, envir = .GlobalEnv)
+    } else {
+      rm(list = "counter", envir = .GlobalEnv)
+    }
+  })
+  assign("counter", "caller value", envir = .GlobalEnv)
+
+  chat <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+  for (collapse in c(FALSE, TRUE)) {
+    plot_network(chat, collapse_sessions = collapse, exclude_sm = TRUE)
+    expect_identical(get("counter", envir = .GlobalEnv, inherits = FALSE), "caller value")
+  }
+})
+
+test_that("network keeps replies between names containing spaces and underscores distinct", {
+  chat <- data.frame(
+    Sender = c("Alice Bob", "Alice_Bob", "Alice Bob", "Alice_Bob", "Alice__Bob"),
+    DateTime = as.POSIXct("2024-01-01", tz = "UTC") + 0:4,
+    TokCount = 1:5, TimeOrder = 1:5
+  )
+  for (column in c("Smilies", "Emoji", "Location", "Media", "URL")) {
+    chat[[column]] <- rep(list(NA_character_), nrow(chat))
+  }
+
+  for (collapse in c(FALSE, TRUE)) {
+    network <- plot_network(chat, collapse_sessions = collapse)
+    nodes <- network$x$nodes
+    edges <- network$x$edges
+    expect_setequal(nodes$label, unique(chat$Sender))
+    expect_equal(anyDuplicated(nodes$id), 0L)
+    expect_false(any(edges$from == edges$to))
+    expect_setequal(
+      paste(nodes$label[match(edges$from, nodes$id)], nodes$label[match(edges$to, nodes$id)], sep = " -> "),
+      c("Alice_Bob -> Alice Bob", "Alice Bob -> Alice_Bob", "Alice__Bob -> Alice_Bob")
+    )
+
+    interactions <- plot_network(chat, return_data = TRUE, collapse_sessions = collapse)
+    reply <- interactions$Sender == "Alice_Bob" & interactions$AnsweredTo == "Alice Bob"
+    reverse_reply <- interactions$Sender == "Alice Bob" & interactions$AnsweredTo == "Alice_Bob"
+    expect_equal(nrow(interactions), 3)
+    expect_equal(interactions$n[reply], 2)
+    expect_equal(interactions$n[reverse_reply], 1)
+    expect_identical(interactions$Interaction[reply], interactions$Interaction[reverse_reply])
+  }
 })

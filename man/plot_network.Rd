@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot_network.R
 \name{plot_network}
 \alias{plot_network}
-\title{Visualizing the network of consecutive replies in 'WhatsApp' chat logs}
+\title{Visualizing reply networks in 'WhatsApp' chat logs}
 \usage{
 plot_network(
   data,
@@ -24,19 +24,26 @@ plot_network(
 
 \item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
 
-\item{return_data}{If TRUE, returns a data frame of subsequent interactions with senders and recipients. Default is FALSE.}
+\item{return_data}{If TRUE, returns counts for each directed pair, with the
+original names in \code{Sender} and \code{AnsweredTo}. The legacy
+\code{Interaction} label may be shared by multiple pairs. Default is FALSE.}
 
 \item{collapse_sessions}{Whether multiple subsequent messages by the same sender should be collapsed into one row. Default is FALSE.}
 
 \item{edgetype}{What type of content is displayed as an edge. Must be one of "TokCount","EmojiCount","SmilieCount","LocationCount","URLCount","MediaCount" or "n".}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
 }
 \value{
-A network visualization of senders in 'WhatsApp' chat logs where each subsequent message is considered a reply to the previous one. Input will be ordered by TimeOrder column.
+An interactive network, or a data frame of directed pairs when \code{return_data = TRUE}.
 }
 \description{
-Plots a network for replies between authors in chat logs. Each message is evaluated as a reply to the previous one.
+Plots directed interactions between authors in chat logs.
+}
+\details{
+Click a participant to highlight their direct interactions in both directions,
+or click an arrow to highlight that interaction and its endpoints. Click an empty
+part of the canvas to restore the full network.
 }
 \examples{
 data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))

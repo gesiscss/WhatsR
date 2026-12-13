@@ -1,14 +1,15 @@
-#' @title Visualizing the network of consecutive replies in 'WhatsApp' chat logs
-#' @description Plots a network for replies between authors in chat logs. Each message is evaluated as a reply to the previous one.
+#' @title Visualizing reply networks in 'WhatsApp' chat logs
+#' @description Plots directed interactions between authors in chat logs.
 #' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}}.
 #' @param names A vector of author names that the visualization will be restricted to. Non-listed authors will be removed.
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param return_data If TRUE, returns a data frame of subsequent interactions with senders and recipients. Default is FALSE.
+#' @param return_data If TRUE, returns counts for each directed pair, with the
+#'   original names in \code{Sender} and \code{AnsweredTo}. The legacy
+#'   \code{Interaction} label may be shared by multiple pairs. Default is FALSE.
 #' @param collapse_sessions Whether multiple subsequent messages by the same sender should be collapsed into one row. Default is FALSE.
 #' @param edgetype What type of content is displayed as an edge. Must be one of "TokCount","EmojiCount","SmilieCount","LocationCount","URLCount","MediaCount" or "n".
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
-#' @importFrom anytime anytime
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
 #' @importFrom data.table .I
 #' @importFrom data.table .N
 #' @importFrom data.table rleid
@@ -16,8 +17,11 @@
 #' @importFrom dplyr group_by summarise %>% mutate ungroup row_number
 #' @importFrom visNetwork visNetwork visEdges
 #' @importFrom methods is
+#' @details Click a participant to highlight their direct interactions in both directions,
+#' or click an arrow to highlight that interaction and its endpoints. Click an empty
+#' part of the canvas to restore the full network.
 #' @export
-#' @return A network visualization of senders in 'WhatsApp' chat logs where each subsequent message is considered a reply to the previous one. Input will be ordered by TimeOrder column.
+#' @return An interactive network, or a data frame of directed pairs when \code{return_data = TRUE}.
 #' @examples
 #' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_network(data)
@@ -31,9 +35,6 @@ plot_network <- function(data,
                          collapse_sessions = FALSE,
                          edgetype = "n",
                          exclude_sm = FALSE) {
-
-  # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
-  mutate <- trials <- start <- streak_id <- ungroup <- `draw_network` <- `.` <- `get_streaks` <- `%v%<-` <- `lagged` <- `lag` <- NULL
 
   # catching bad params
 
@@ -97,6 +98,125 @@ plot_network <- function(data,
 
   period_label <- paste0(format(min(data$DateTime), "%Y-%m-%d %H:%M", tz = "UTC"),
                          " to ", format(max(data$DateTime), "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+
+  interactions <- network_reply_counts(data, exclude_sm, collapse_sessions)
+  if (!nrow(interactions)) {
+    stop("No interactions available in the selected messages.", call. = FALSE)
+  }
+
+  # defining function for drawing network with parameters
+  draw_network <- function(dataframe, edgewidth = edgetype) {
+    metric_labels <- c(TokCount = "Tokens sent", EmojiCount = "Emoji sent",
+                       SmilieCount = "Smilies sent", LocationCount = "Locations sent",
+                       URLCount = "Links sent", MediaCount = "Media sent",
+                       n = "Reply interactions")
+    metric <- unname(metric_labels[edgewidth])
+    participants <- unique(c(dataframe$Sender, dataframe$AnsweredTo))
+    nodes <- data.frame(
+      id = seq_along(participants),
+      title = participants,
+      label = participants,
+      color = unname(sender_palette[participants])
+    )
+
+    # scaling function from https://stackoverflow.com/questions/18303420/how-to-map-a-vector-to-a-different-range-in-r
+    linMap <- function(x, from, to) {
+      if (length(x) == 0) return(numeric(0))
+      if (all(x == x[1])) return(rep(from, length(x)))
+      # Shifting the vector so that min(x) == 0
+      x <- x - min(x)
+      # Scaling to the range of [0, 1]
+      x <- x / max(x)
+      # Scaling to the needed amplitude
+      x <- x * (to - from)
+      # Shifting to the needed level
+      x + from
+    }
+
+    visible <- dataframe[[edgewidth]] > 0
+    weights <- dataframe[[edgewidth]][visible]
+    edges <- data.frame(
+      from = match(dataframe$Sender[visible], participants),
+      to = match(dataframe$AnsweredTo[visible], participants),
+      width = linMap(weights, 1, 10),
+      arrows = rep("to", length(weights)),
+      title = if (length(weights)) paste0(metric, ": ", weights) else character()
+    )
+
+    visNetwork(nodes, edges,
+      height = "800px",
+      width = "100%",
+      main = "Reply network",
+      submain = paste0(period_label, " | Edge width: ", tolower(metric))
+    ) |>
+      visNetwork::visNodes(chosen = FALSE, font = list(color = "#263238")) |>
+      visEdges(
+        chosen = FALSE,
+        color = list(inherit = "from"),
+        smooth = list(enabled = TRUE, type = "curvedCW", roundness = 0.16)
+      ) |>
+      visNetwork::visInteraction(selectConnectedEdges = FALSE, hover = TRUE,
+                                 hoverConnectedEdges = FALSE) |>
+      visNetwork::visLayout(randomSeed = 42) |>
+      visNetwork::visPhysics(
+        solver = "barnesHut",
+        barnesHut = list(gravitationalConstant = -6500, centralGravity = 0.12,
+                         springLength = 180, springConstant = 0.012,
+                         damping = 0.35, avoidOverlap = 1),
+        stabilization = list(iterations = 1000)
+      ) |>
+      htmlwidgets::onRender("function(el) {
+        const network = this.network;
+        const frame = el.querySelector('.vis-network');
+        frame.style.boxShadow = 'inset 0 0 0 1px #b5bec7';
+
+        const nodes = network.body.data.nodes;
+        const edges = network.body.data.edges;
+        let stabilized = false;
+        network.once('stabilized', () => { stabilized = true; });
+        network.on('click', function(selection) {
+          const focusedNodes = new Set(selection.nodes);
+          const focusedEdges = new Set();
+          if (focusedNodes.size) {
+            for (const id of network.getConnectedEdges(selection.nodes[0])) {
+              focusedEdges.add(id);
+              const edge = edges.get(id);
+              focusedNodes.add(edge.from);
+              focusedNodes.add(edge.to);
+            }
+          } else if (selection.edges.length) {
+            const edge = edges.get(selection.edges[0]);
+            focusedEdges.add(edge.id);
+            focusedNodes.add(edge.from);
+            focusedNodes.add(edge.to);
+          }
+
+          const reset = focusedNodes.size === 0;
+          nodes.update(nodes.getIds().map(id => {
+            const visible = reset || focusedNodes.has(id);
+            return {id, opacity: visible ? 1 : 0.14,
+                    font: {color: visible ? '#263238' : 'rgba(38, 50, 56, 0.14)'}};
+          }));
+          edges.update(edges.getIds().map(id => ({
+            id, color: {inherit: 'from', opacity: reset || focusedEdges.has(id) ? 1 : 0.08}
+          })));
+          // Colour updates otherwise restart the settled layout.
+          if (stabilized) network.stopSimulation();
+        });
+      }")
+  }
+
+
+
+  widget <- draw_network(interactions, edgewidth = edgetype)
+  if (!return_data) return(widget)
+  print(widget)
+  as.data.frame(interactions)
+}
+
+network_reply_counts <- function(data, exclude_sm, collapse_sessions) {
+  # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
+  mutate <- trials <- start <- streak_id <- ungroup <- `draw_network` <- `.` <- `get_streaks` <- `%v%<-` <- `lagged` <- `lag` <- NULL
 
   # TimeOrder stores an ordering permutation, not a chronological rank per row.
   # Sort by the timestamps themselves, keeping original order for ties.
@@ -194,7 +314,7 @@ plot_network <- function(data,
 
     # calculating easy metrics
     Sender <- streak_frame[streak_frame$start == TRUE, ]$trials
-    AnsweredTo <- streak_frame[streak_frame$start == TRUE, ]$lagged
+    AnsweredTo <- network_reply_targets(Tempframe$Sender, TRUE)[streak_frame$start]
     Timestamp <- Tempframe[streak_frame$start == TRUE, ]$DateTime
     Replytime <- rev(Graphframe$Replytime)
     MessageAmount <- rev(Graphframe$MessageAmount)
@@ -278,7 +398,7 @@ plot_network <- function(data,
   } else {
     Sender <- Tempframe$Sender
     Timestamp <- Tempframe$DateTime
-    AnsweredTo <- c(NA, as.character(Tempframe$Sender[1:length(Tempframe$Sender) - 1]))
+    AnsweredTo <- network_reply_targets(Tempframe$Sender, FALSE)
     TokCount <- Tempframe$TokCount
     SmilieCount <- sapply(Tempframe$Smilies, Unlist_counter)
     EmojiCount <- sapply(Tempframe$Emoji, Unlist_counter)
@@ -290,19 +410,14 @@ plot_network <- function(data,
     NetFrame <- cbind.data.frame(Sender, AnsweredTo, Timestamp, TokCount, SmilieCount, EmojiCount, LocationCount, MediaCount, URLCount)
   }
 
-  # deleting counter
-  counter <<- NULL
+  counter <- NULL
 
-  # specifiying unique interactions
-  NetFrame <- NetFrame[-c(is.na(NetFrame$Sender) | is.na(NetFrame$AnsweredTo)), ]
-  NetFrame$Sender <- gsub(" ","_",NetFrame$Sender)
-  NetFrame$AnsweredTo <- gsub(" ","_",NetFrame$AnsweredTo)
-  Interaction <- paste(NetFrame$Sender, NetFrame$AnsweredTo)
-  Added_Netframe <- cbind.data.frame(Interaction, NetFrame)
-
-  # summing over unique interactions
-  Added_Netframe <- Added_Netframe %>%
-    group_by(Interaction) %>%
+  # Group the original endpoints separately so names cannot collide.
+  NetFrame <- NetFrame[!is.na(NetFrame$Sender) & !is.na(NetFrame$AnsweredTo), , drop = FALSE]
+  NetFrame$Sender <- as.character(NetFrame$Sender)
+  NetFrame$AnsweredTo <- as.character(NetFrame$AnsweredTo)
+  Added_Netframe <- NetFrame %>%
+    group_by(Sender, AnsweredTo) %>%
     summarise(
       TokCount = sum(TokCount, na.rm = TRUE),
       EmojiCount = sum(EmojiCount, na.rm = TRUE),
@@ -310,94 +425,26 @@ plot_network <- function(data,
       LocationCount = sum(LocationCount, na.rm = TRUE),
       URLCount = sum(URLCount, na.rm = TRUE),
       MediaCount = sum(MediaCount, na.rm = TRUE),
-      n = n()
+      n = n(),
+      .groups = "drop"
     )
 
-  if (nrow(Added_Netframe) == 0 || max(Added_Netframe$n) <= 0) {
-    stop("No interactions available in the selected messages.", call. = FALSE)
-  }
+  # Preserve the existing display label and column order for older callers.
+  Added_Netframe$Interaction <- paste(gsub(" ", "_", Added_Netframe$Sender),
+                                      gsub(" ", "_", Added_Netframe$AnsweredTo))
+  Added_Netframe <- Added_Netframe[
+    order(Added_Netframe$Interaction, method = "radix"),
+    c("Interaction", "TokCount", "EmojiCount", "SmilieCount", "LocationCount",
+      "URLCount", "MediaCount", "n", "Sender", "AnsweredTo")
+  ]
 
+  Added_Netframe
+}
 
-
-  # defining function for drawing network with parameters
-  draw_network <- function(dataframe, edgewidth = edgetype) {
-    metric_labels <- c(TokCount = "Tokens sent", EmojiCount = "Emoji sent",
-                       SmilieCount = "Smilies sent", LocationCount = "Locations sent",
-                       URLCount = "Links sent", MediaCount = "Media sent",
-                       n = "Reply interactions")
-    metric <- unname(metric_labels[edgewidth])
-    # putting together senders and recipients from unique interactions
-    Sender_answered <- strsplit(dataframe$Interaction, " ")
-    dataframe$Sender <- sapply(Sender_answered, `[[`, 1)
-    dataframe$AnsweredTo <- sapply(Sender_answered, `[[`, 2)
-
-    dataframe <- cbind.data.frame(dataframe[, 8:10], dataframe[, 2:7], N_messages = dataframe$n)
-
-    # Building network
-    participants <- unique(c(dataframe$Sender, dataframe$AnsweredTo))
-    # Preserve the graph's existing IDs while displaying the original names.
-    participant_names <- as.character(Tempframe$Sender)
-    original_names <- participant_names[match(participants, gsub(" ", "_", participant_names))]
-    nodes <- data.frame(
-      id = participants,
-      title = original_names,
-      label = original_names,
-      color = unname(sender_palette[original_names])
-    )
-
-    # scaling function from https://stackoverflow.com/questions/18303420/how-to-map-a-vector-to-a-different-range-in-r
-    linMap <- function(x, from, to) {
-      if (length(x) == 0) return(numeric(0))
-      if (all(x == x[1])) return(rep(from, length(x)))
-      # Shifting the vector so that min(x) == 0
-      x <- x - min(x)
-      # Scaling to the range of [0, 1]
-      x <- x / max(x)
-      # Scaling to the needed amplitude
-      x <- x * (to - from)
-      # Shifting to the needed level
-      x + from
-    }
-
-    edges <- data.frame(
-      from = dataframe$Sender[dataframe[edgewidth] > 0],
-      to = dataframe$AnsweredTo[dataframe[edgewidth] > 0],
-      width = linMap(dataframe[dataframe[edgewidth] > 0, edgewidth], 1, 10),
-      arrows = "to",
-      title = paste0(metric, ": ", dataframe[dataframe[edgewidth] > 0, edgewidth])
-    )
-
-    # plotting network
-    network <- visNetwork(nodes,
-      edges,
-      height = "560px",
-      width = "100%",
-      main = "Reply network",
-      submain = paste0(period_label, " | Edge width: ", tolower(metric))
-    ) |> visEdges(
-      physics = FALSE,
-      smooth = list(
-        enabled = TRUE,
-        type = "diagonalCross"
-      )
-    )
-
-    # return object
-    return(network)
-  }
-
-
-
-  if (return_data == TRUE) {
-    # drawing network
-    print(draw_network(Added_Netframe, edgewidth = edgetype))
-
-
-    # returning result
-    return(as.data.frame(Added_Netframe))
-  } else {
-    # drawing network
-    draw_network(Added_Netframe, edgewidth = edgetype)
-
-  }
+# Assign the previous sender to each message, or to the entire consecutive run.
+network_reply_targets <- function(sender, collapse_sessions) {
+  sender <- as.character(sender)
+  if (!collapse_sessions) return(c(NA_character_, utils::head(sender, -1L)))
+  runs <- rle(sender)
+  rep(c(NA_character_, utils::head(runs$values, -1L)), runs$lengths)
 }

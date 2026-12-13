@@ -1975,7 +1975,7 @@ test_that("Plotting Network", {
   #saveRDS(test_network1,"test_network1.rds",version = 2)
 
   test <- readRDS(system.file("test_network1.rds", package = "WhatsR"))
-  expect_identical(test_network1, test)
+  expect_identical(test_network1[names(test)], test)
 
   test_network2 <- plot_network(data,
     names = "all",
@@ -1991,7 +1991,7 @@ test_that("Plotting Network", {
   #saveRDS(test_network2,"test_network2.rds",version = 2)
 
   test <- readRDS(system.file("test_network2.rds", package = "WhatsR"))
-  expect_identical(test_network2, test)
+  expect_identical(test_network2[names(test)], test)
 
   test_network3 <- plot_network(data,
     names = "all",
@@ -2007,7 +2007,7 @@ test_that("Plotting Network", {
   #saveRDS(test_network3,"test_network3.rds",version = 2)
 
   test <- readRDS(system.file("test_network3.rds", package = "WhatsR"))
-  expect_identical(test_network3, test)
+  expect_identical(test_network3[names(test)], test)
 
   test_network4 <- plot_network(data,
     names = "all",
@@ -2023,7 +2023,7 @@ test_that("Plotting Network", {
   #saveRDS(test_network4,"test_network4.rds",version = 2)
 
   test <- readRDS(system.file("test_network4.rds", package = "WhatsR"))
-  expect_identical(test_network4, test)
+  expect_identical(test_network4[names(test)], test)
 })
 
 
