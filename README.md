@@ -14,7 +14,6 @@ This is an R-package to import exported WhatsApp chatlogs, parse them into a usa
 ### 1) Requirements
  
  - If on Windows, `RTools` needs to be installed and working
- - The `RJava` package needs to be installed and working
  - plotting emoji requires the `ragg` package and you need to set your graphics backend to `AGG` (In Rstudio: Tools > Global Options > Graphics > Backend)
  
 ### 2) Installing it

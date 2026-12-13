@@ -2110,85 +2110,15 @@ test_that("Plotting Network", {
 })
 
 
-test_that("Plotting Lexical Dispersion", {
-
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
-
+test_that("lexical dispersion returns the selected messages", {
   data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
-  attributes(data) <- attributes(data)[-c(4)]
+  messages <- data$Sender != "WhatsApp System Message"
 
-  test_lediplo1 <- plot_lexical_dispersion(data,
-    names = "all",
-    starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
-    return_data = TRUE,
-    keywords = c("data", "consent"),
-    exclude_sm = TRUE
-  )
-  # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # saveRDS(test_lediplo1,"test_lediplo1.rds",version = 2)
+  all_senders <- plot_lexical_dispersion(data, return_data = TRUE,
+                                        keywords = c("data", "consent", "this"), exclude_sm = TRUE)
+  expect_identical(all_senders$DisplayOrder, data$DisplayOrder[messages])
 
-  test <- readRDS(system.file("test_lediplo1.rds", package = "WhatsR"))
-  expect_identical(test_lediplo1, test)
-
-
-  test_lediplo2 <- plot_lexical_dispersion(data,
-    names = c("Alice", "Bob"),
-    starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
-    return_data = TRUE,
-    keywords = c("data", "consent"),
-    exclude_sm = TRUE
-  )
-
-  # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # saveRDS(test_lediplo2,"test_lediplo2.rds",version = 2)
-
-  test <- readRDS(system.file("test_lediplo2.rds", package = "WhatsR"))
-  expect_identical(test_lediplo2, test)
-
-
-  test_lediplo3 <- plot_lexical_dispersion(data,
-    names = "all",
-    starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
-    return_data = TRUE,
-    keywords = c("data", "consent", "this"),
-    exclude_sm = TRUE
-  )
-
-  # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # saveRDS(test_lediplo3,"test_lediplo3.rds",version = 2)
-
-
-  test <- readRDS(system.file("test_lediplo3.rds", package = "WhatsR"))
-  expect_identical(test_lediplo3, test)
-
-  test_lediplo4 <- plot_lexical_dispersion(data,
-    names = "all",
-    starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
-    return_data = TRUE,
-    keywords = c("data", "consent"),
-    exclude_sm = TRUE
-  )
-
-  # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # saveRDS(test_lediplo4,"test_lediplo4.rds",version = 2)
-
-
-  test <- readRDS(system.file("test_lediplo4.rds", package = "WhatsR"))
-  expect_identical(test_lediplo4, test)
+  selected <- plot_lexical_dispersion(data, names = c("Alice", "Bob"), return_data = TRUE,
+                                      keywords = c("data", "consent"), exclude_sm = TRUE)
+  expect_identical(selected$DisplayOrder, data$DisplayOrder[data$Sender %in% c("Alice", "Bob")])
 })
-

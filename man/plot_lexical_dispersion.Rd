@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot_lexical_dispersion.R
 \name{plot_lexical_dispersion}
 \alias{plot_lexical_dispersion}
-\title{Lexical disperson plots for keywords in 'WhatsApp' chat logs}
+\title{Lexical dispersion plots for keywords in 'WhatsApp' chat logs}
 \usage{
 plot_lexical_dispersion(
   data,
@@ -12,7 +12,8 @@ plot_lexical_dispersion(
   keywords = c("hello", "world"),
   return_data = FALSE,
   exclude_sm = FALSE,
-  ...
+  ...,
+  x_axis = c("position", "time")
 )
 }
 \arguments{
@@ -28,15 +29,29 @@ plot_lexical_dispersion(
 
 \item{return_data}{Default is FALSE, returns data frame used for plotting when TRUE.}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' System Messages from the descriptive statistics. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
 
-\item{...}{Further arguments passed down to \code{\link[qdap]{dispersion_plot}}.}
+\item{x_axis}{Use "position" (default) for word position or "time" for the
+UTC timestamp of each matching message. Hits in the same message share a timestamp.}
+
+\item{...}{Optional plot settings: \code{title}, \code{xlab}, \code{ylab},
+\code{color}, \code{total.color} (use NULL to hide the combined row),
+\code{symbol}, \code{size}, \code{wrap}, \code{rev.factor}, \code{scales},
+\code{space}, \code{bg.color}, \code{horiz.color}, and \code{plot} (FALSE
+suppresses printing). \code{rm.vars} can supply one group per selected
+message for separate columns. \code{apostrophe.remove}, \code{digit.remove},
+and \code{char.keep} control text normalization; \code{char2space}
+designates the marker for spaces within a keyword.}
 }
 \value{
 Lexical Dispersion plots for specified keywords
 }
 \description{
 Visualizes the occurrence of specific keywords within the chat. Requires the raw message content to be contained in the preprocessed data
+}
+\details{
+Single-word keywords are matched case-insensitively as literal
+substrings of words. Phrases match adjacent words within the same message.
 }
 \examples{
 data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))

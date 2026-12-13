@@ -15,8 +15,8 @@ jobs:
           - {os: ubuntu-latest , r: 'oldrel' }
           - {os: windows-latest, r: 'release'}
           - {os: windows-latest, r: 'oldrel' }
-          - {os: macOS-latest  , r: 'release'}   # Intel
-          - {os: macOS-14      , r: 'release'}   # Apple Silicon
+          - {os: macos-15-intel, r: 'release'}  # Intel
+          - {os: macos-15      , r: 'release'}  # Apple Silicon
 
     steps:
       # 1. Checkout ----------------------------------------------------------------
@@ -28,16 +28,10 @@ jobs:
         with:
           r-version: ${{ matrix.config.r }}
 
-      # 3. Java for rJava / openNLP -----------------------------------------------
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      # 4. TinyTeX – cross-platform LaTeX -----------------------------------------
+      # 3. TinyTeX – cross-platform LaTeX -----------------------------------------
       - uses: r-lib/actions/setup-tinytex@v2
 
-      # 5. Extra Linux libs --------------------------------------------------------
+      # 4. Extra Linux libs --------------------------------------------------------
       - name: Install Linux system dependencies
         if: runner.os == 'Linux'
         run: |
@@ -47,7 +41,7 @@ jobs:
               libharfbuzz-dev libfribidi-dev libfreetype6-dev libpng-dev \
               libtiff5-dev libjpeg-dev libfontconfig1-dev
 
-      # 6. Extra macOS libs (optional) --------------------------------------------
+      # 5. Extra macOS libs (optional) --------------------------------------------
       - name: Install macOS system dependencies
         if: runner.os == 'macOS'
         run: |
@@ -56,19 +50,18 @@ jobs:
           sudo /Library/TeX/texbin/tlmgr update --self
           sudo /Library/TeX/texbin/tlmgr install inconsolata collection-fontsrecommended
 
-      # 7. Install R package dependencies (+ cache) -------------------------------
+      # 6. Install R package dependencies (+ cache) -------------------------------
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           extra-packages: rcmdcheck
-          needs: rJava
 
-      # 8. Build + check ----------------------------------------------------------
+      # 7. Build + check ----------------------------------------------------------
       - name: Check package
         uses: r-lib/actions/check-r-package@v2
         with:
           args: 'c("--no-manual", "--as-cran")'   # skip PDF manual → no pdflatex
 
-      # 9. Upload artefacts --------------------------------------------------------
+      # 8. Upload artefacts --------------------------------------------------------
       - name: Upload check artefacts
         if: always()
         uses: actions/upload-artifact@v4
