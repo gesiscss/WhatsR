@@ -12,17 +12,18 @@ parse_ios(
   sent_location = paste0("location: (?=https:\\\\/\\\\/maps\\\\.google\\\\.com\\\\/",
     "\\\\?q=\\\\d\\\\d.\\\\d{6}\\\\,\\\\d\\\\.\\\\d{6})"),
   live_location = "^live location shared$",
-  datetime_indicator = paste("(?!^)(?=\\\\[((\\\\d{2}\\\\.\\\\d{2}\\\\.\\\\d{2})|",
-    "(\\\\d{1,2}\\\\/\\\\d{1,2}\\\\/\\\\d{2})),\\\\s\\\\d{1,2}\\\\:\\\\d{2}((\\\\:\\\\d{2}\\\\",
-    "s(?i:(pm|am)))|(\\\\s(?i:(pm|am)))|(\\\\:\\\\d{2}\\\\])|(\\\\:\\\\d{2})|(\\\\s))\\\\])",
-    sep = ""),
+  datetime_indicator = ios_message_boundary,
   newline_replace = " start_newline ",
   media_replace = " media_omitted ",
-  foursquare_loc = "^.*: https://foursquare.com/v/.*$"
+  foursquare_loc = "^.*: https://foursquare.com/v/.*$",
+  date_order = "auto"
 )
 }
 \arguments{
-\item{chatlog}{'WhatsApp' chat preprocessed by \code{\link[WhatsR]{parse_chat}}}
+\item{chatlog}{A UTF-8 string containing an iPhone transcript. Preserve original line
+endings to distinguish embedded timestamps in multiline messages. Defaults
+use device-derived language rules. Explicit custom delimiter or attachment
+patterns use the historical parser.}
 
 \item{newline_indicator}{Character string defining character for newline indicators. Default is a Unicode newline.}
 
@@ -41,6 +42,9 @@ parse_ios(
 \item{media_replace}{Replacement string for omitted media files. Default is " media_omitted ".}
 
 \item{foursquare_loc}{Regex for detecting sent Locations as FourSquare Links.}
+
+\item{date_order}{Order of numeric dates for the whole export. See
+\code{\link{parse_chat}} for automatic detection and overrides.}
 }
 \value{
 A data frame containing the timestamp, name of the sender and message body
@@ -51,5 +55,5 @@ and a column for DateTime when the message was send, name of the sender and body
 called from within \code{\link[WhatsR]{parse_chat}}
 }
 \examples{
-ParsedChat <- parse_ios("[29.01.18, 23:33:00] Alice: Hello?\\\\n [29.01.18, 23:45:01] Bob: Hello")
+ParsedChat <- parse_ios("[29.01.18, 23:33:00] Alice: Hello?\n[29.01.18, 23:45:01] Bob: Hello")
 }

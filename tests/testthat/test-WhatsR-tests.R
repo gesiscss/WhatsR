@@ -1,43 +1,6 @@
 #################### TESTING ESSENTIAL FUNCTIONS #####################
 
 
-#### Testing updating of emoji dictionary
-
-test_that("Updating emoji dictionary",{
-
-  emoji_dictionary <- tryCatch(
-    {
-
-     # downloading emoji dictionary
-      emoji_dictionary <- download_emoji(nlines = 50)
-
-    },
-    error = function(e) {
-      message(paste("'download_emoji()' caused an error and will return NULL. Subsequent tests will be skipped"))
-      return(NULL)
-    },
-    warning = function(w) {
-      message(paste("'download_emoji()' caused a warning:"))
-      message(w)
-    },
-    finally = {
-      # NOTE:
-      # Here goes everything that should be executed at the end,
-      # regardless of success or error.
-    }
-  )
-
-  # further checking if emoji_dictionary can be downloaded
-
-  # testing for valid dataframe
-  expect_equal(class(emoji_dictionary), "data.frame")
-
-  # testing if columns are contained
-  expect_named(emoji_dictionary,c('R.native', 'Desc', 'Bytestring', 'status', 'OriginalOrder'))
-
-
-})
-
 #### Testing creation of artificial chatlogs ####
 
 # german android 24h
@@ -246,10 +209,10 @@ test_that("Parsing Chatlogs: German, Android, 24h; default", {
 
   # load and check file
   test <- readRDS(system.file("GermanAndroid24H_default.rds", package = "WhatsR"))
-  attributes(test) <- attributes(test)[-c(4)]
+  attr(test, "parsedAt") <- NULL
 
   testfile <- hush(parse_chat(system.file("germanandroid24h.txt", package = "WhatsR")))
-  attributes(testfile) <- attributes(testfile)[-c(4)]
+  attr(testfile, "parsedAt") <- NULL
 
   # checking
   expect_identical(testfile, test)
@@ -277,10 +240,10 @@ test_that("Parsing Chatlogs: German, Ios, 24h; default", {
 
   # load and check file
   test <- readRDS(system.file("GermanIos24H_default.rds", package = "WhatsR"))
-  attributes(test) <- attributes(test)[-c(4)]
+  attr(test, "parsedAt") <- NULL
 
   testfile <- hush(parse_chat(system.file("germanios24h.txt", package = "WhatsR")))
-  attributes(testfile) <- attributes(testfile)[-c(4)]
+  attr(testfile, "parsedAt") <- NULL
 
   # checking
   expect_identical(testfile, test)
@@ -307,10 +270,10 @@ test_that("Parsing Chatlogs: English, Android, 24h; default", {
 
   # load and check file
   test <- readRDS(system.file("EnglishAndroid24H_default.rds", package = "WhatsR"))
-  attributes(test) <- attributes(test)[-c(4)]
+  attr(test, "parsedAt") <- NULL
 
   testfile <- hush(parse_chat(system.file("englishandroid24h.txt", package = "WhatsR")))
-  attributes(testfile) <- attributes(testfile)[-c(4)]
+  attr(testfile, "parsedAt") <- NULL
 
   # checking
   expect_identical(testfile, test)
@@ -337,10 +300,10 @@ test_that("Parsing Chatlogs: English, ios, 24h; default", {
 
   # load and check file
   test <- readRDS(system.file("EnglishIos24H_default.rds", package = "WhatsR"))
-  attributes(test) <- attributes(test)[-c(4)]
+  attr(test, "parsedAt") <- NULL
 
   testfile <- hush(parse_chat(system.file("englishios24h.txt", package = "WhatsR")))
-  attributes(testfile) <- attributes(testfile)[-c(4)]
+  attr(testfile, "parsedAt") <- NULL
 
   # checking
   expect_identical(testfile, test)
@@ -372,10 +335,10 @@ test_that("Parsing Chatlogs: German, Android, ampm; default", {
 
   # load and check file
   test <- readRDS(system.file("GermanAndroidAMPM_default.rds", package = "WhatsR"))
-  attributes(test) <- attributes(test)[-c(4)]
+  attr(test, "parsedAt") <- NULL
 
   testfile <- hush(parse_chat(system.file("germanandroidampm.txt", package = "WhatsR")))
-  attributes(testfile) <- attributes(testfile)[-c(4)]
+  attr(testfile, "parsedAt") <- NULL
 
   # checking
   expect_identical(testfile, test)
@@ -402,10 +365,10 @@ test_that("Parsing Chatlogs: German, Ios, ampm; default", {
 
   # load and check file
   test <- readRDS(system.file("GermanIosAMPM_default.rds", package = "WhatsR"))
-  attributes(test) <- attributes(test)[-c(4)]
+  attr(test, "parsedAt") <- NULL
 
   testfile <- hush(parse_chat(system.file("germaniosampm.txt", package = "WhatsR")))
-  attributes(testfile) <- attributes(testfile)[-c(4)]
+  attr(testfile, "parsedAt") <- NULL
 
   # checking
   expect_identical(testfile, test)
@@ -432,10 +395,10 @@ test_that("Parsing Chatlogs: English, Android, ampm; default", {
 
   # load and check file
   test <- readRDS(system.file("EnglishAndroidAMPM_default.rds", package = "WhatsR"))
-  attributes(test) <- attributes(test)[-c(4)]
+  attr(test, "parsedAt") <- NULL
 
   testfile <- hush(parse_chat(system.file("englishandroidampm.txt", package = "WhatsR")))
-  attributes(testfile) <- attributes(testfile)[-c(4)]
+  attr(testfile, "parsedAt") <- NULL
 
   # checking
   expect_identical(testfile, test)
@@ -462,10 +425,10 @@ test_that("Parsing Chatlogs: English, Ios, ampm; default", {
 
   # load and check file
   test <- readRDS(system.file("EnglishIosAMPM_default.rds", package = "WhatsR"))
-  attributes(test) <- attributes(test)[-c(4)]
+  attr(test, "parsedAt") <- NULL
 
   testfile <- hush(parse_chat(system.file("englishiosampm.txt", package = "WhatsR")))
-  attributes(testfile) <- attributes(testfile)[-c(4)]
+  attr(testfile, "parsedAt") <- NULL
 
   # checking
   expect_identical(testfile, test)

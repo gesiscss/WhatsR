@@ -13,20 +13,33 @@ parse_chat(
   emoji_dictionary = "internal",
   smilie_dictionary = "wikipedia",
   rpnl = " start_newline ",
-  verbose = FALSE
+  verbose = FALSE,
+  date_order = "auto"
 )
 }
 \arguments{
-\item{path}{Character string containing the file path to the exported 'WhatsApp' chat log as a .txt file or .zip folder.}
+\item{path}{A path to an exported .txt transcript, a .zip archive, or a folder
+containing one export. In a folder, the parser uses a single recognizable
+top-level .txt transcript, or a single .zip if no transcript is found.
+If several files qualify, pass the desired file path.}
 
 \item{os}{Operating system of the phone the chat was exported from. Default "auto" tries to automatically detect the OS. Also supports "android" or "ios".}
 
-\item{language}{Indicates the language setting of the phone with which the messages were exported. Default is "auto" trying to match either 'English' or 'German'. More languages might be supported in the future.}
+\item{language}{Export language. The default, "auto", uses the transcript to identify
+WhatsApp language markers. Both platforms accept locale tags such as "fr-FR"
+or "ja-JP", recorded system language names, "german", and "english". The
+localized one-to-one notice and attachment rules come from real exports.
+Several iPhone language settings can produce identical text. In that case
+the language attribute remains "auto" unless a language was supplied.}
 
 \item{anonymize}{TRUE results in the vector of sender names being anonymized and columns containing personal identifiable information to be deleted or restricted, FALSE displays the actual names and all content, "add" adds
-anonomized columns to the full info columns. Do not blindly trust this and always double check.}
+anonymized columns to the full info columns. With TRUE, URL contains only bare
+domain names. With "add", URL_anon contains only bare domain names and URL
+retains the original links. Links without a domain are recorded as NA in the
+anonymized column. Do not blindly trust this and always double check.}
 
-\item{consent}{String containing a consent message. All messages from chatters who have not posted this *exact* message into the chat will be deleted. Default is NA, no deleting anything.}
+\item{consent}{String containing a consent message. Only chatters who posted this exact message are retained. WhatsApp System Messages are retained and do not count as consent. If no rows remain,
+returns a data frame with zero rows. Default is NA, which keeps all messages.}
 
 \item{emoji_dictionary}{Dictionary for emoji matching. Can use a version included in this package when set to "internal" or
 an updated data frame created by \code{\link[WhatsR]{download_emoji}} passed as a character string containing the path to the file.}
@@ -38,9 +51,16 @@ and manually added ones.}
 \item{rpnl}{Replace newline. A character string for replacing line breaks within messages for the parsed message for better readability. Default is " start_newline ".}
 
 \item{verbose}{Prints progress messages for parse_chat() to the console if TRUE, default is FALSE.}
+
+\item{date_order}{Order of numeric dates for the entire export. "auto" uses unambiguous
+dates, including four-digit year-first iPhone dates, and uses an observed
+Android locale format when available. Ambiguous iPhone dates warn once and
+default to day/month/year. The iPhone system language alone cannot distinguish
+December 6 from June 12. Supply "mdy", "dmy", or "ymd" when the order is known.
+An explicit order must be valid for every timestamp.}
 }
 \value{
-A dataframe containing one row per message and 11,15, or 19 columns, depending on the setting of the anonymize parameter
+A data frame with one row per message.
 }
 \description{
 Creates a data frame from an exported 'WhatsApp' chat log containing one row per message. Some columns
@@ -49,4 +69,6 @@ the general structure of one row per message. These columns should be treated as
 }
 \examples{
 data <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"))
+# For a known US export, interpret 1/2/18 as January 2.
+data <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), date_order = "mdy")
 }

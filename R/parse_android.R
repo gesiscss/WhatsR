@@ -1,3 +1,10 @@
+android_timestamp_pattern <- paste0(
+  "(?:\\d{2}\\.\\d{2}\\.\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4}),",
+  "\\h+\\d{1,2}:\\d{2}",
+  "(?:\\h*(?i:am|pm|morgens|vorm\\.|mittags|nachm\\.|abends|nachts))?\\h+-\\h"
+)
+android_message_boundary <- paste0("\\r?\\n\\h*(?=", android_timestamp_pattern, ")")
+
 #' @title Parsing raw 'WhatsApp' chat logs according to Android text structure
 #'
 #' @description Creates a data frame from an exported 'WhatsApp' chat log containing one row per message
@@ -13,9 +20,11 @@
 #' @param newline_replace replacement string for a newline character in parsed message. Default is " start_newline ".
 #' @param media_replace replacement string for omitted media files. Default is " media_omitted ".
 #' @param foursquare_loc Regex for detecting sent Locations as FourSquare Links.
+#' @param date_order Order of numeric dates for the whole export. See
+#'   \code{\link{parse_chat}} for automatic detection and overrides.
 #' @export
 #' @importFrom qdapRegex rm_default
-#' @importFrom stringi stri_split_fixed stri_split_regex stri_split stri_extract_all
+#' @importFrom stringi stri_split_fixed stri_split_regex stri_extract_all
 #' @importFrom lubridate parse_date_time
 #' @return A data frame containing the timestamp, name of the sender and message body
 #' @examples
@@ -31,13 +40,11 @@ parse_android <- function(chatlog,
                             "\\?q=\\d\\d.\\d{6}\\,\\d\\.\\d{6})"
                           ),
                           live_location = "^live location shared$",
-                          datetime_indicator = paste("(?!^)(?=((\\d{2}\\.\\d{2}\\.\\d{2})|(\\d{1,2}",
-                            "\\/\\d{1,2}\\/\\d{2})),\\s\\d{2}\\:\\d{2}((\\s\\-)|(\\s(?i:(am|pm))\\s\\-)))",
-                            sep = ""
-                          ),
+                          datetime_indicator = android_message_boundary,
                           newline_replace = " start_newline ",
                           media_replace = " media_omitted ",
-                          foursquare_loc = "^.*: https://foursquare.com/v/.*$") {
+                          foursquare_loc = "^.*: https://foursquare.com/v/.*$",
+                          date_order = "auto") {
 
   # Replacing string for omitted media
   chat1 <- gsub(
@@ -47,39 +54,26 @@ parse_android <- function(chatlog,
     perl = TRUE
   )
 
-  # TODO for later:
-  # due to partial matching, the first character of the string is being cut off.
-  # As a fix for now, we can simply paste them back together. Ultimately,
-  # there should be a better RegEx to deal with this.
-  chat2 <- unlist(stri_split(chat1, regex = datetime_indicator))
-
-  chat3 <- chat2
-  for (i in 1:length(chat2)) {
-    if (nchar(chat2[i]) == 1) {
-      chat3[i] <- paste(chat2[i], chat2[i + 1], sep = "")
-    } else {
-      chat3[i] <- chat2[i]
-    }
+  # A line break before a message header is a separator. A single final
+  # line break terminates the file and may be absent.
+  chat1 <- sub("\\r?\\n\\z", "", chat1, perl = TRUE)
+  messages <- unlist(stri_split_regex(chat1, pattern = datetime_indicator), use.names = FALSE)
+  if (identical(datetime_indicator, android_message_boundary) &&
+      any(stringi::stri_detect_regex(messages, "\\r?\\n\\h*\\z"))) {
+    header <- paste0("^\\h*", android_timestamp_pattern)
+    stamps <- stringi::stri_extract_first_regex(messages, header)
+    payload <- stringi::stri_replace_first_regex(messages, header, "")
+    quoted <- android_quoted_headers(stamps, payload)
+    for (i in rev(quoted)) messages[i - 1L] <- paste(messages[i - 1L], messages[i], sep = "\n")
+    if (length(quoted)) messages <- messages[-quoted]
   }
-
-  # deleting the additional lines with the incomplete dates
-  chat3[which(nchar(chat2) == 1) + 1] <- NA
-  chat4 <- chat3[!is.na(chat3)]
-
-  # deleting trailing linebreaks (simply deletes the last character)
-  chat5 <- substr(chat4, 1, nchar(as.character(chat4)) - 1)
-
-  # replacing linebreaks within messages
-  chat6 <- rm_default(chat5,
-    pattern = newline_indicator,
-    replacement = newline_replace
-  )
+  messages <- rm_default(messages, pattern = newline_indicator, replacement = newline_replace)
 
   ### We cut the message to form vectors for datetime, sender and the actual message
 
   # Splitting
   DateSplit <- stri_split_fixed(
-    str = chat6,
+    str = messages,
     pattern = " - ",
     n = 2
   )
@@ -104,22 +98,7 @@ parse_android <- function(chatlog,
 
   }
 
-  # Defining Time orders for lubridate::parse_date_time() function
-  timestrings <- c(
-    "dmy, HMS",
-    "dmy, HM",
-    "dmy, IMp",
-    "dmy, IMSp",
-    "mdy, HMS",
-    "mdy, HM",
-    "mdy, IMp",
-    "mdy, IMSp"
-  )
-
-  DateTime <- parse_date_time(DateTime,
-    orders = timestrings,
-    select_formats = TRUE
-  )
+  DateTime <- parse_chat_timestamps(DateTime, date_order)
 
   # Extract sender and encode correctly
   Sender <- sapply(SenderSplit, "[", 1)

@@ -12,12 +12,11 @@ parse_android(
   sent_location = paste0("location: (?=https:\\\\/\\\\/maps\\\\.google\\\\.com\\\\/",
     "\\\\?q=\\\\d\\\\d.\\\\d{6}\\\\,\\\\d\\\\.\\\\d{6})"),
   live_location = "^live location shared$",
-  datetime_indicator = paste("(?!^)(?=((\\\\d{2}\\\\.\\\\d{2}\\\\.\\\\d{2})|(\\\\d{1,2}",
-    "\\\\/\\\\d{1,2}\\\\/\\\\d{2})),\\\\s\\\\d{2}\\\\:\\\\d{2}((\\\\s\\\\-)|(\\\\s(?i:(am|pm))\\\\s\\\\-)))",
-    sep = ""),
+  datetime_indicator = android_message_boundary,
   newline_replace = " start_newline ",
   media_replace = " media_omitted ",
-  foursquare_loc = "^.*: https://foursquare.com/v/.*$"
+  foursquare_loc = "^.*: https://foursquare.com/v/.*$",
+  date_order = "auto"
 )
 }
 \arguments{
@@ -40,6 +39,9 @@ parse_android(
 \item{media_replace}{replacement string for omitted media files. Default is " media_omitted ".}
 
 \item{foursquare_loc}{Regex for detecting sent Locations as FourSquare Links.}
+
+\item{date_order}{Order of numeric dates for the whole export. See
+\code{\link{parse_chat}} for automatic detection and overrides.}
 }
 \value{
 A data frame containing the timestamp, name of the sender and message body
