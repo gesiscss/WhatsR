@@ -19,7 +19,7 @@ jobs:
           - {os: ubuntu-latest , r: 'devel'  }
           - {os: ubuntu-latest , r: 'release'}
           - {os: ubuntu-latest , r: 'oldrel' }
-          - {os: ubuntu-22.04  , r: '4.1.3' }  # Minimum supported R series
+          - {os: ubuntu-22.04  , r: '4.2.3' }  # Minimum supported R series
           - {os: windows-latest, r: 'release'}
           - {os: windows-latest, r: 'oldrel' }
           - {os: macos-15-intel, r: 'release'}  # Intel
@@ -39,8 +39,8 @@ jobs:
           PKG_USE_BIOCONDUCTOR: "false"
         with:
           install-quarto: "false"
-          # Use the last releases of S7 and units compatible with R 4.1.
-          extra-packages: ${{ matrix.config.r == '4.1.3' && 'any::rcmdcheck S7@0.2.2 units@1.0-0' || 'any::rcmdcheck' }}
+          # The optional mapping dependencies need an older units on R 4.2 (matrixOps arrived in R 4.3).
+          extra-packages: ${{ matrix.config.r == '4.2.3' && 'any::rcmdcheck units@1.0-0' || 'any::rcmdcheck' }}
           needs: check
 
       - name: Check package
