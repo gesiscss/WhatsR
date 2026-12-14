@@ -11,7 +11,7 @@ Description: Imports 'WhatsApp' chat logs and parses them into
     media files from the messages, extracting timestamps from messages, extracting and anonymizing author 
     names from messages. Can be used to create anonymized versions of data.
 License: GPL-3
-Depends: R (>= 4.2.0)
+Depends: R (>= 4.3.0)
 Imports: stringi, qdapRegex, tokenizers, data.table, ggplot2 (>= 3.4.0), grid, stats, ggwordcloud, dplyr, ragg, checkmate, visNetwork, lubridate, methods, htmlwidgets, htmltools, jsonlite
 Encoding: UTF-8
 RoxygenNote: 7.3.3

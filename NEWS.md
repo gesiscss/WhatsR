@@ -1,6 +1,6 @@
 # WhatsR 1.1.0
 
-- WhatsR now requires R 4.2.0 or later.
+- WhatsR now requires R 4.3.0 or later.
 - Updated the bundled emoji dictionary to Unicode 18.0, retaining WhatsApp-specific entries.
 - Separated localized rules, locale metadata and timestamp formats into three CSV tables. All system notice rules use the `Pattern` column, with example text stored separately.
 - Group notice patterns accept variable contact names, titles, durations, participant counts and timer settings.
