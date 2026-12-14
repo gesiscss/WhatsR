@@ -65,5 +65,5 @@ download_emoji <- function(unicode_page = "https://www.unicode.org/Public/emoji/
   additions <- readRDS(system.file("extdata", "emoji", "ManualEmojiAddtions.rds",
                                   package = "WhatsR", mustWork = TRUE))
   dictionary <- rbind(dictionary, additions[!additions$Bytestring %in% dictionary$Bytestring, ])
-  dictionary[rev(order(nchar(dictionary$R.native, type = "chars"))), , drop = FALSE]
+  dictionary[rev(order(stringi::stri_length(dictionary$R.native))), , drop = FALSE]
 }

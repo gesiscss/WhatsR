@@ -1,6 +1,11 @@
 #################### TESTING ESSENTIAL FUNCTIONS #####################
 
 
+hush <- function(code) {
+  invisible(capture.output(value <- code))
+  value
+}
+
 #### Testing creation of artificial chatlogs ####
 
 # german android 24h
@@ -190,19 +195,6 @@ test_that("creating chatlogs: English, ios, ampm", {
 ## 24h
 test_that("Parsing Chatlogs: German, Android, 24h; default", {
 
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
-
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # test <- parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt"), anonymize = "add")
   # saveRDS(test,"GermanAndroid24H_default.rds", version = 2)
@@ -219,19 +211,6 @@ test_that("Parsing Chatlogs: German, Android, 24h; default", {
 })
 
 test_that("Parsing Chatlogs: German, Ios, 24h; default", {
-
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
 
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # test <- parse_chat(test_path("fixtures", "chats", "germanios24h.txt"), anonymize = "add")
@@ -251,19 +230,6 @@ test_that("Parsing Chatlogs: German, Ios, 24h; default", {
 
 test_that("Parsing Chatlogs: English, Android, 24h; default", {
 
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
-
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # test <- parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt"), anonymize = "add")
   # saveRDS(test,"EnglishAndroid24H_default.rds", version = 2)
@@ -280,19 +246,6 @@ test_that("Parsing Chatlogs: English, Android, 24h; default", {
 })
 
 test_that("Parsing Chatlogs: English, ios, 24h; default", {
-
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
 
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # test <- parse_chat(test_path("fixtures", "chats", "englishios24h.txt"), anonymize = "add")
@@ -316,19 +269,6 @@ test_that("Parsing Chatlogs: English, ios, 24h; default", {
 # am/pm
 test_that("Parsing Chatlogs: German, Android, ampm; default", {
 
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
-
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # test <- parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt"), anonymize = "add")
   # saveRDS(test,"GermanAndroidAMPM_default.rds", version = 2)
@@ -345,19 +285,6 @@ test_that("Parsing Chatlogs: German, Android, ampm; default", {
 })
 
 test_that("Parsing Chatlogs: German, Ios, ampm; default", {
-
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
 
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # test <- parse_chat(test_path("fixtures", "chats", "germaniosampm.txt"), anonymize = "add")
@@ -376,19 +303,6 @@ test_that("Parsing Chatlogs: German, Ios, ampm; default", {
 
 test_that("Parsing Chatlogs: English, Android, ampm; default", {
 
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
-
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # test <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"), anonymize = "add")
   # saveRDS(test,"EnglishAndroidAMPM_default.rds", version = 2)
@@ -405,19 +319,6 @@ test_that("Parsing Chatlogs: English, Android, ampm; default", {
 })
 
 test_that("Parsing Chatlogs: English, Ios, ampm; default", {
-
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
 
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # test <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = "add")
@@ -439,19 +340,6 @@ test_that("Parsing Chatlogs: English, Ios, ampm; default", {
 
 test_that("Chat summary function", {
 
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
-
   # Import data
   data <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"))
 
@@ -472,19 +360,6 @@ test_that("Chat summary function", {
 ##### Testing anonymization
 
 test_that("Anoynmization & Consent", {
-
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
 
   # all data types, anon = add, consent = NA
   data_e_ios_24_add_NA <- parse_chat(test_path("fixtures", "chats", "englishios24h.txt"), anonymize = "add")
@@ -976,19 +851,6 @@ test_that("Anoynmization & Consent", {
 
 test_that("tailoring function", {
 
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
-
   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = "add")
   attr(data, "parsedAt") <- NULL
 
@@ -1128,19 +990,6 @@ test_that("Plotting Emoji", {
 
 test_that("Plotting Links", {
 
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
-
   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
   test_links1 <- plot_links(data,
@@ -1227,19 +1076,6 @@ test_that("Plotting Links", {
 
 test_that("Plotting Media", {
 
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
-
   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
   test_media1 <- plot_media(data,
@@ -1315,19 +1151,6 @@ test_that("Plotting Media", {
 
  test_that("Plotting Location", {
 
-   # Hushing printing messages resulting from testing environment configuration
-   hush <- function(code) {
-     if (.Platform$OS.type == "windows") {
-       sink("")
-       sink()
-
-     } else {
-       sink("/dev/null")
-       sink()
-     }
-     tmp <- code
-   }
-
    data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
    test_location1  <- plot_locations(data,
@@ -1400,19 +1223,6 @@ test_that("Plotting Media", {
 
 test_that("Plotting Messages", {
 
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
-
   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
   test_messages1 <- plot_messages(data,
@@ -1480,19 +1290,6 @@ test_that("Plotting Messages", {
 
 
 test_that("Plotting Replytimes", {
-
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
 
   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
@@ -1595,19 +1392,6 @@ test_that("Plotting Replytimes", {
 
 test_that("Plotting tokens", {
 
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
-
   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
   attr(data, "parsedAt") <- NULL
 
@@ -1675,19 +1459,6 @@ test_that("Plotting tokens", {
 
 
 test_that("Plotting tokens over time", {
-
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
 
   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
@@ -1757,19 +1528,6 @@ test_that("Plotting tokens over time", {
 
 
 test_that("Plotting Smilies", {
-
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
 
   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
@@ -1846,19 +1604,6 @@ test_that("Plotting Smilies", {
 
 
 test_that("Plotting Wordcloud", {
-
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
 
   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
@@ -1945,19 +1690,6 @@ test_that("Plotting Wordcloud", {
 
 
 test_that("Plotting Network", {
-
-  # Hushing printing messages resulting from testing environment configuration
-  hush <- function(code) {
-    if (.Platform$OS.type == "windows") {
-      sink("")
-      sink()
-
-    } else {
-      sink("/dev/null")
-      sink()
-    }
-    tmp <- code
-  }
 
   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 

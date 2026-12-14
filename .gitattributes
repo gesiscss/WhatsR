@@ -1,0 +1,3 @@
+# Preserve record separators and embedded line endings in example exports.
+inst/extdata/examples/*.txt -text
+tests/testthat/fixtures/chats/*.txt -text

@@ -18,7 +18,11 @@ test_that("cropped group exports classify notices after other messages and in a 
       records <- records[c(4:8, 10:12, 14)]
       is_notice <- c(rep(TRUE, 4L), FALSE, rep(TRUE, 3L), FALSE)
     }
-    write_export <- function(lines) writeLines(lines, path, sep = end, useBytes = TRUE)
+    write_export <- function(lines) {
+      con <- file(path, "wb")
+      on.exit(close(con))
+      writeLines(lines, con, sep = end, useBytes = TRUE)
+    }
     write_export(records)
     expected <- parse_chat(path, anonymize = FALSE, date_order = "dmy", rpnl = "\n")
     expect_identical(!is.na(expected$SystemMessage), is_notice, info = os)

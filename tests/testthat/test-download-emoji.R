@@ -48,13 +48,13 @@ test_that("WhatsApp-only aliases and historical rings are available after a refr
   downloaded <- download_emoji(con)
   bundled <- utils::read.csv(
     system.file("extdata", "parser", "EmojiDictionary.csv", package = "WhatsR"),
-    fileEncoding = "UTF-8", colClasses = "character"
+    encoding = "UTF-8", colClasses = "character"
   )
   for (dict in list(downloaded, bundled)) {
     rows <- match(glyphs, dict$R.native)
     expect_false(anyNA(rows))
     expect_identical(dict$Desc[rows], descriptions)
-    expect_true(all(diff(nchar(dict$R.native, type = "chars")) <= 0L))
+    expect_true(all(diff(stringi::stri_length(dict$R.native)) <= 0L))
   }
 
   path <- tempfile(fileext = ".txt")

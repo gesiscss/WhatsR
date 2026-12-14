@@ -356,7 +356,7 @@ android_group_fixture_clock <- function(timestamps, profile) {
   hour <- clock$hour
   half <- ifelse(hour < 12L, "am", "pm")
   period <- ifelse(half == "am", profile$AM, profile$PM)
-  skeleton <- android_signature(strftime(timestamps[1L], profile$timestamp, tz = zone))
+  skeleton <- android_signature(format_android_fixture_clock(timestamps[1L], profile$timestamp))
   pieces <- stringi::stri_split_fixed(skeleton, "{period}")[[1L]]
   signatures <- profile_pairs(c(profile$GroupClockPatterns, profile$ClockPatterns))
   signatures[, 1L] <- android_stamp_text(signatures[, 1L])
@@ -382,8 +382,32 @@ android_group_fixture_clock <- function(timestamps, profile) {
   list(time = times[order], period = period[order])
 }
 
+# Format the package's numeric clock templates without OS-specific strftime flags.
+format_android_fixture_clock <- function(timestamps, template) {
+  clock <- as.POSIXlt(timestamps, tz = "UTC")
+  hour12 <- (clock$hour + 11L) %% 12L + 1L
+  fields <- list(
+    "%Y" = sprintf("%04d", clock$year + 1900L),
+    "%y" = sprintf("%02d", (clock$year + 1900L) %% 100L),
+    "%m" = sprintf("%02d", clock$mon + 1L),
+    "%d" = sprintf("%02d", clock$mday),
+    "%H" = sprintf("%02d", clock$hour),
+    "%I" = sprintf("%02d", hour12),
+    "%M" = sprintf("%02d", clock$min),
+    "%-m" = as.character(clock$mon + 1L),
+    "%-d" = as.character(clock$mday),
+    "%-H" = as.character(clock$hour),
+    "%-I" = as.character(hour12)
+  )
+  tokens <- names(fields)
+  parts <- stringi::stri_split_regex(template, "(?=%)|(?<=%[a-zA-Z])|(?<=%-[a-zA-Z])")[[1L]]
+  do.call(paste0, lapply(parts, function(part) {
+    if (part %in% tokens) fields[[part]] else enc2utf8(part)
+  }))
+}
+
 format_android_fixture_times <- function(timestamps, profile, period = NULL) {
-  text <- strftime(timestamps, format = profile$timestamp, tz = "UTC")
+  text <- format_android_fixture_clock(timestamps, profile$timestamp)
   if (grepl("{period}", profile$timestamp, fixed = TRUE)) {
     if (is.null(period)) period <- ifelse(as.POSIXlt(timestamps, tz = "UTC")$hour < 12L, profile$AM, profile$PM)
     text <- stringi::stri_replace_first_fixed(text, "{period}", period)
