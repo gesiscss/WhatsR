@@ -10,10 +10,10 @@
 
 [![TotalDownloads](https://cranlogs.r-pkg.org/badges/grand-total/WhatsR?color=orange)](https://CRAN.R-project.org/package=WhatsR)
 
-<img src="man/figures/WhatsR_sticker.png" align="right" alt="WhatsR Sticker" width="120">
+<img src="docs/reference/figures/WhatsR_sticker.png" align="right" alt="WhatsR Sticker" width="120">
 
 ## Description
-This is an R-package to import exported WhatsApp chatlogs, parse them into a usable dataframe format and thereby enable further analysis. This parser was built with the goal to work with chat logs extracted on Android as well as iOS devices, run on Linux, Mac and Windows, and to be able to handle multiple languages. Currently, only English and German are supported, but in principle, other languages could be added relatively easily (see below). The repo also contains a function to scrape and update the emoji_dictionary, should new emoji be added to WhatsApp in the meantime.
+WhatsR parses and anonymizes exported WhatsApp chats from Android and iPhone and returns an R data frame for analysis. It runs on Linux, macOS, and Windows and provides tools to summarize and visualize chats and update the emoji dictionary.
 
 ## Use Cases
 - **Measure participation in a group.** In a study of volunteer coordination, use message counts and timelines to compare participation before and after an event. Filter to the relevant dates and exclude platform notices from the counts.
@@ -22,26 +22,26 @@ This is an R-package to import exported WhatsApp chatlogs, parse them into a usa
 
 ## Input Data
 
-This method uses WhatsApp-Chatlogs (in german and english language) as Input. Check the respective faq to see how to extract logs from WhatsApp.
+Use an exported one-to-one or group chat. Pass a `.txt` transcript, a `.zip` archive, or a folder containing a single export to `parse_chat()`. See the export instructions for your phone.
   - For Android Phones: [https://faq.whatsapp.com/en/android/23756533/?category=5245251](https://faq.whatsapp.com/en/android/23756533/?category=5245251)
   - For Iphones: [https://faq.whatsapp.com/en/iphone/20888066/?category=5245251#email](https://faq.whatsapp.com/en/iphone/20888066/?category=5245251#email)
 
 ### Does this parser work with other languages too?
 
-Currently, only chats exported from phones set to *German* or *English* are supported. Other languages can be added by appending the `languages.csv` file with the necessary regular expressions to differentiate system messages from user generated content. In addition, `parse_chat` would need to be adapted and additional tests would have to be added. If you would like to add a language, please consider doing so via a pull request in this repository.
+WhatsR includes localized rules based on real one-to-one and group exports from **82 Android and 60 iPhone system language settings**. Some settings produce the same export wording. By default, `parse_chat()` uses evidence throughout the transcript to infer the export language. If you know the locale, you can pass it explicitly, for example `parse_chat("chat.zip", language = "fr-FR")`. See the [README](README.md#does-this-parser-work-with-other-languages-too) for details about the tested settings and date formats.
 
 ## Output Data
 
 The parse_chat() method outputs an R data frame where each row represents a single WhatsApp message from the chat log. It includes structured columns such as timestamp, sender, and message text, making the conversation machine-readable and ready for analysis.
-The package also includes some functions to compute additional metrics and visualize them. We will provide some basic examples for chats with two participants and for group chats with multiple participants here, For a complete overview, see the [documentation](man/) or the [figure section](man/figures/). To remove participant names when parsing your own export, use `anonymize = TRUE`. All plotting functions include multiple types of plots and additional parameters to restrict the range of the data.
+The package also includes some functions to compute additional metrics and visualize them. We will provide some basic examples for chats with two participants and for group chats with multiple participants here, For a complete overview, see the [documentation](man/) or the [figure section](docs/reference/figures/). To remove participant names when parsing your own export, use `anonymize = TRUE`. All plotting functions include multiple types of plots and additional parameters to restrict the range of the data.
 
 ### Examples
 
-Run the examples with the parsed sample chat bundled with WhatsR. The figures show example outputs.
+Run these examples with the bundled data frame parsed from WhatsR’s simulated English Android group chat. It includes the raw and anonymized views. The figures show output from a separate simulated chat with public map locations.
 
 ```r
 library(WhatsR)
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 ```
 
 #### Token Summary per Person
@@ -60,7 +60,7 @@ Distribution of sent Messages.
 plot_messages(data, plot = "cumsum", exclude_sm = TRUE)
 ```
 
-![](man/figures/plot_messages()_cumsum.png)
+![Cumulative messages by sender](docs/reference/figures/plot_messages()_cumsum.png)
 
 ### Token Distribution
 
@@ -70,7 +70,7 @@ Distribution of sent Tokens (words).
 plot_tokens(data, plot = "violin", exclude_sm = TRUE)
 ```
 
-![](man/figures/plot_tokens()_violin.png)
+![Message length distribution by sender](docs/reference/figures/plot_tokens()_violin.png)
 
 #### Tokens over Time
 
@@ -80,27 +80,27 @@ Distribution of sent Tokens per Person over time
 plot_tokens_over_time(data, plot = "hour", exclude_sm = TRUE)
 ```
 
-![](man/figures/plot_tokens_over_time()_hours.png)
+![Tokens by hour of day UTC](docs/reference/figures/plot_tokens_over_time()_hours.png)
 
 #### Wordcloud
 
 Wordcloud of tokens sent by each participant.
 
 ```
-plot_wordcloud(data, comparison = TRUE, exclude_sm = TRUE, font_size = 6, min_occur = 2)
+plot_wordcloud(data, comparison = TRUE, exclude_sm = TRUE, remove_stops = FALSE, min_occur = 5)
 ```
 
-![](man/figures/plot_wordcloud()_comparison.png)
+![Three word clouds, one per sender](docs/reference/figures/plot_wordcloud()_comparison.png)
 
 #### Lexical Dispersion Plot
 
-Occurrences of keywords in the chat. This example looks for the German word "Daten" (data).
+The example code finds “notebook” and “library” in the bundled chat. The figure shows “dolor” and “vitae” in the separate simulated chat.
 
 ```
-plot_lexical_dispersion(data, keywords = "daten", exclude_sm = TRUE)
+plot_lexical_dispersion(data, keywords = c("notebook", "library"), exclude_sm = TRUE)
 ```
 
-![](man/figures/plot_lexical_dispersion().png)
+![Occurrences of dolor and vitae by sender and time](docs/reference/figures/plot_lexical_dispersion().png)
 
 #### Sent Links
 
@@ -110,7 +110,7 @@ Amount of sent Links per person and over time
 plot_links(data, plot = "heatmap", exclude_sm = TRUE)
 ```
 
-![](man/figures/plot_links()_heatmap.png)
+![Links by weekday and hour](docs/reference/figures/plot_links()_heatmap.png)
 
 #### Sent Smilies
 
@@ -120,17 +120,17 @@ Amount of sent Smilies over time
 plot_smilies(data, plot = "cumsum", exclude_sm = TRUE)
 ```
 
-![](man/figures/plot_smilies()_cumsum.png)
+![Cumulative smiley counts by sender](docs/reference/figures/plot_smilies()_cumsum.png)
 
 #### Sent Emoji
 
 Amount of sent emoji per person
 
 ```
-plot_emoji(data, plot = "splitbar", min_occur = 1, exclude_sm = TRUE)
+plot_emoji(data, plot = "splitbar", top = 10, exclude_sm = TRUE)
 ```
 
-![](man/figures/plot_emoji()_splitbar.png)
+![Emoji frequencies compared across senders](docs/reference/figures/plot_emoji()_splitbar.png)
 
 #### Location Visualization
 
@@ -140,7 +140,7 @@ Plotting mentioned locations by persons
 plot_locations(data)
 ```
 
-![](man/figures/plot_locations().png)
+![Six public landmarks on a Berlin map](docs/reference/figures/plot_location().png)
 
 #### Replytimes
 
@@ -150,7 +150,7 @@ Plotting time it takes to respond
 plot_replytimes(data, type = "replytime", exclude_sm = TRUE)
 ```
 
-![](man/figures/plot_replytimes().png)
+![Reply time boxplots by sender](docs/reference/figures/plot_replytimes().png)
 
 #### Sent Media
 
@@ -160,17 +160,32 @@ Amount of sent Media files per person and over time
 plot_media(data, plot = "bar", exclude_sm = TRUE)
 ```
 
-![](man/figures/plot_media()_bar.png)
+![Media counts by file extension](docs/reference/figures/plot_media()_bar.png)
 
 #### Interactive Networks
 
-Interactive network of chat participants. A connection represents a response to a message. Each Message is interpreted as a response to the previous message. Set `collapse_sessions = TRUE` to treat consecutive messages from the same participant as a single turn. The function returns an interactive HTML widget.
+Use `plot_network()` to show directed replies between participants. In timeline mode, play or step through the conversation by message or UTC day. Edge widths and labels show the feature counts accumulated so far. Click a node or edge to highlight its connections.
 
-```
-plot_network(data)
+```r
+plot_network(data, exclude_sm = TRUE)
+plot_network(
+  data, mode = "timeline", step = "day",
+  edgetype = c("TokCount", "EmojiCount"), exclude_sm = TRUE
+)
 ```
 
-![](man/figures/plot_network()_image.png)
+![Reply activity timeline near the end of playback](docs/reference/figures/plot_network()_timeline.png)
+
+#### Searchable HTML transcript
+
+Export the parsed chat as a self-contained HTML file. The browser viewer supports scrolling, search, and navigation between matches. Use `anonymize = TRUE` with the combined example data to display anonymous senders and retained message details.
+
+```r
+file <- export_chat_html(
+  data, tempfile(fileext = ".html"), title = "Example chat", anonymize = TRUE
+)
+browseURL(file)
+```
 
 ## Hardware Requirements
 

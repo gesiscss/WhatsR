@@ -1,9 +1,24 @@
-# WhatsR 1.0.7
+# WhatsR 1.1.0
+
+- Updated the bundled emoji dictionary to Unicode 18.0, retaining WhatsApp-specific entries.
+- Separated localized rules, locale metadata and timestamp formats into three CSV tables. All system notice rules use the `Pattern` column, with example text stored separately.
+- Group notice patterns accept variable contact names, titles, durations, participant counts and timer settings.
+- Unified English and German parsing and fixture generation with the other locales. Locale inference uses evidence throughout the transcript, including cropped exports. Rule lookup uses named fields and event keys.
+
+- Organized bundled data under `inst/extdata/` and moved test-only chats and expected results into the test fixtures. For bundled examples, use `system.file("extdata", "examples", filename, package = "WhatsR")`.
+
+- Use `plot_network(mode = "timeline")` for animated reply networks.
+
+- Added `explore_chat()` to browse chat history, open and customize chart previews, and search messages in Shiny. Shared filters apply across the Explore, Visualizations, and Data tabs.
+- Added `export_chat_html()` to save a parsed chat as a self-contained, searchable HTML transcript with support for raw and anonymized views.
+
+- Made cumulative tokens the default for `plot_tokens_over_time()`. Use `plot = "alltime"` for one point per message.
+- Fixed blank-message sender attribution, Android link and attachment parsing, small cumulative plots, system-message filtering, and map legend escaping.
 
 - Added individual WhatsApp mentions to parsed chats. Anonymized mentions use the same participant labels as anonymized senders. Use `plot_network(network_type = "mention")` for directed mention counts.
 
 - Added localized group notice templates from 482 native Android and iPhone exports. The group corpus checks all message boundaries, timestamps, system notices, media records, and locations against the captured conversation.
-- Added `create_chatlog(chat_type = "group")` for realistic group fixtures across the recorded locales. The generator preserves the existing fixture defaults.
+- Added `create_chatlog(chat_type = "group")` for realistic group fixtures across the recorded locales. The default fixture follows the selected locale’s recorded one-to-one format.
 - Recognized extensionless attachments and named location shares on both platforms. Improved Android handling of quoted timestamps and group names that contain the header separator.
 
 - Added iPhone parsing and fixture generation for 60 recorded system language settings. The parser supports localized clocks, nine date layouts, captioned and omitted attachments, and one-to-one WhatsApp System Messages. The new `date_format` argument to `create_chatlog()` selects an iPhone date layout.

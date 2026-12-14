@@ -1,14 +1,22 @@
-## Test environments
-* local Linux, R 4.5.1
-* Github runner: Ubuntu, Windows, macOS (optional)
-* Checked with `R CMD check --as-cran`
+## Test environment
+
+- Ubuntu 26.04, R 4.5.2
+- Local source build and `R CMD check --as-cran`, with remote checks disabled
+- Windows, macOS, and R-devel checks are pending
 
 ## R CMD check results
-There were no ERRORs, WARNINGs, or NOTEs.
 
-## Comments
-- Removed LICENSE file and mention of + LICENSE file in Description as per request
-- Fixed incorrect date in DESCRIPTION file leading to NOTE in auto-check
-- This is a maintenance update that:
-  - Improves parsing of changed WhatsApp export formats
-  - Updates regex coverage for system messages
+- All 17,740 assertions passed, including the 965 local real-export archives.
+- The full check reported zero errors and warnings. Its only note was that
+  the system clock could not be verified online.
+- An offline rerun of the package checks with the network clock check
+  disabled reported zero errors, warnings, and notes.
+
+## Release summary
+
+WhatsR 1.1.0 adds localized Android and iPhone group export parsing,
+directed mention and activity networks, the Shiny Chat Explorer, and
+searchable HTML export. The Java requirement was removed.
+
+The full real-export corpus is kept outside the package. The source
+package bundles small test fixtures for the standard test suite.
