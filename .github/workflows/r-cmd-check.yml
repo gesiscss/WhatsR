@@ -1,6 +1,9 @@
 name: R-CMD-check
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [master]
+  pull_request:
 
 permissions:
   contents: read
@@ -32,7 +35,10 @@ jobs:
 
       - name: Install R and system dependencies
         uses: r-lib/actions/setup-r-dependencies@v2
+        env:
+          PKG_USE_BIOCONDUCTOR: "false"
         with:
+          install-quarto: "false"
           extra-packages: any::rcmdcheck
           needs: check
 
