@@ -2,6 +2,9 @@ name: R-CMD-check
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ${{ matrix.config.os }}
@@ -13,55 +16,31 @@ jobs:
           - {os: ubuntu-latest , r: 'devel'  }
           - {os: ubuntu-latest , r: 'release'}
           - {os: ubuntu-latest , r: 'oldrel' }
+          - {os: ubuntu-22.04  , r: '4.1.3' }  # Minimum supported R series
           - {os: windows-latest, r: 'release'}
           - {os: windows-latest, r: 'oldrel' }
           - {os: macos-15-intel, r: 'release'}  # Intel
           - {os: macos-15      , r: 'release'}  # Apple Silicon
 
     steps:
-      # 1. Checkout ----------------------------------------------------------------
-      - uses: actions/checkout@v4             # latest 4.2.2
+      - uses: actions/checkout@v4
 
-      # 2. R toolchain (auto-installs Rtools on Windows) ----------------------------
       - name: Set up R
         uses: r-lib/actions/setup-r@v2
         with:
           r-version: ${{ matrix.config.r }}
 
-      # 3. TinyTeX – cross-platform LaTeX -----------------------------------------
-      - uses: r-lib/actions/setup-tinytex@v2
-
-      # 4. Extra Linux libs --------------------------------------------------------
-      - name: Install Linux system dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y libcurl4-openssl-dev libssl-dev libxml2-dev \
-              libudunits2-dev libgdal-dev libgeos-dev libproj-dev libglpk-dev \
-              libharfbuzz-dev libfribidi-dev libfreetype6-dev libpng-dev \
-              libtiff5-dev libjpeg-dev libfontconfig1-dev
-
-      # 5. Extra macOS libs (optional) --------------------------------------------
-      - name: Install macOS system dependencies
-        if: runner.os == 'macOS'
-        run: |
-          brew install --cask basictex
-          echo "/Library/TeX/texbin" >> $GITHUB_PATH
-          sudo /Library/TeX/texbin/tlmgr update --self
-          sudo /Library/TeX/texbin/tlmgr install inconsolata collection-fontsrecommended
-
-      # 6. Install R package dependencies (+ cache) -------------------------------
-      - uses: r-lib/actions/setup-r-dependencies@v2
+      - name: Install R and system dependencies
+        uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: rcmdcheck
+          extra-packages: any::rcmdcheck
+          needs: check
 
-      # 7. Build + check ----------------------------------------------------------
       - name: Check package
         uses: r-lib/actions/check-r-package@v2
         with:
           args: 'c("--no-manual", "--as-cran")'   # skip PDF manual → no pdflatex
 
-      # 8. Upload artefacts --------------------------------------------------------
       - name: Upload check artefacts
         if: always()
         uses: actions/upload-artifact@v4
