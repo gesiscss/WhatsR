@@ -39,7 +39,8 @@ jobs:
           PKG_USE_BIOCONDUCTOR: "false"
         with:
           install-quarto: "false"
-          extra-packages: any::rcmdcheck
+          # S7 1.0 and later require R 4.2. Keep the compatibility job on 0.2.2.
+          extra-packages: ${{ matrix.config.r == '4.1.3' && 'any::rcmdcheck S7@0.2.2' || 'any::rcmdcheck' }}
           needs: check
 
       - name: Check package
