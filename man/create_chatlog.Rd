@@ -23,56 +23,92 @@ create_chatlog(
   time_format = "24h",
   os = "android",
   path = getwd(),
-  chatname = "Simulated_WhatsR_chatlog"
+  chatname = "Simulated_WhatsR_chatlog",
+  consent = NA,
+  n_consent = 1,
+  date_format = NULL,
+  chat_type = NULL
 )
 }
 \arguments{
-\item{n_messages}{Number of messages that are contained in the created .txt file.}
+\item{n_messages}{Total number of generated messages. Every chat includes
+the system notices for its locale and dedicated multilingual and formatting
+examples. The minimum also accounts for requested message features and
+consent posts.}
 
-\item{n_chatters}{Number of different chatters present in the created .txt file.}
+\item{n_chatters}{Number of distinct chatters with at least one generated user message.}
 
-\item{n_emoji}{Number of messages that contain emoji. Must be smaller or equal to n_messages.}
+\item{n_emoji}{Number of user messages to which emoji are added.}
 
-\item{n_diff_emoji}{Number of different emoji that are used in the simulated chat.}
+\item{n_diff_emoji}{Size of the emoji pool used to generate emoji messages. Can be 0 when no emoji messages are requested.}
 
-\item{n_links}{Number of messages that contain links. Must be smaller or equal to n_messages.}
+\item{n_links}{Number of user messages to which links are added.}
 
-\item{n_locations}{Number of messages that contain locations. Must be smaller or equal to n_messages.}
+\item{n_locations}{Number of location messages.}
 
-\item{n_smilies}{Number of messages that contain smilies. Must be smaller or equal to n_messages.}
+\item{n_smilies}{Number of user messages to which smilies are added.}
 
-\item{n_diff_smilies}{Number of different smilies that are used in the simulated chat.}
+\item{n_diff_smilies}{Size of the smiley pool used to generate smiley messages. Can be 0 when no smiley messages are requested.}
 
-\item{n_media}{Number of messages that contain media files. Must be smaller or equal to n_messages.}
+\item{n_media}{Number of user messages with an attachment or an omitted-media indicator.}
 
 \item{media_excluded}{Whether media files were excluded in simulated export or not. Default is TRUE.}
 
-\item{n_sdp}{Number of messages that contain self-deleting photos. Must be smaller or equal to n_messages.}
+\item{n_sdp}{Number of user messages with a self-deleting photo indicator.}
 
-\item{n_deleted}{Number of messages that contain deleted messages. Must be smaller or equal to n_messages.}
+\item{n_deleted}{Number of additional deleted-message notices.}
 
 \item{startdate}{Earliest possible date for messages. Format is 'dd.mm.yyyy'. Timestamps for messages are created automatically between startdate and enddate. Input is interpreted as UTC}
 
 \item{enddate}{Latest possible date for messages. Format is 'dd.mm.yyyy'. Timestamps for messages are created automatically between startdate and enddate. Input is interpreted as UTC}
 
-\item{language}{Parameter for the language setting of the exporting phone. Influences structure of system messages}
+\item{language}{Export language. Use a locale tag such as "fr-FR" or "ja-JP", or a
+recorded system language name, for fixtures based on real Android or
+iPhone exports. "english" and "german" select the en-US and de-DE profiles.}
 
-\item{time_format}{Parameter for the time format setting of the exporting phone (am/pm vs. 24h). Influences the structure of timestamps.}
+\item{time_format}{Clock format, "ampm" or "24h". Localized fixtures require an observed
+clock layout. The Bengali and Urdu iPhone exports used "ampm" under both
+phone clock settings.}
 
-\item{os}{Parameter for the operating system setting of the exporting phone. Influences the structure of timestamps and 'WhatsApp' system messages.}
+\item{os}{Parameter for the operating system setting of the exporting phone. Influences the structure of timestamps and WhatsApp System Messages.}
 
-\item{path}{Character string for indicating the file path of where to save the file. Can be NA to not save a file. Default is getwd()}
+\item{path}{Existing directory in which to save the export, or NA to return it without writing a file. Defaults to getwd().}
 
 \item{chatname}{Name for the created .txt file.}
+
+\item{consent}{Optional single-line consent message. Pass the same text to
+\code{parse_chat(consent = ...)} to exercise consent filtering. Default is
+\code{NA}, which leaves consent messages out of the generated chat.}
+
+\item{n_consent}{Number of distinct simulated chatters who post the consent
+message once each. Each post replaces an ordinary message. Defaults to 1,
+accepts 0 through \code{n_chatters}, and is ignored when \code{consent} is \code{NA}.}
+
+\item{date_format}{Date layout to write in localized iPhone fixtures. NULL uses an observed
+layout for the requested language and clock. The nine choices, illustrated
+for August 19, 2026, are DF01 (8/19/26), DF02 (19/8/26), DF03 (8/19/2026),
+DF04 (19/08/2026), DF05 (19.08.2026), DF06 (19-08-2026), DF07 (2026/8/19),
+DF08 (2026.08.19), and DF09 (2026-08-19).}
+
+\item{chat_type}{Use "group" for modern group exports with system notices
+observed for the requested platform and locale. NULL uses the one-to-one
+notice templates. Group examples use the
+exporting phone's point of view and default to three chatters.}
 }
 \value{
-A .txt file with a simulated 'WhatsApp' chat containing lorem ipsum but all structural properties of actual chats.
+A character vector with one entry per generated message. When path is supplied, the function also writes the export to a .txt file.
 }
 \description{
 Creates a .txt file in the working directory that has the same structure as chat logs exported from 'WhatsApp'. Messages have a timestamp, sender name and message body
-containing lorem ipsum, emoji, links, smilies, location, omitted media files, linebreaks, self-deleting photos, and 'WhatsApp' system messages. Timestamps are formatted according to specified phone operating system and
-time format settings. 'WhatsApp' system messages are formatted according to specified phone operating system and language.
+containing lorem ipsum, emoji, links, smilies, location, omitted media files, linebreaks, self-deleting photos, and WhatsApp System Messages. Timestamps are formatted according to specified phone operating system and
+time format settings. WhatsApp System Messages are formatted according to specified phone operating system and language.
+Feature counts are whole numbers. The reserved system fixtures can contain
+media, links, or notices in addition to the requested user-message features.
 }
 \examples{
 SimulatedChat <- create_chatlog(path = NA)
+iphone <- create_chatlog(os = "ios", language = "fr-FR", time_format = "ampm",
+               date_format = "DF09", media_excluded = FALSE, path = NA)
+group <- create_chatlog(os = "android", language = "de-DE",
+                        chat_type = "group", path = NA)
 }

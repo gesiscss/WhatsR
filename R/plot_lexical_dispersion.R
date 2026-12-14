@@ -1,4 +1,4 @@
-#' @title Lexical disperson plots for keywords in 'WhatsApp' chat logs
+#' @title Lexical dispersion plots for keywords in 'WhatsApp' chat logs
 #' @description Visualizes the occurrence of specific keywords within the chat. Requires the raw message content to be contained in the preprocessed data
 #' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}} using anonymize = FALSE or anonymize = "add".
 #' @param names A vector of author names that the plots will be restricted to.
@@ -6,20 +6,26 @@
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param keywords A vector of keywords to be displayed, default is c("hello","world").
 #' @param return_data Default is FALSE, returns data frame used for plotting when TRUE.
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' System Messages from the descriptive statistics. Default is FALSE.
-#' @param ... Further arguments passed down to \code{\link[qdap]{dispersion_plot}}.
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
+#' @param x_axis Use "position" (default) for word position or "time" for the
+#'   UTC timestamp of each matching message. Hits in the same message share a timestamp.
+#' @param ... Optional plot settings: \code{title}, \code{xlab}, \code{ylab},
+#'   \code{color}, \code{total.color} (use NULL to hide the combined row),
+#'   \code{symbol}, \code{size}, \code{wrap}, \code{rev.factor}, \code{scales},
+#'   \code{space}, \code{bg.color}, \code{horiz.color}, and \code{plot} (FALSE
+#'   suppresses printing). \code{rm.vars} can supply one group per selected
+#'   message for separate columns. \code{apostrophe.remove}, \code{digit.remove},
+#'   and \code{char.keep} control text normalization; \code{char2space}
+#'   designates the marker for spaces within a keyword.
+#' @details Single-word keywords are matched case-insensitively as literal
+#'   substrings of words. Phrases match adjacent words within the same message.
 #' @import ggplot2
-#' @importFrom anytime anytime
-#' @importFrom qdap term_match
-#' @importFrom qdap dispersion_plot
-#' @importFrom methods is
 #' @export
 #' @return Lexical Dispersion plots for specified keywords
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
-#' plot_lexical_dispersion(data, keywords = c("auch"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' plot_lexical_dispersion(data, keywords = c("notebook", "library"))
 
-######################## lexical dispersion plots for specific words
 plot_lexical_dispersion <- function(data,
                                     names = "all",
                                     starttime = "1960-01-01 00:00",
@@ -27,81 +33,145 @@ plot_lexical_dispersion <- function(data,
                                     keywords = c("hello", "world"),
                                     return_data = FALSE,
                                     exclude_sm = FALSE,
-                                    ...) {
+                                    ...,
+                                    x_axis = c("position", "time")) {
+  word.num <- grouping <- summary <- MessageTime <- NULL
 
-  # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
-  `keyword` <- NULL
+  x_axis <- match.arg(x_axis)
+  checkmate::assert_flag(return_data)
+  checkmate::assert_character(keywords, any.missing = FALSE, min.len = 1L)
 
-  # catching bad params
-
-  # checking data
-  if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
-
-  # start- and endtime are convertable to POSIXct
-  if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (is.character(endtime) == FALSE | is.na(as.POSIXct(endtime,tz = "UTC"))) stop("endtime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (as.POSIXct(starttime,tz = "UTC") >= as.POSIXct(endtime,tz = "UTC")) stop("starttime has to be before endtime.")
-
-  # Mesage column must be contained
-  if (!is.character(data$Flat)) {stop("'data' must contain a character column named 'Message'")}
-
-  # return_data must be bool
-  if (!is.logical(return_data)) stop("return_data has to be either TRUE or FALSE.")
-
-  # keywords must be in data
-  if (is(keywords, "character") == F) stop("keywords has to be a character and a vector.")
-
-  # exclude_sm must be bool
-  if (!is.logical(exclude_sm)) stop("exclude_sm has to be either TRUE or FALSE.")
-
-  # transferring keywords to lowercase to make it non case-sensitive
-  keywords <- tolower(keywords)
-
-  # setting starttime
-  if (as.POSIXct(starttime,tz = "UTC") <= min(data$DateTime)) {
-    starttime <- min(data$DateTime)
-  } else {
-    starttime <- as.POSIXct(starttime,tz = "UTC")
+  selected <- filter_chat_rows(data, "all", starttime, endtime, exclude_sm)
+  if (!identical(names, "all")) selected <- selected[selected$Sender %in% names, , drop = FALSE]
+  if (!nrow(selected)) stop("No messages available for lexical dispersion plotting after filtering.", call. = FALSE)
+  if (!is.character(selected$Flat)) {
+    stop("'data' must have a character Flat column from a parse that retains message text.",
+         call. = FALSE)
   }
 
-  # setting endtime
-  if (as.POSIXct(endtime,tz = "UTC") >= max(data$DateTime)) {
-    endtime <- max(data$DateTime)
+  options <- dispersion_options(...)
+  keywords <- unique(trimws(tolower(keywords)))
+  if (any(!nzchar(keywords))) stop("'keywords' must contain non-empty search terms.", call. = FALSE)
+  hits <- dispersion_hits(selected, keywords, options)
+  if (!nrow(hits)) stop("Keyword is not contained in the chat, try another keyword.", call. = FALSE)
+
+  period <- range(data$DateTime, na.rm = TRUE)
+  period[1L] <- max(period[1L], as.POSIXct(starttime, tz = "UTC"))
+  period[2L] <- min(period[2L], as.POSIXct(endtime, tz = "UTC"))
+  subtitle <- paste0(paste(format(period, "%Y-%m-%d %H:%M", tz = "UTC"), collapse = " to "), " UTC")
+  by_time <- x_axis == "time"
+  title <- if (by_time) "Keywords over time" else "Keyword positions in the conversation"
+  x_label <- if (by_time) "Message timestamp (UTC)" else "Position in conversation (words)"
+
+  out <- ggplot(hits, aes(x = word.num, y = grouping, colour = summary)) +
+    geom_point(shape = options$symbol, size = options$size) +
+    scale_colour_manual(values = c(sub = options$color, all = options$total.color), guide = "none") +
+    theme_minimal(base_size = 12) +
+    labs(title = if (is.null(options$title)) title else options$title,
+         subtitle = subtitle,
+         x = if (is.null(options$xlab)) x_label else options$xlab,
+         y = if (is.null(options$ylab)) "Sender" else options$ylab) +
+    theme(plot.title = element_text(face = "bold"),
+          plot.subtitle = element_text(colour = "grey35"),
+          strip.text = element_text(face = "bold"),
+          strip.text.y.right = element_text(angle = 0),
+          strip.background = element_rect(fill = "grey95", colour = NA),
+          panel.grid.minor = element_blank())
+  if (is.null(options$rm.vars)) {
+    out <- out + facet_grid(word ~ ., scales = options$scales, space = options$space)
   } else {
-    endtime <- as.POSIXct(endtime,tz = "UTC")
+    out <- out + facet_grid(word ~ time, scales = options$scales, space = options$space)
+  }
+  if (!is.null(options$bg.color)) {
+    out <- out + theme(panel.background = element_rect(fill = options$bg.color, colour = NA))
+  }
+  if (!is.null(options$horiz.color)) {
+    out <- out + theme(panel.grid.major.y = element_line(colour = options$horiz.color))
+  }
+  if (by_time) {
+    out <- out + aes(x = MessageTime) +
+      scale_x_datetime(timezone = "UTC", limits = range(selected$DateTime))
   }
 
-  # setting names argument
-  if (length(names) == 1 && names == "all") {
-    if (exclude_sm == TRUE) {
-      # All names in the dataframe except System Messages
-      names <- unique(data$Sender)[unique(data$Sender) != "WhatsApp System Message"]
+  if (isTRUE(options$plot)) print(out)
+  if (return_data) selected else out
+}
 
-      # dropping empty levels
-      if (is.factor(names)) {
-        names <- droplevels(names)
+# Keep the order of the historical optional arguments for positional callers.
+dispersion_options <- function(rm.vars = NULL, color = "blue", bg.color = NULL,
+                               horiz.color = NULL, total.color = "black", symbol = "|",
+                               title = NULL, rev.factor = TRUE, wrap = "'", xlab = NULL,
+                               ylab = NULL, size = 4, plot = TRUE, char2space = "~~",
+                               apostrophe.remove = FALSE, scales = "free", space = "free",
+                               char.keep = char2space, digit.remove = TRUE, lower.case = TRUE) {
+  as.list(environment(), all.names = TRUE)
+}
+
+dispersion_hits <- function(data, keywords, options) {
+  text <- stringi::stri_trans_tolower(data$Flat)
+  text[is.na(text)] <- ""
+  text <- gsub("\\\\[rnt]", " ", text)
+  if (isTRUE(options$digit.remove)) text <- gsub("[0-9]", " ", text)
+  # Strip punctuation without splitting hyphenated words. Keep apostrophes
+  # unless explicitly removed, and keep caller-supplied literal characters.
+  punctuation <- stringi::stri_extract_all_regex(text, "[\\p{P}\\p{S}]")
+  punctuation <- unique(unlist(punctuation, use.names = FALSE))
+  keep <- unlist(strsplit(as.character(options$char.keep), "", fixed = TRUE), use.names = FALSE)
+  if (!isTRUE(options$apostrophe.remove)) keep <- c(keep, "'", "\u2019")
+  punctuation <- setdiff(punctuation[!is.na(punctuation)], keep)
+  if (length(punctuation)) {
+    text <- stringi::stri_replace_all_fixed(text, punctuation, "", vectorize_all = FALSE)
+  }
+
+  tokens <- strsplit(trimws(text), "[[:space:]]+")
+  words <- as.character(unlist(tokens, use.names = FALSE))
+  rows <- rep(seq_len(nrow(data)), lengths(tokens))
+  times <- options$rm.vars
+  if (is.list(times)) times <- do.call(paste, times)
+  if (is.null(times)) times <- rep("time1", nrow(data))
+  if (length(times) != nrow(data)) {
+    stop("'rm.vars' must have one value per selected message.", call. = FALSE)
+  }
+  position <- if (length(rows)) stats::ave(seq_along(rows), times[rows], FUN = seq_along) else integer()
+
+  hit_rows <- lapply(seq_along(keywords), function(i) {
+    keyword <- keywords[i]
+    if (nzchar(options$char2space)) keyword <- gsub(options$char2space, " ", keyword, fixed = TRUE)
+    pieces <- strsplit(trimws(keyword), "[[:space:]]+")[[1L]]
+    if (length(pieces) == 1L) {
+      matches <- which(stringi::stri_detect_fixed(words, pieces))
+    } else if (length(pieces) > 1L) {
+      matches <- which(words == pieces[1L])
+      matches <- matches[matches + length(pieces) - 1L <= length(words)]
+      for (j in seq_along(pieces)[-1L]) {
+        next_word <- matches + j - 1L
+        matches <- matches[rows[matches] == rows[next_word] & words[next_word] == pieces[j]]
       }
     } else {
-      # including system messages
-      names <- unique(data$Sender)
+      matches <- integer()
     }
+    data.frame(orig.row.num = rows[matches], word.num = position[matches],
+               word = rep.int(i, length(matches)))
+  })
+  hits <- do.call(rbind, hit_rows)
+  hits$MessageTime <- data$DateTime[hits$orig.row.num]
+  hits$time <- times[hits$orig.row.num]
+  hits$grouping <- as.character(data$Sender[hits$orig.row.num])
+  hits$summary <- rep.int("sub", nrow(hits))
+
+  sender_levels <- sort(unique(as.character(data$Sender)))
+  if (isTRUE(options$rev.factor)) sender_levels <- rev(sender_levels)
+  if (nrow(hits) && !is.null(options$total.color)) {
+    combined <- hits
+    combined$grouping <- if ("all" %in% sender_levels) "All senders" else "all"
+    combined$summary <- "all"
+    sender_levels <- c(combined$grouping[1L], sender_levels)
+    hits <- rbind(hits, combined)
   }
-
-  # limiting data to time and namescope
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
-
-  # Checking if keywords are contained in flattened message
-  if (length(unlist(term_match(data$Flat, keywords))) == 0) {
-    stop("Keyword is not contained in the chat, try another keyword")
-  }
-
-  # make plot
-  out <- with(data, suppressWarnings(dispersion_plot(Flat, keywords, grouping.var = list(Sender), ...)))
-  print(out)
-
-  if (return_data == TRUE) {
-    return(data)
-  } else {
-    return(out)
-  }
+  hits$grouping <- factor(hits$grouping, levels = unique(sender_levels))
+  labels <- keywords
+  if (nzchar(options$char2space)) labels <- gsub(options$char2space, " ", labels, fixed = TRUE)
+  hits$word <- factor(hits$word, levels = seq_along(labels),
+                      labels = paste0(options$wrap, labels, options$wrap))
+  hits
 }

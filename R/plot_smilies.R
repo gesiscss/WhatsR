@@ -8,14 +8,15 @@
 #' @param return_data If TRUE, returns a data frame of smilies extracted from the chat for more elaborate plotting. Default is FALSE.
 #' @param smilie_vec A vector of smilies that the visualizations will be restricted to.
 #' @param plot The type of plot that should be returned. Options are "heatmap", "cumsum", "bar" and "splitbar".
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the data. Default is FALSE.
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the data. Default is FALSE.
+#' @param max_categories Compatibility alias for top. Supply at most one of these arguments.
+#' @param top Positive whole number of categories to show in the splitbar, ranked by total occurrences across selected senders. The default, NULL, adds no cap. Cannot be combined with min_occur greater than 1. The returned counts include all categories when top is used.
 #' @import ggplot2
-#' @importFrom anytime anytime
 #' @importFrom methods is
 #' @export
 #' @return Plots for distribution of smilies in 'WhatsApp' chats
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_smilies(data)
 
 # Visualizing sent smilies
@@ -27,15 +28,22 @@ plot_smilies <- function(data,
                          return_data = FALSE,
                          smilie_vec = "all",
                          plot = "bar",
-                         exclude_sm = FALSE) {
+                         exclude_sm = FALSE,
+                         max_categories = NULL,
+                         top = NULL) {
 
   # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
   day <- hour <- n <- `Number of Smilies` <- ave <- total <- Var1 <- Freq <- n <- DateTime <- Total <- Sender <- Smilies <- Amount <- NULL
+
+  SplitX <- NULL
 
   # catching bad params
 
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  if (nrow(data) == 0) stop("No messages available for smiley plotting.", call. = FALSE)
+  sender_levels <- sort(unique(as.character(data$Sender)))
+  sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -49,10 +57,12 @@ plot_smilies <- function(data,
   if (!is.logical(return_data)) stop("'return_data' has to be either TRUE or FALSE.")
 
   # smilie_vec must be in data
-  if (!("all" %in% smilie_vec) & any(!smilie_vec %in% data$Smilies)) stop("smilie_vec has to either be \"all\" or a vector of emojis to include.")
+  if (!("all" %in% smilie_vec) & any(!smilie_vec %in% unlist(data$Smilies, use.names = FALSE))) stop("smilie_vec has to either be \"all\" or a vector of smilies to include.")
 
   # plot must be one of the the preset options
   if (any(!plot %in% c("heatmap", "cumsum", "bar", "splitbar"))) stop("The plot type has to be heatmap, cumsum, bar or splitbar.")
+  top <- splitbar_top(plot, min_occur, max_categories, top)
+
 
   # exclude_sm must be bool
   if (!is.logical(exclude_sm)) stop("'exclude_sm' has to be either TRUE or FALSE.")
@@ -88,7 +98,16 @@ plot_smilies <- function(data,
   }
 
   # limiting data to time and namescope
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  if (exclude_sm) keep <- keep & !is_chat_system_message(data)
+  data <- data[keep, , drop = FALSE]
+  if (nrow(data) == 0) stop("No messages available for smiley plotting after filtering.", call. = FALSE)
+  time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
+                       format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+  plot_theme <- theme_minimal(base_size = 12) +
+    theme(plot.title = element_text(face = "bold"),
+          plot.subtitle = element_text(colour = "grey35"),
+          panel.grid.minor = element_blank())
 
   # This tells us if at least one link is present (if it's TRUE then there's at least one smiley)
   SmiliesPresent <- !sapply(sapply(data$Smilies, is.na), sum)
@@ -125,9 +144,10 @@ plot_smilies <- function(data,
   NewFrame <- cbind.data.frame(NewDates, NewSender, NewSmilies)
 
   # creating time data
-  NewFrame$hour <- as.POSIXlt(NewFrame$NewDates,tz = "UTC")$hour
-  NewFrame$year <- as.POSIXlt(NewFrame$NewDates,tz = "UTC")$year + 1900
-  NewFrame$day <- weekdays(as.POSIXlt(NewFrame$NewDates,tz = "UTC"), abbreviate = FALSE)
+  utc <- as.POSIXlt(NewFrame$NewDates, tz = "UTC")
+  NewFrame$hour <- utc$hour
+  NewFrame$year <- utc$year + 1900
+  NewFrame$day <- chat_weekday(utc)
 
   # setting correct smilie_vec
   if (length(smilie_vec) == 1 && smilie_vec == "all") {
@@ -138,9 +158,7 @@ plot_smilies <- function(data,
   NewFrame <- NewFrame[is.element(NewFrame$NewSmilies, smilie_vec), ]
 
   if (dim(NewFrame)[1] == 0) {
-    # exit
-    warning("No Smilie defined by smilie_vec is contained in the chat")
-    stop()
+    stop("No smilies available after filtering; check smilie_vec and the selected messages.", call. = FALSE)
   }
 
   if (plot == "heatmap") {
@@ -149,75 +167,33 @@ plot_smilies <- function(data,
       group_by(day, hour) %>%
       summarise("Number of Smilies" = n())
 
-    # factor ordering
-    weekdays <- rev(c("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"))
-
-    # transalte to english for better compatibility
-    helperframe2$day <- mgsub(helperframe2$day,
-      pattern = c("Sonntag", "Samstag", "Freitag", "Donnerstag", "Mittwoch", "Dienstag", "Montag"),
-      replacement = weekdays
-    )
-
-    helperframe2$day <- as.factor(helperframe2$day)
-
-    if (sum(weekdays %in% levels(helperframe2$day)) == 7) {
-      helperframe2$day <- factor(helperframe2$day, levels = weekdays)
-    } else {
-      helperframe2$day <- factor(helperframe2$day, c(levels(helperframe2$day), weekdays[!weekdays %in% levels(helperframe2$day)]))
-      helperframe2$day <- factor(helperframe2$day, levels = weekdays)
-    }
+    helperframe2$day <- heatmap_weekday(helperframe2$day)
 
     # plotting Heatmap
     out <- ggplot(helperframe2, aes(hour, day)) +
       theme_minimal() +
-      geom_tile(aes(fill = `Number of Smilies`), colour = "black",width=1) +
+      geom_tile(aes(fill = `Number of Smilies`), colour = "white", linewidth = 0.2, width=1) +
       labs(
         title = "Smilies by Weekday and Hour",
-        subtitle = paste(starttime, " - ", endtime),
+        subtitle = time_label,
         x = "",
         y = ""
       ) +
-      scale_fill_distiller(palette = "YlGnBu", direction = 1) +
-      scale_y_discrete(drop = FALSE) +
-      theme_minimal() +
+      scale_fill_viridis_c() +
+      scale_y_discrete(drop = FALSE, expand = expansion(add = 0.5)) +
+      coord_fixed() +
+      plot_theme +
       theme(
-        axis.text.x = element_text(angle = 90, hjust = 1),
+        axis.text.x = element_text(angle = 0),
         axis.ticks.x = element_blank(),
         legend.position = "bottom",
         legend.key.width = unit(2, "cm"),
         panel.grid = element_blank()
       ) +
-      coord_equal() +
       scale_x_continuous(
-        breaks = seq(-0.5, 23.5, 1),
-        limits = c(-0.5, 23.5),
-        labels = c(
-          "00:00",
-          "01:00",
-          "02:00",
-          "03:00",
-          "04:00",
-          "05:00",
-          "06:00",
-          "07:00",
-          "08:00",
-          "09:00",
-          "10:00",
-          "11:00",
-          "12:00",
-          "13:00",
-          "14:00",
-          "15:00",
-          "16:00",
-          "17:00",
-          "18:00",
-          "19:00",
-          "20:00",
-          "21:00",
-          "22:00",
-          "23:00",
-          "24:00"
-        )
+        breaks = seq(0, 22, by = 2),
+        limits = c(-0.5, 23.5), expand = expansion(mult = 0),
+        labels = sprintf("%02d:00", seq(0, 22, by = 2))
       )
 
 
@@ -231,7 +207,8 @@ plot_smilies <- function(data,
 
 
   if (plot == "cumsum") {
-    # cumulative number of links per sender
+    # Running totals must follow chronological messages, not input order.
+    NewFrame <- NewFrame[order(NewFrame$NewDates, seq_len(nrow(NewFrame))), , drop = FALSE]
     NewFrame$counter <- rep(1, length(NewFrame$NewSmilies))
     NewFrame$total <- ave(NewFrame$counter, NewFrame$NewSender, FUN = cumsum)
 
@@ -241,16 +218,17 @@ plot_smilies <- function(data,
     # constructing graph
     out <- ggplot(NewFrame, aes(x = DateTime, y = Total, color = Sender)) +
       theme_minimal() +
-      geom_line() +
+      geom_step(direction = "hv", linewidth = 0.8) +
+      scale_color_manual(values = sender_palette) +
       geom_point() +
       labs(
         title = "Cumulative number of Smilies sent",
-        subtitle = paste(starttime, " - ", endtime)
+        subtitle = time_label
       ) +
-      theme(axis.text.x = element_text(angle = 90)) +
+      guides(x = guide_axis(angle = 45, check.overlap = TRUE)) +
       xlab("Time") +
       ylab("Total Smilies Sent") +
-      theme(legend.title = element_text("Smilies"))
+      labs(color = "Sender")
 
     # printing plot
     print(out)
@@ -265,24 +243,26 @@ plot_smilies <- function(data,
 
   if (plot == "bar") {
     # Converting to dataframe to make it usable by ggplot
-    df <- as.data.frame(sort(table(NewFrame$NewSmilies), decreasing = TRUE))
+    df <- as.data.frame(table(NewFrame$NewSmilies))
+    df <- df[order(-df$Freq), , drop = FALSE]
 
     # setting names in dataframe
     names(df) <- c("Smilies", "Freq")
+    df <- df[df$Freq >= min_occur, , drop = FALSE]
+    if (nrow(df) == 0) stop("No smilies available after min_occur filtering.", call. = FALSE)
 
     # Visualizig the distribution of smilies
-    out <- ggplot(df[df$Freq >= min_occur, ], aes(x = Smilies, y = Freq, fill = Smilies)) +
-      theme_minimal() +
-      geom_bar(stat = "identity") +
+    out <- ggplot(df, aes(x = stats::reorder(Smilies, Freq), y = Freq, fill = Smilies)) +
+      plot_theme +
+      geom_col(width = 0.72) +
+      coord_flip() +
       labs(
         title = "Distribution of sent Smilies",
-        subtitle = paste(starttime, " - ", endtime),
+        subtitle = time_label,
         x = "Smilies",
         y = "Frequency"
       ) +
-      theme(axis.text.x = element_text(angle = 270, hjust = 0.95, vjust = 0.2)) +
-      guides(color = guide_legend(title = "Smilies")) +
-      scale_color_discrete(name = "Smilies")
+      theme(panel.grid.major.y = element_blank(), legend.position = "none")
 
     # printing
     print(out)
@@ -300,25 +280,20 @@ plot_smilies <- function(data,
     ## Summarize per Sender how often each smiley was sent
     SumFrame <- group_by(NewFrame, NewSender, NewSmilies) %>% summarise(n = n())
     SumFrame <- SumFrame[SumFrame$n >= min_occur, ]
+    if (nrow(SumFrame) == 0) stop("No smilies available after min_occur filtering.", call. = FALSE)
 
     # setting names in dataframe
     names(SumFrame) <- c("Sender", "Smilies", "Amount")
 
-    # building graph object
-    out <- ggplot(SumFrame, aes(x = Sender, y = Amount, fill = Smilies)) +
-      theme_minimal() +
-      geom_bar(stat = "identity", position = position_dodge()) +
-      labs(
-        title = "Smilies sent per Person",
-        subtitle = paste(starttime, " - ", endtime),
-        x = "Sender",
-        y = "Frequency"
-      )
-
-    # printing
+    layout <- splitbar_layout(SumFrame, "Smilies", "Amount", top)
+    out <- ggplot(layout$data, aes(x = SplitX, y = Amount, fill = Smilies)) +
+      geom_col(width = layout$width, position = "identity") +
+      splitbar_sender_scale(layout) +
+      plot_theme +
+      labs(title = "Smilies by sender", subtitle = time_label, x = "Sender",
+           y = "Smilies", fill = "Smiley")
     print(out)
 
-    # return data
     if (return_data == TRUE) {
       # returning
       return(as.data.frame(SumFrame))

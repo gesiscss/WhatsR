@@ -27,7 +27,7 @@ plot_tokens(
 
 \item{return_data}{If TRUE, returns the subsetted data frame. Default is FALSE.}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' System Messages from the descriptive statistics. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
 }
 \value{
 Plots showcasing the distribution of tokens per person
@@ -36,6 +36,6 @@ Plots showcasing the distribution of tokens per person
 Visualizing token distribution per person
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 plot_tokens(data)
 }

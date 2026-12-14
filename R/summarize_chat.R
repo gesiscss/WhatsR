@@ -1,17 +1,18 @@
 #' @title Basic 'WhatsApp' chat log Statistics
 #' @description Creates a list of basic information about a single 'WhatsApp' chat log
 #' @param data A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}}.
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
 #' @export
-#' @return A list containing: \cr
+#' @return A list of class \code{whatsr_chat_summary}, with a compact console
+#'   display, containing: \cr
 #'
 #'      1) The number of messages in the chat \cr
 #'      2) The number of tokens in the chat  \cr
-#'      3) The number of participants in the chat  \cr
+#'      3) The number of distinct senders, excluding WhatsApp System Messages  \cr
 #'      4) The date of the first message\cr
 #'      6) The date of the last message\cr
 #'      7) The total duration of the chat \cr
-#'      8) The number of system messages in the chat \cr
+#'      8) The number of WhatsApp System Messages in the selected rows \cr
 #'      9) The number of emoji in the chat \cr
 #'      10) The number of smilies in the chat \cr
 #'      11) The number of links in the chat\cr
@@ -19,7 +20,7 @@
 #'      12) The number of locations in the chat\cr
 #'
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' summarize_chat(data)
 
 ###### Basic statistics
@@ -31,7 +32,9 @@ summarize_chat <- function(data, exclude_sm = FALSE) {
   if(!is.data.frame(data)){stop("'data' must be a dataframe parsed with parse_chat()")}
 
   # exclude_sm must be bool
-  if (!is.logical(exclude_sm)) stop("exclude_sm has to be either TRUE or FALSE.")
+  if (!is.logical(exclude_sm) || length(exclude_sm) != 1L || is.na(exclude_sm)) {
+    stop("'exclude_sm' must be TRUE or FALSE.", call. = FALSE)
+  }
 
   # getting existing column names
   vars <- colnames(data)
@@ -53,12 +56,10 @@ summarize_chat <- function(data, exclude_sm = FALSE) {
     "NumberOfLocation"
   )
 
-  if ((exclude_sm == TRUE) & "Sender" %in% vars) {
-    data <- data[data$Sender != "WhatsApp System Message", ]
-  } else {
-    if ((exclude_sm == TRUE) & "Anonymous" %in% vars) {
-      data <- data[data$Anonymous != "WhatsApp System Message",]
-    }
+  system <- is_chat_system_message(data)
+  if (exclude_sm) {
+    data <- data[!system, , drop = FALSE]
+    system <- system[!system]
   }
 
   # NumberOfMessages
@@ -69,28 +70,16 @@ summarize_chat <- function(data, exclude_sm = FALSE) {
     Basics$NumberOfTokens <- sum(data$TokCount,na.rm = TRUE)
   }
 
-  # NumberOfParticipants
-  if ("Sender" %in% vars) {
-    Basics$NumberOfParticipants <- length(unique(data$Sender))
-  } else {
-    if ("Anonymous" %in% vars) {
-      Basics$NumberOfParticipants <- length(unique(data$Anonymous))
-    }
+  sender <- if ("Sender" %in% vars) data$Sender else data$Anonymous
+  if (!is.null(sender)) {
+    Basics$NumberOfParticipants <- length(unique(sender[!system & !is.na(sender)]))
   }
 
-  # StartingDate
   if ("DateTime" %in% vars) {
-    Basics$StartDate <- min(data$DateTime)
-  }
-
-  # EndingDate
-  if ("DateTime" %in% vars) {
-    Basics$EndDate <- max(data$DateTime)
-  }
-
-  # TimeSpan
-  if ("DateTime" %in% vars) {
-    Basics$TimeSpan <- difftime(max(data$DateTime, na.rm = T), min(data$DateTime, na.rm = T))
+    dates <- data$DateTime[!is.na(data$DateTime)]
+    Basics$StartDate <- if (length(dates)) min(dates) else data$DateTime[NA_integer_]
+    Basics$EndDate <- if (length(dates)) max(dates) else data$DateTime[NA_integer_]
+    Basics$TimeSpan <- difftime(Basics$EndDate, Basics$StartDate)
   }
 
   # NumberOfEmoji
@@ -103,9 +92,8 @@ summarize_chat <- function(data, exclude_sm = FALSE) {
     Basics$NumberOfSmilies <- sum(!is.na(unlist(data$Smilies)))
   }
 
-  # NumberOfSystemMessages (We need to do this before so we can still pick them up)
-  if ("SystemMessage" %in% vars) {
-    Basics$NumberOfSystemMessages <- sum(!is.na(data$SystemMessage))
+  if (any(c("Sender", "Anonymous", "SystemMessage") %in% vars)) {
+    Basics$NumberOfSystemMessages <- sum(system)
   }
 
   # NumberOfLinks
@@ -123,6 +111,30 @@ summarize_chat <- function(data, exclude_sm = FALSE) {
     Basics$NumberOfLocation <- sum(!is.na(unlist(data$Location)))
   }
 
-  # Return list
-  return(Basics)
+  structure(Basics, class = "whatsr_chat_summary")
+}
+
+#' @export
+print.whatsr_chat_summary <- function(x, ...) {
+  labels <- c("Messages", "Participants", "WhatsApp System Messages", "Tokens",
+              "Emoji", "Smileys", "Links", "Media", "Locations")
+  keys <- c("NumberOfMessages", "NumberOfParticipants", "NumberOfSystemMessages",
+            "NumberOfTokens", "NumberOfEmoji", "NumberOfSmilies", "NumberOfLinks",
+            "NumberOfMedia", "NumberOfLocation")
+  counts <- unlist(x[keys], use.names = FALSE)
+  count_text <- format(counts, trim = TRUE, big.mark = ",")
+  count_text[is.na(counts)] <- "-"
+
+  cat("WhatsApp chat summary\n\n")
+  cat(paste(format(labels), count_text, sep = "  "), sep = "\n")
+  cat("\nPeriod (UTC)\n")
+  cat("First message  ", format_summary_time(x$StartDate), "\n", sep = "")
+  cat("Last message   ", format_summary_time(x$EndDate), "\n", sep = "")
+  duration <- if (is.na(x$TimeSpan)) "-" else format(round(x$TimeSpan, 2), trim = TRUE)
+  cat("Duration       ", duration, "\n", sep = "")
+  invisible(x)
+}
+
+format_summary_time <- function(time) {
+  if (is.na(time)) "-" else format(time, "%Y-%m-%d %H:%M:%S", tz = "UTC")
 }

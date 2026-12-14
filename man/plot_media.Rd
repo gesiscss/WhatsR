@@ -14,11 +14,13 @@ plot_media(
   return_data = FALSE,
   media_vec = "all",
   plot = "bar",
-  exclude_sm = FALSE
+  exclude_sm = FALSE,
+  max_categories = NULL,
+  top = NULL
 )
 }
 \arguments{
-\item{data}{A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}} and was exported usng the "with media" option.}
+\item{data}{A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}} and was exported using the "with media" option.}
 
 \item{names}{A vector of author names that the plots will be restricted to.}
 
@@ -26,17 +28,22 @@ plot_media(
 
 \item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
 
-\item{use_filetype}{If TRUE, shortens sent file attachments to file types.}
+\item{use_filetype}{Compatibility argument. Attachments are always grouped by file extension.
+Passing FALSE issues a warning.}
 
 \item{min_occur}{The minimum number of occurrences a media (type) has to have to be included in the visualization. Default is 1.}
 
 \item{return_data}{If TRUE, returns the subset data frame. Default is FALSE.}
 
-\item{media_vec}{A vector of media (types) that the visualizations will be restricted to.}
+\item{media_vec}{File extensions to include, or "all". Legacy filename selectors are matched by their extension.}
 
 \item{plot}{The type of plot that should be returned Options include "heatmap", "cumsum", "bar" and "splitbar".}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
+
+\item{max_categories}{Compatibility alias for top. Supply at most one of these arguments.}
+
+\item{top}{Positive whole number of categories to show in the splitbar, ranked by total occurrences across selected senders. The default, NULL, adds no cap. Cannot be combined with min_occur greater than 1. The returned counts include all categories when top is used.}
 }
 \value{
 Plots and/or the subset data frame based on author names, datetime and media (type) occurrence
@@ -45,7 +52,7 @@ Plots and/or the subset data frame based on author names, datetime and media (ty
 Creates summary data frames or visualizations of sent media files or file types
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 plot_media(data, plot = "heatmap")
 
 }

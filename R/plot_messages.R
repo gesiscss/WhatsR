@@ -6,18 +6,16 @@
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param plot Type of plot to be returned, options are "bar", "cumsum", "heatmap" and "pie". Default is "bar".
 #' @param return_data If TRUE, returns the subset data frame. Default is FALSE.
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
 #' @import ggplot2
-#' @importFrom anytime anytime
 #' @importFrom dplyr %>%
 #' @importFrom dplyr group_by
 #' @importFrom dplyr summarise
-#' @importFrom mgsub mgsub
 #' @importFrom methods is
 #' @export
 #' @return Plots summarizing the number of messages per person
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_messages(data)
 #'
 ######## overall amount of messages per person
@@ -36,6 +34,9 @@ plot_messages <- function(data,
 
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  if (nrow(data) == 0) stop("No messages available for message plotting.", call. = FALSE)
+  sender_levels <- sort(unique(as.character(data$Sender)))
+  sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -82,21 +83,29 @@ plot_messages <- function(data,
   }
 
   # reducing to name and timescope
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  if (exclude_sm) keep <- keep & !is_chat_system_message(data)
+  data <- data[keep, , drop = FALSE]
+  if (nrow(data) == 0) stop("No messages available for message plotting after filtering.", call. = FALSE)
+  time_label <- paste(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"),
+                      format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), sep = " to ")
+  time_label <- paste0(time_label, " UTC")
+  plot_theme <- theme_minimal(base_size = 12) +
+    theme(plot.title = element_text(face = "bold"),
+          plot.subtitle = element_text(colour = "grey35"),
+          panel.grid.minor = element_blank())
 
   if (plot == "bar") {
-    # creating barplot
-    output <- ggplot(as.data.frame(table(as.character(data$Sender))), aes(x = Var1, y = Freq, fill = Var1)) +
-      theme_minimal() +
-      geom_bar(stat = "identity") +
-      labs(
-        title = "Number of Messages sent by Persons",
-        subtitle = paste(starttime, " - ", endtime)
-      ) +
-      xlab("Person") +
-      ylab("No. of Messages") +
-      labs(fill = "Person") +
-      theme(axis.text.x = element_text(angle = 90, hjust = 1))
+    # Sender labels already identify each bar; avoid a redundant legend.
+    counts <- as.data.frame(table(as.character(data$Sender)))
+    output <- ggplot(counts, aes(x = stats::reorder(Var1, Freq), y = Freq, fill = Var1)) +
+      geom_col(width = 0.72) +
+      coord_flip() +
+      scale_fill_manual(values = sender_palette) +
+      labs(title = "Messages by sender", subtitle = time_label,
+           x = NULL, y = "Messages") +
+      plot_theme +
+      theme(panel.grid.major.y = element_blank(), legend.position = "none")
 
 
     # printing
@@ -107,18 +116,15 @@ plot_messages <- function(data,
     data <- data[with(data, order(data$Sender, data$DateTime)), ]
     data <- cbind(data, MessageCount = rep(1, dim(data)[1]))
 
-    data$total <- do.call("c", tapply(data$MessageCount, data$Sender, FUN = cumsum))
+    data$total <- stats::ave(data$MessageCount, data$Sender, FUN = cumsum)
 
     output <- ggplot(data, aes(x = DateTime, y = total, color = Sender)) +
-      theme_minimal() +
-      geom_line() +
-      labs(
-        title = "Cumulative number of Messages sent",
-        subtitle = paste(starttime, " - ", endtime)
-      ) +
-      theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
-      xlab("Time") +
-      ylab("Total Messages Sent")
+      geom_step(direction = "hv", linewidth = 0.8) +
+      geom_point(size = 1.6) +
+      scale_color_manual(values = sender_palette) +
+      labs(title = "Cumulative messages", subtitle = time_label,
+           x = NULL, y = "Messages", color = "Sender") +
+      plot_theme
 
     # printing
     print(output)
@@ -127,26 +133,14 @@ plot_messages <- function(data,
   if (plot == "pie") {
     # creating piechart
     output <- ggplot(as.data.frame(table(as.character(data$Sender))), aes(x = "", y = Freq, fill = Var1)) +
-      geom_bar(width = 1, stat = "identity") +
+      geom_col(width = 1) +
       coord_polar("y", start = 0) +
-      xlab("") +
-      ylab("") +
-      labs(
-        fill = "Person", title = "Share of Messages by Persons",
-        subtitle = paste(starttime, " - ", endtime)
-      ) +
-      theme(
-        axis.title.x = element_blank(),
-        axis.text.x = element_blank(),
-        axis.ticks.x = element_blank(),
-        axis.title.y = element_blank(),
-        axis.text.y = element_blank(),
-        axis.ticks.y = element_blank(),
-        panel.border = element_blank(),
-        panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(),
-        panel.background = element_rect(fill = "white", colour = "white")
-      )
+      scale_fill_manual(values = sender_palette) +
+      labs(fill = "Sender", title = "Share of messages", subtitle = time_label,
+           x = NULL, y = NULL) +
+      theme_void(base_size = 12) +
+      theme(plot.title = element_text(face = "bold"),
+            plot.subtitle = element_text(colour = "grey35"))
 
     # printing
     print(output)
@@ -156,84 +150,37 @@ plot_messages <- function(data,
     # creating time data
     data <- cbind(data, MessageCount = rep(1, dim(data)[1]))
     NewFrame <- data[, c("DateTime", "Sender", "MessageCount")]
-    NewFrame$hour <- as.POSIXlt(NewFrame$DateTime,tz="UTC")$hour
-    NewFrame$year <- as.POSIXlt(NewFrame$DateTime,tz="UTC")$year + 1900
-    NewFrame$day <- weekdays(as.POSIXlt(NewFrame$DateTime,tz="UTC"), abbreviate = FALSE)
+    utc <- as.POSIXlt(NewFrame$DateTime, tz = "UTC")
+    NewFrame$hour <- utc$hour
+    NewFrame$year <- utc$year + 1900
+    NewFrame$day <- chat_weekday(utc)
 
     # shaping dataframe
     helperframe2 <- NewFrame %>%
       group_by(day, hour) %>%
-      summarise("Number of Messages" = n())
+      summarise("Number of Messages" = n(), .groups = "drop")
 
-    # factor ordering
-    weekdays <- rev(c("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"))
-
-    # translate to english for better compatibility
-    helperframe2$day <- mgsub(helperframe2$day,
-      pattern = c("Sonntag", "Samstag", "Freitag", "Donnerstag", "Mittwoch", "Dienstag", "Montag"),
-      replacement = weekdays
-    )
-
-    helperframe2$day <- as.factor(helperframe2$day)
-
-    if (sum(weekdays %in% levels(helperframe2$day)) == 7) {
-      helperframe2$day <- factor(helperframe2$day, levels = weekdays)
-    } else {
-      helperframe2$day <- factor(helperframe2$day, c(levels(helperframe2$day), weekdays[!weekdays %in% levels(helperframe2$day)]))
-      helperframe2$day <- factor(helperframe2$day, levels = weekdays)
-    }
+    helperframe2$day <- heatmap_weekday(helperframe2$day)
 
     # plotting Heatmap
     output <- ggplot(helperframe2, aes(hour, day)) +
-      theme_minimal() +
-      geom_tile(aes(fill = `Number of Messages`), colour = "black",width=1) +
-      labs(
-        title = "Messages by Weekday and Hour",
-        subtitle = paste(starttime, " - ", endtime),
-        x = "",
-        y = ""
-      ) +
-      scale_fill_distiller(palette = "YlGnBu", direction = 1) +
-      scale_y_discrete(drop = FALSE) +
-      theme_minimal() +
+      geom_tile(aes(fill = `Number of Messages`), colour = "white", linewidth = 0.2, width = 1) +
+      labs(title = "Messages by weekday and hour", subtitle = time_label,
+           x = "Hour (UTC)", y = NULL) +
+      scale_fill_viridis_c(name = "Messages", option = "D") +
+      scale_y_discrete(drop = FALSE, expand = expansion(add = 0.5)) +
+      coord_fixed() +
+      plot_theme +
       theme(
-        axis.text.x = element_text(angle = 90, hjust = 1),
+        axis.text.x = element_text(angle = 0),
         axis.ticks.x = element_blank(),
         legend.position = "bottom",
-        legend.key.width = unit(2, "cm"),
         panel.grid = element_blank()
       ) +
-      coord_equal() +
       scale_x_continuous(
-        breaks = seq(-0.5, 23.5, 1),
-        limits = c(-0.5, 23.5),
-        labels = c(
-          "00:00",
-          "01:00",
-          "02:00",
-          "03:00",
-          "04:00",
-          "05:00",
-          "06:00",
-          "07:00",
-          "08:00",
-          "09:00",
-          "10:00",
-          "11:00",
-          "12:00",
-          "13:00",
-          "14:00",
-          "15:00",
-          "16:00",
-          "17:00",
-          "18:00",
-          "19:00",
-          "20:00",
-          "21:00",
-          "22:00",
-          "23:00",
-          "24:00"
-        )
+        breaks = seq(0, 22, by = 2),
+        limits = c(-0.5, 23.5), expand = expansion(mult = 0),
+        labels = sprintf("%02d:00", seq(0, 22, by = 2))
       )
 
     print(output)

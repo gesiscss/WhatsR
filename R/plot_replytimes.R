@@ -8,9 +8,8 @@
 #' @param aggregate_sessions If TRUE, concurrent messages of the same author are aggregated into one session. Default is TRUE.
 #' @param plot Type of plot to be returned, options are "box" and "heatmap".
 #' @param type If "replytime", plots display how much time it takes authors to reply to previous message, if "reactiontime", plots display how much time it takes for authors to get responded to.
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the data. Default is FALSE.
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the data. Default is FALSE.
 #' @import ggplot2
-#' @importFrom anytime anytime
 #' @importFrom data.table .I
 #' @importFrom data.table .N
 #' @importFrom data.table rleid
@@ -23,7 +22,7 @@
 #' @export
 #' @return Plots for Replytimes or Reactiontimes of authors. Input will be ordered by TimeOrder column.
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_replytimes(data)
 
 ############## Looking at response times between messages
@@ -44,6 +43,9 @@ plot_replytimes <- function(data,
 
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  if (nrow(data) == 0) stop("No messages available for reply-time plotting.", call. = FALSE)
+  sender_levels <- sort(unique(as.character(data$Sender)))
+  sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
   if (!is.numeric(data$TimeOrder)) {stop("'TimeOrder' must be a numeric column in input dataframe")}
 
   # start- and endtime are convertable to POSIXct
@@ -102,10 +104,20 @@ plot_replytimes <- function(data,
   }
 
   # limiting data to time and namescope
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  if (exclude_sm) keep <- keep & !is_chat_system_message(data)
+  data <- data[keep, , drop = FALSE]
+  if (nrow(data) == 0) stop("No messages available for reply-time plotting after filtering.", call. = FALSE)
+  time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
+                       format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+  plot_theme <- theme_minimal(base_size = 12) +
+    theme(plot.title = element_text(face = "bold"),
+          plot.subtitle = element_text(colour = "grey35"),
+          panel.grid.minor = element_blank())
 
-  # Ordering data by TimeOrder
-  data <- data[order(data$TimeOrder),]
+  # TimeOrder is a permutation of row positions, not a chronological rank.
+  # Keep the original row order when timestamps are equal.
+  data <- data[order(data$DateTime, seq_len(nrow(data))), ]
 
   # aggregating sessions into messages
   if (aggregate_sessions == TRUE) {
@@ -132,7 +144,7 @@ plot_replytimes <- function(data,
     Replytime <- vector()
 
     # computing duration of sessions of messages from the same sender
-    for (i in 1:length(Sessionframe$Starttime)) {
+    for (i in seq_along(Sessionframe$Starttime)) {
       if (i == 1) {
         Replytime[i] <- NA
       }
@@ -161,7 +173,7 @@ plot_replytimes <- function(data,
     Replytime <- vector()
 
     # computing duration of sessions of messages from the same sender
-    for (i in 1:length(Sessionframe$Starttime)) {
+    for (i in seq_along(Sessionframe$Starttime)) {
       if (i == 1) {
         Replytime[i] <- NA
       }
@@ -177,8 +189,10 @@ plot_replytimes <- function(data,
     )
   }
 
+  if (nrow(Sessionframe) < 2) stop("No reply intervals available in the selected messages.", call. = FALSE)
+
   # Add a column idicating how long it took for the message to be replied to
-  RepliedToAfter <- c(Sessionframe$ReactionTime[2:length(Sessionframe$ReactionTime)], NA)
+  RepliedToAfter <- c(Sessionframe$ReactionTime[-1], NA)
 
   # Adding it to the sessionframe
   Sessionframe <- cbind.data.frame(
@@ -195,16 +209,14 @@ plot_replytimes <- function(data,
       Plottingframe <- Sessionframe[!is.na(Sessionframe$ReactionTime),]
 
       # Distribution of response times per person (logscale)
-      out <- ggplot(Plottingframe, aes(x = Sender, y = log(ReactionTime + 1), color = Sender)) +
-        theme_minimal() +
-        geom_boxplot() +
-        theme(axis.text.x = element_text(angle = 90, hjust = 0.95, vjust = 0.2)) +
-        labs(
-          title = "Distribution of Time it takes to respond per Person",
-          subtitle = paste(starttime, " - ", endtime)
-        ) +
-        theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
-        ylab("Distribution of Reply times in log(Minutes+1)")
+      out <- ggplot(Plottingframe, aes(x = Sender, y = log(ReactionTime + 1), fill = Sender)) +
+        geom_boxplot(width = 0.6, linewidth = 0.65, colour = "black") +
+        scale_fill_manual(values = sender_palette) +
+        coord_flip() +
+        labs(title = "Time to reply by sender", subtitle = time_label,
+             x = NULL, y = "log(minutes + 1)") +
+        plot_theme +
+        theme(panel.grid.major.y = element_blank(), legend.position = "none")
     }
 
     if (type == "reactiontime") {
@@ -213,16 +225,14 @@ plot_replytimes <- function(data,
       Plottingframe <- Sessionframe[!is.na(Sessionframe$RepliedToAfter),]
 
       # Distribution of responsetimes per person (logscale)
-      out <- ggplot(Plottingframe, aes(x = Sender, y = log(RepliedToAfter + 1), color = Sender)) +
-        theme_minimal() +
-        geom_boxplot() +
-        theme(axis.text.x = element_text(angle = 90, hjust = 0.95, vjust = 0.2)) +
-        labs(
-          title = "Distribution of how quickly messages are responded to per Person",
-          subtitle = paste(starttime, " - ", endtime)
-        ) +
-        theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
-        ylab("Distribution of Reply times in log(Minutes+1)")
+      out <- ggplot(Plottingframe, aes(x = Sender, y = log(RepliedToAfter + 1), fill = Sender)) +
+        geom_boxplot(width = 0.6, linewidth = 0.65, colour = "black") +
+        scale_fill_manual(values = sender_palette) +
+        coord_flip() +
+        labs(title = "Time until response by sender", subtitle = time_label,
+             x = NULL, y = "log(minutes + 1)") +
+        plot_theme +
+        theme(panel.grid.major.y = element_blank(), legend.position = "none")
     }
   }
 
@@ -230,93 +240,47 @@ plot_replytimes <- function(data,
     NewFrame <- Sessionframe[c(1, 3, 6, 7)]
 
     # creating time data
-    NewFrame$hour <- as.POSIXlt(NewFrame$Endtime)$hour
-    NewFrame$year <- as.POSIXlt(NewFrame$Endtime)$year + 1900
-    NewFrame$day <- weekdays(as.POSIXlt(NewFrame$Endtime), abbreviate = FALSE)
+    utc <- as.POSIXlt(NewFrame$Endtime, tz = "UTC")
+    NewFrame$hour <- utc$hour
+    NewFrame$year <- utc$year + 1900
+    NewFrame$day <- chat_weekday(utc)
 
 
     # shaping dataframe
     if (type == "replytime") {
       helperframe2 <- NewFrame %>%
         group_by(day, hour) %>%
-        summarise("Median Reply time" = median(ReactionTime))
+        summarise("Median Reply time" = median(ReactionTime, na.rm = TRUE), .groups = "drop")
     }
 
     if (type == "reactiontime") {
       helperframe2 <- NewFrame %>%
         group_by(day, hour) %>%
-        summarise("Median Reply time" = median(RepliedToAfter))
+        summarise("Median Reply time" = median(RepliedToAfter, na.rm = TRUE), .groups = "drop")
     }
 
-    # factor ordering
-    weekdays <- rev(c("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"))
-    helperframe2$day <- as.factor(helperframe2$day)
-
-    if (sum(weekdays %in% levels(helperframe2$day)) == 7) {
-      helperframe2$day <- factor(helperframe2$day, levels = weekdays)
-    } else {
-      helperframe2$day <- factor(helperframe2$day, c(levels(helperframe2$day), weekdays[!weekdays %in% levels(helperframe2$day)]))
-      helperframe2$day <- factor(helperframe2$day, levels = weekdays)
-    }
+    helperframe2$day <- heatmap_weekday(helperframe2$day)
 
     if (type == "reactiontime") {
-      title_string <- "Median Answer Time"
+      title_string <- "Reaction time by weekday and hour"
     } else {
-      title_string <- "Median Reply time"
+      title_string <- "Reply time by weekday and hour"
     }
 
     # plotting Heatmap
     out <- ggplot(helperframe2, aes(hour, day)) +
-      theme_minimal() +
-      geom_tile(aes(fill = `Median Reply time`), colour = "black", width = 1) +
-      labs(
-        title = "Links by Weekday and Hour",
-        subtitle = paste(starttime, " - ", endtime),
-        x = "",
-        y = ""
-      ) +
-      scale_fill_distiller(palette = "YlGnBu", direction = 1) +
-      scale_y_discrete(drop = FALSE) +
-      theme_minimal() +
-      theme(
-        axis.text.x = element_text(angle = 90, hjust = 1),
-        axis.ticks.x = element_blank(),
-        legend.position = "bottom",
-        legend.key.width = unit(2, "cm"),
-        panel.grid = element_blank()
-      ) +
-      coord_equal() +
-      scale_x_continuous(
-        breaks = seq(-0.5, 23.5, 1),
-        limits = c(-0.5, 23.5),
-        labels = c(
-          "00:00",
-          "01:00",
-          "02:00",
-          "03:00",
-          "04:00",
-          "05:00",
-          "06:00",
-          "07:00",
-          "08:00",
-          "09:00",
-          "10:00",
-          "11:00",
-          "12:00",
-          "13:00",
-          "14:00",
-          "15:00",
-          "16:00",
-          "17:00",
-          "18:00",
-          "19:00",
-          "20:00",
-          "21:00",
-          "22:00",
-          "23:00",
-          "24:00"
-        )
-      )
+      geom_tile(aes(fill = `Median Reply time`), colour = "white", linewidth = 0.2, width = 1) +
+      labs(title = title_string, subtitle = time_label,
+           x = "Hour (UTC)", y = NULL) +
+      scale_fill_viridis_c(name = "Median (minutes)", option = "D", na.value = "transparent") +
+      scale_y_discrete(drop = FALSE, expand = expansion(add = 0.5)) +
+      coord_fixed() +
+      plot_theme +
+      theme(axis.ticks.x = element_blank(), legend.position = "bottom",
+            legend.key.width = unit(2, "cm"), panel.grid = element_blank()) +
+      scale_x_continuous(breaks = seq(0, 22, by = 2),
+                         limits = c(-0.5, 23.5), expand = expansion(mult = 0),
+                         labels = sprintf("%02d:00", seq(0, 22, by = 2)))
   }
 
   # printing output

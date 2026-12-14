@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot_network.R
 \name{plot_network}
 \alias{plot_network}
-\title{Visualizing the network of consecutive replies in 'WhatsApp' chat logs}
+\title{Visualizing reply and mention networks in 'WhatsApp' chat logs}
 \usage{
 plot_network(
   data,
@@ -12,7 +12,10 @@ plot_network(
   return_data = FALSE,
   collapse_sessions = FALSE,
   edgetype = "n",
-  exclude_sm = FALSE
+  exclude_sm = FALSE,
+  network_type = c("reply", "mention"),
+  mode = c("summary", "timeline"),
+  step = c("message", "day")
 )
 }
 \arguments{
@@ -24,22 +27,53 @@ plot_network(
 
 \item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
 
-\item{return_data}{If TRUE, returns a data frame of subsequent interactions with senders and recipients. Default is FALSE.}
+\item{return_data}{If TRUE, returns counts for each directed pair, with the
+original names in \code{Sender} and \code{AnsweredTo}. The legacy
+\code{Interaction} label may be shared by multiple pairs. Mention mode
+returns \code{Sender}, \code{Mentioned}, and the tag count \code{n}.
+Timeline mode returns a list of steps, nodes, edges, and cumulative updates.
+Default is FALSE.}
 
-\item{collapse_sessions}{Whether multiple subsequent messages by the same sender should be collapsed into one row. Default is FALSE.}
+\item{collapse_sessions}{In reply networks, treat consecutive messages by one sender as replies
+to the sender of the preceding run. In timeline mode, each contribution
+appears when it was sent. Default is FALSE.}
 
-\item{edgetype}{What type of content is displayed as an edge. Must be one of "TokCount","EmojiCount","SmilieCount","LocationCount","URLCount","MediaCount" or "n".}
+\item{edgetype}{Edge metric. Summary mode accepts one of "n", "TokCount", "EmojiCount",
+"SmilieCount", "LocationCount", "URLCount", or "MediaCount", and defaults to "n".
+Timeline mode accepts one or more feature counts and defaults to all six.
+The interaction count "n" is available in summary mode.}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
+
+\item{network_type}{"reply" counts consecutive replies. "mention" counts each
+individual WhatsApp tag from its author to the tagged participant.
+Both endpoints must be known senders in \code{names}. The date range applies to
+messages that contain tags. Mention networks require a chat with a
+\code{Mentions} column and use \code{edgetype = "n"} and
+\code{collapse_sessions = FALSE}.}
+
+\item{mode}{"summary" shows aggregated interactions for the selected period.
+"timeline" animates cumulative reply activity.}
+
+\item{step}{Playback advances by "message" or by UTC "day". Day playback
+includes quiet days. Applies in timeline mode.}
 }
 \value{
-A network visualization of senders in 'WhatsApp' chat logs where each subsequent message is considered a reply to the previous one. Input will be ordered by TimeOrder column.
+An interactive network. With \code{return_data = TRUE}, summary mode
+returns a data frame of directed pairs and timeline mode returns playback data.
 }
 \description{
-Plots a network for replies between authors in chat logs. Each message is evaluated as a reply to the previous one.
+Shows a summary or an animated timeline of directed interactions between authors.
+}
+\details{
+Click a participant to highlight their direct interactions in both directions,
+or click an arrow to highlight that interaction and its endpoints. Click an empty
+part of the canvas to restore the full network. Timeline edges show running
+totals and briefly highlight increases as playback advances.
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 plot_network(data)
+plot_network(data, mode = "timeline", step = "day", edgetype = "TokCount")
 
 }

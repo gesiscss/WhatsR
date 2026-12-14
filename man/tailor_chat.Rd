@@ -21,15 +21,18 @@ tailor_chat(
 
 \item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
 }
 \value{
-A dataframe that is restricted to the specified timeframe and authors
+A data frame restricted to the specified timeframe and authors. Rows
+with missing timestamps are omitted. Original column values are preserved,
+including \code{TimeOrder} and \code{DisplayOrder}. Use
+\code{order(result$DateTime)} to get chronological row positions in the subset.
 }
 \description{
 Excluding parts of the chat by senders or timestamps
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
-tailor_chat(data, names = c("Mallory", "Alice"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
+head(tailor_chat(data, names = "Sierra Tajon")[c("DateTime", "Sender", "TokCount")])
 }

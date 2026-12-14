@@ -1,0 +1,289 @@
+# WhatsR
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.7875621.svg)](https://doi.org/10.5281/zenodo.7875621)
+
+[![R-CMD-check](https://github.com/gesiscss/WhatsR/actions/workflows/r-cmd-check.yml/badge.svg)](https://github.com/gesiscss/WhatsR/actions/workflows/r-cmd-check.yml)
+
+[![CRAN status](https://www.r-pkg.org/badges/version/WhatsR)](https://www.r-pkg.org/badges/version/WhatsR)
+
+[![Downloads](https://cranlogs.r-pkg.org/badges/WhatsR)](https://cran.r-project.org/package=WhatsR)
+
+[![TotalDownloads](https://cranlogs.r-pkg.org/badges/grand-total/WhatsR?color=orange)](https://CRAN.R-project.org/package=WhatsR)
+
+<img src="docs/reference/figures/WhatsR_sticker.png" align="right" alt="WhatsR Sticker" width="120">
+
+## Description
+WhatsR parses and anonymizes exported WhatsApp chats from Android and iPhone and returns an R data frame for analysis. It runs on Linux, macOS, and Windows and provides tools to summarize and visualize chats and update the emoji dictionary.
+
+## Use Cases
+- **Measure participation in a group.** In a study of volunteer coordination, use message counts and timelines to compare participation before and after an event. Filter to the relevant dates and exclude platform notices from the counts.
+- **Study when topics appear.** In a study of community information sharing, use lexical dispersion to locate chosen terms in the conversation and link summaries to see which domains participants shared. Review the underlying messages to interpret those patterns.
+- **Describe turn-taking in a discussion.** In a study of group deliberation, use reply-time plots and reply networks to examine who typically follows whom and how long those transitions take. WhatsR infers these transitions from message order, so they measure adjacency in the chat.
+
+## Input Data
+
+Use an exported one-to-one or group chat. Pass a `.txt` transcript, a `.zip` archive, or a folder containing a single export to `parse_chat()`. See the export instructions for your phone.
+  - For Android Phones: [https://faq.whatsapp.com/en/android/23756533/?category=5245251](https://faq.whatsapp.com/en/android/23756533/?category=5245251)
+  - For Iphones: [https://faq.whatsapp.com/en/iphone/20888066/?category=5245251#email](https://faq.whatsapp.com/en/iphone/20888066/?category=5245251#email)
+
+### Does this parser work with other languages too?
+
+WhatsR includes localized rules based on real one-to-one and group exports from **82 Android and 60 iPhone system language settings**. Some settings produce the same export wording. By default, `parse_chat()` uses evidence throughout the transcript to infer the export language. If you know the locale, you can pass it explicitly, for example `parse_chat("chat.zip", language = "fr-FR")`. See the [README](README.md#does-this-parser-work-with-other-languages-too) for details about the tested settings and date formats.
+
+## Output Data
+
+The parse_chat() method outputs an R data frame where each row represents a single WhatsApp message from the chat log. It includes structured columns such as timestamp, sender, and message text, making the conversation machine-readable and ready for analysis.
+The package also includes some functions to compute additional metrics and visualize them. We will provide some basic examples for chats with two participants and for group chats with multiple participants here, For a complete overview, see the [documentation](man/) or the [figure section](docs/reference/figures/). To remove participant names when parsing your own export, use `anonymize = TRUE`. All plotting functions include multiple types of plots and additional parameters to restrict the range of the data.
+
+### Examples
+
+Run these examples with the bundled data frame parsed from WhatsR’s simulated English Android group chat. It includes the raw and anonymized views. The figures show output from a separate simulated chat with public map locations.
+
+```r
+library(WhatsR)
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
+```
+
+#### Token Summary per Person
+
+```
+summarize_tokens_per_person(data)
+```
+
+The console shows token statistics and the selected date range for each sender.
+
+#### Message Distribution
+
+Distribution of sent Messages.
+
+```
+plot_messages(data, plot = "cumsum", exclude_sm = TRUE)
+```
+
+![Cumulative messages by sender](docs/reference/figures/plot_messages()_cumsum.png)
+
+### Token Distribution
+
+Distribution of sent Tokens (words).
+
+```
+plot_tokens(data, plot = "violin", exclude_sm = TRUE)
+```
+
+![Message length distribution by sender](docs/reference/figures/plot_tokens()_violin.png)
+
+#### Tokens over Time
+
+Distribution of sent Tokens per Person over time
+
+```
+plot_tokens_over_time(data, plot = "hour", exclude_sm = TRUE)
+```
+
+![Tokens by hour of day UTC](docs/reference/figures/plot_tokens_over_time()_hours.png)
+
+#### Wordcloud
+
+Wordcloud of tokens sent by each participant.
+
+```
+plot_wordcloud(data, comparison = TRUE, exclude_sm = TRUE, remove_stops = FALSE, min_occur = 5)
+```
+
+![Three word clouds, one per sender](docs/reference/figures/plot_wordcloud()_comparison.png)
+
+#### Lexical Dispersion Plot
+
+The example code finds “notebook” and “library” in the bundled chat. The figure shows “dolor” and “vitae” in the separate simulated chat.
+
+```
+plot_lexical_dispersion(data, keywords = c("notebook", "library"), exclude_sm = TRUE)
+```
+
+![Occurrences of dolor and vitae by sender and time](docs/reference/figures/plot_lexical_dispersion().png)
+
+#### Sent Links
+
+Amount of sent Links per person and over time
+
+```
+plot_links(data, plot = "heatmap", exclude_sm = TRUE)
+```
+
+![Links by weekday and hour](docs/reference/figures/plot_links()_heatmap.png)
+
+#### Sent Smilies
+
+Amount of sent Smilies over time
+
+```
+plot_smilies(data, plot = "cumsum", exclude_sm = TRUE)
+```
+
+![Cumulative smiley counts by sender](docs/reference/figures/plot_smilies()_cumsum.png)
+
+#### Sent Emoji
+
+Amount of sent emoji per person
+
+```
+plot_emoji(data, plot = "splitbar", top = 10, exclude_sm = TRUE)
+```
+
+![Emoji frequencies compared across senders](docs/reference/figures/plot_emoji()_splitbar.png)
+
+#### Location Visualization
+
+Plotting mentioned locations by persons
+
+```
+plot_locations(data)
+```
+
+![Six public landmarks on a Berlin map](docs/reference/figures/plot_location().png)
+
+#### Replytimes
+
+Plotting time it takes to respond
+
+```
+plot_replytimes(data, type = "replytime", exclude_sm = TRUE)
+```
+
+![Reply time boxplots by sender](docs/reference/figures/plot_replytimes().png)
+
+#### Sent Media
+
+Amount of sent Media files per person and over time
+
+```
+plot_media(data, plot = "bar", exclude_sm = TRUE)
+```
+
+![Media counts by file extension](docs/reference/figures/plot_media()_bar.png)
+
+#### Interactive Networks
+
+Use `plot_network()` to show directed replies between participants. In timeline mode, play or step through the conversation by message or UTC day. Edge widths and labels show the feature counts accumulated so far. Click a node or edge to highlight its connections.
+
+```r
+plot_network(data, exclude_sm = TRUE)
+plot_network(
+  data, mode = "timeline", step = "day",
+  edgetype = c("TokCount", "EmojiCount"), exclude_sm = TRUE
+)
+```
+
+![Reply activity timeline near the end of playback](docs/reference/figures/plot_network()_timeline.png)
+
+#### Searchable HTML transcript
+
+Export the parsed chat as a self-contained HTML file. The browser viewer supports scrolling, search, and navigation between matches. Use `anonymize = TRUE` with the combined example data to display anonymous senders and retained message details.
+
+```r
+file <- export_chat_html(
+  data, tempfile(fileext = ".html"), title = "Example chat", anonymize = TRUE
+)
+browseURL(file)
+```
+
+## Hardware Requirements
+
+This package runs on any hardware that can run R.
+
+## Environment Setup
+
+
+ - On Windows, install Rtools if you need to build packages from source.
+ - plotting emoji requires the `ragg` package and you need to set your graphics backend to `AGG` (In Rstudio: Tools > Global Options > Graphics > Backend)
+
+### Installing it
+
+```R
+ # for the most up-to-date GitHub version
+ library(devtools)
+ devtools::install_github("gesiscss/WhatsR")
+ # from CRAN
+ install.packages("WhatsR")
+```
+
+## How to Use
+
+### Parsing a chat export
+
+```R
+ library(WhatsR)
+chat <- parse_chat("PATH/TO/YOUR/EXPORTED/FILE.txt")
+plot_emoji(chat, plot = "bar")
+```
+
+### Try the workflow with a simulated chat
+
+```{r}
+library(WhatsR)
+
+set.seed(49)
+chat_file <- tempfile(fileext = ".txt")
+consent <- "I consent to this chat analysis."
+messages <- create_chatlog(
+  language = "english",
+  n_chatters = 5,
+  consent = consent,
+  n_consent = 3,
+  path = NA
+)
+writeLines(enc2utf8(messages), chat_file, useBytes = TRUE)
+chat <- parse_chat(chat_file, language = "english", anonymize = TRUE, consent = consent)
+unlink(chat_file)
+plot_messages(chat, plot = "cumsum", exclude_sm = TRUE)
+```
+
+## Technical Details
+
+See the official [repository](https://github.com/gesiscss/WhatsR) for further information about technical details.
+
+## Contact Details
+
+In case of questions, contact [Julian Kohne](mailto:julian.kohne@gesis.org).
+Issue Tracker: [https://github.com/gesiscss/WhatsR/issues](https://github.com/gesiscss/WhatsR/issues).
+
+## Scientific use
+
+If you are using this package for your research, please cite the corresponding paper accordingly. You get the citation as a BibTex by running
+
+```R
+
+citation("WhatsR")
+
+```
+```
+
+To cite package ‘WhatsR’ in publications use:
+
+Kohne, J., Montag, C. ChatDashboard: A Framework to collect, link, and process donated WhatsApp Chat Log Data. Behav Res 56, 3658–3684 (2024). https://doi.org/10.3758/s13428-023-02276-1
+
+A BibTeX entry for LaTeX users is
+
+@article{kohne2024chatdashboard,
+
+  title={Chat{D}ashboard: {A} {F}ramework to collect, link, and process donated {W}hats{A}pp {C}hat {L}og {D}ata},
+
+  author={Kohne, Julian and Montag, Christian},
+
+  journal={Behavior Research Methods},
+
+  volume={56},
+
+  number = {4},
+
+  pages={3658--3684},
+
+  year={2024},
+
+  publisher={Springer},
+
+  doi={10.3758/s13428-023-02276-1}
+
+}
+
+```

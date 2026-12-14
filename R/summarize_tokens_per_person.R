@@ -1,15 +1,17 @@
 #' @title Token Distributions for sent messages
 #' @description Summarizing the distribution of tokens for sent messages
 #' @param data A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}}.
-#' @param names A vector of author names that the plots will be restricted to.
+#' @param names A vector of author names to include in the summary.
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with\code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
-#' @importFrom anytime anytime
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
 #' @export
-#' @return A summary of tokens per message distribution per author
+#' @return A list of class \code{whatsr_token_summary}, displayed as compact
+#'   console tables, with per-author token distributions and the first and last
+#'   selected message timestamps for each author. Authors without selected
+#'   messages are omitted. An empty selection returns an empty list.
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' summarize_tokens_per_person(data)
 
 ############ Function to return a summary for token count messages
@@ -19,67 +21,60 @@ summarize_tokens_per_person <- function(data,
                                         endtime = "2200-01-01 00:00",
                                         exclude_sm = FALSE) {
 
-  # catching bad params
-
-  # checking data
-  if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
-
-  # start- and endtime are convertable to POSIXct
-  if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (is.character(endtime) == FALSE | is.na(as.POSIXct(endtime,tz = "UTC"))) stop("endtime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (as.POSIXct(starttime,tz = "UTC") >= as.POSIXct(endtime,tz = "UTC")) stop("starttime has to be before endtime.")
-
-  # names in data or all names
-  if (!("all" %in% names) & any(!names %in% data$Sender)) stop("names has to either be \"all\" or a vector of names to include.")
-
-  # exclude_sm must be bool
-  if (!is.logical(exclude_sm)) stop("excludeSM has to be either TRUE or FALSE.")
-
-  # setting starttime
-  if (as.POSIXct(starttime,tz = "UTC") <= min(data$DateTime)) {
-    starttime <- min(data$DateTime)
-  } else {
-    starttime <- as.POSIXct(starttime,tz = "UTC")
+  data <- filter_chat_rows(data, names, starttime, endtime, exclude_sm)
+  if (!"TokCount" %in% names(data)) {
+    stop("'data' must contain a TokCount column.", call. = FALSE)
   }
 
-  # setting endtime
-  if (as.POSIXct(endtime,tz = "UTC") >= max(data$DateTime)) {
-    endtime <- max(data$DateTime)
-  } else {
-    endtime <- as.POSIXct(endtime,tz = "UTC")
+  senders <- unique(as.character(data$Sender[!is.na(data$Sender)]))
+  if (!identical(names, "all")) senders <- intersect(as.character(names), senders)
+  result <- stats::setNames(lapply(senders, function(sender) {
+    messages <- data[data$Sender %in% sender, , drop = FALSE]
+    list(Timespan = list(Start = min(messages$DateTime), End = max(messages$DateTime)),
+         TokenStats = summary(messages$TokCount))
+  }), senders)
+  structure(result, class = "whatsr_token_summary")
+}
+
+#' @export
+print.whatsr_token_summary <- function(x, digits = 4, ...) {
+  cat("Tokens per message by sender\n")
+  if (!length(x)) {
+    cat("\nNo messages in the selection.\n")
+    return(invisible(x))
   }
 
-  # setting names argument
-  if (length(names) == 1 && names == "all") {
-    if (exclude_sm == TRUE) {
-      # All names in the dataframe except System Messages
-      names <- unique(data$Sender)[unique(data$Sender) != "WhatsApp System Message"]
-
-      # dropping empty levels
-      if (is.factor(names)) {
-        names <- droplevels(names)
-      }
-    } else {
-      # including system messages
-      names <- unique(data$Sender)
-    }
+  present <- !vapply(x, is.null, logical(1))
+  if (!any(present)) {
+    cat("\nNo matching senders in the selection.\n")
+    return(invisible(x))
   }
+  rows <- x[present]
 
-
-  SumFunc <- function(string) {
-    # Tokens per Message summary
-    TokSum <- summary(data[is.element(data$Sender, string) & data$DateTime >= starttime & data$DateTime <= endtime, ]$TokCount)
-
-    # Basic Stats
-    return(list("Timespan" = list("Start" = starttime, "End" = endtime), "TokenStats" = TokSum))
+  stat <- function(key) {
+    vapply(rows, function(row) as.numeric(row$TokenStats[key]), numeric(1))
   }
+  missing <- stat("NA's")
+  missing[is.na(missing)] <- 0
+  counts <- data.frame(
+    Sender = names(rows), Min = stat("Min."), Q1 = stat("1st Qu."),
+    Median = stat("Median"), Mean = stat("Mean"), Q3 = stat("3rd Qu."),
+    Max = stat("Max."), Missing = missing
+  )
+  times <- data.frame(
+    Sender = names(rows),
+    First = vapply(rows, function(row) format_summary_time(row$Timespan$Start), ""),
+    Last = vapply(rows, function(row) format_summary_time(row$Timespan$End), "")
+  )
 
-  # apply to all names
-  ListOut <- sapply(names, SumFunc, simplify = FALSE, USE.NAMES = TRUE)
+  cat("\n")
+  print(counts, row.names = FALSE, na.print = "-", digits = digits)
+  cat("\nSelected messages (UTC)\n")
+  print(times, row.names = FALSE)
+  invisible(x)
+}
 
-  # setting names
-  names(ListOut) <- as.character(names)
-
-  # return results
-  return(ListOut)
+#' @export
+`[.whatsr_token_summary` <- function(x, i) {
+  structure(NextMethod("["), class = class(x))
 }

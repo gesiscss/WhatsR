@@ -2,35 +2,39 @@
 % Please edit documentation in R/download_emoji.R
 \name{download_emoji}
 \alias{download_emoji}
-\title{Scraping a dictionary of emoji from https://www.unicode.org/}
+\title{Downloading the Unicode emoji dictionary}
 \usage{
 download_emoji(
   unicode_page = "https://www.unicode.org/Public/emoji/latest/emoji-test.txt",
-  delete_header = 32,
+  delete_header = 0L,
   nlines = -1L
 )
 }
 \arguments{
-\item{unicode_page}{URL to the unicode page containing the emoji dictionary.}
+\item{unicode_page}{URL, local file path, or connection for a Unicode
+\code{emoji-test.txt} file.}
 
-\item{delete_header}{Number of lines to delete from the top of the file.}
+\item{delete_header}{Number of initial lines to skip, default 0. Comment and
+blank lines are skipped automatically.}
 
-\item{nlines}{Number of lines to read from the file. Passed to \code{\link{readLines}} as n. Negative Integers will read all lines.}
+\item{nlines}{Number of source lines to read, including comments and blank
+lines. A negative integer reads the entire file. The selected lines must
+contain at least one emoji entry.}
 }
 \value{
-A data frame containing:\cr
-     1) The native representation (glyphs) of all emoji in R \cr
-     2) A textual description of what the emoji is displaying \cr
-     3) The hexadecimal codepoints of the emoji \cr
-     4) The status of the emoji (e.g. "fully-qualified" or "component") \cr
-     5) Original order of the .txt file that the emoji were fetched from \cr
+A data frame with columns \code{R.native} (emoji glyph),
+\code{Desc} (description), \code{Bytestring} (hexadecimal Unicode code
+points), \code{status} (qualification), and \code{OriginalOrder} (position
+among the parsed Unicode entries before sorting). WhatsApp-specific
+additions have no original Unicode position.
 }
 \description{
-Scrapes a dictionary of emoji from \href{https://www.unicode.org/}{https://www.unicode.org/}, assuming that the website is available and its structure does not change.
-Can be used to update the emoji dictionary contained in this package by replacing the file and recompiling the package. The dictionary is ordered according to the length of
-the emojis' byte representation (longer ones first) to prevent partial matching of shorter strings when iterating
-through the data frame.
+Reads the Unicode emoji test data and adds the WhatsApp-specific
+entries included with the package. The dictionary is ordered by the number
+of characters in each emoji string, longest first.
 }
 \examples{
-Emoji_dictionary <- download_emoji(nlines = 50)
+\dontrun{
+emoji_dictionary <- download_emoji()
+}
 }

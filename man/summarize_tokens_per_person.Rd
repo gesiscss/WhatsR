@@ -15,21 +15,24 @@ summarize_tokens_per_person(
 \arguments{
 \item{data}{A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}}.}
 
-\item{names}{A vector of author names that the plots will be restricted to.}
+\item{names}{A vector of author names to include in the summary.}
 
 \item{starttime}{Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
 
 \item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with\code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
 }
 \value{
-A summary of tokens per message distribution per author
+A list of class \code{whatsr_token_summary}, displayed as compact
+console tables, with per-author token distributions and the first and last
+selected message timestamps for each author. Authors without selected
+messages are omitted. An empty selection returns an empty list.
 }
 \description{
 Summarizing the distribution of tokens for sent messages
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 summarize_tokens_per_person(data)
 }

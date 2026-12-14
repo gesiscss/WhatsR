@@ -4,13 +4,15 @@
 #' @param names A vector of names that the output is restricted to. Messages from other non-contained authors are excluded.
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
-#' @importFrom anytime anytime
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
 #' @export
-#' @return A dataframe that is restricted to the specified timeframe and authors
+#' @return A data frame restricted to the specified timeframe and authors. Rows
+#'   with missing timestamps are omitted. Original column values are preserved,
+#'   including \code{TimeOrder} and \code{DisplayOrder}. Use
+#'   \code{order(result$DateTime)} to get chronological row positions in the subset.
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
-#' tailor_chat(data, names = c("Mallory", "Alice"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' head(tailor_chat(data, names = "Sierra Tajon")[c("DateTime", "Sender", "TokCount")])
 
 # Function to tailor dataframe with respect to time and author names
 tailor_chat <- function(data,
@@ -19,55 +21,44 @@ tailor_chat <- function(data,
                         endtime = "2200-01-01 00:00",
                         exclude_sm = FALSE) {
 
-  # catching bad params
+  filter_chat_rows(data, names, starttime, endtime, exclude_sm)
+}
 
-  # checking data
-  if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+is_chat_system_message <- function(data) {
+  sender <- if ("Sender" %in% names(data)) data$Sender else data$Anonymous
+  system_sender <- if (is.null(sender)) rep(FALSE, nrow(data)) else
+    sender %in% "WhatsApp System Message"
+  if ("SystemMessage" %in% names(data)) system_sender <- system_sender | !is.na(data$SystemMessage)
+  system_sender
+}
 
-  # start- and endtime are convertable to POSIXct
-  if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (is.character(endtime) == FALSE | is.na(as.POSIXct(endtime,tz = "UTC"))) stop("endtime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (as.POSIXct(starttime,tz = "UTC") >= as.POSIXct(endtime,tz = "UTC")) stop("starttime has to be before endtime.")
-
-  # names in data or all names
-  if (!("all" %in% names) & any(!names %in% data$Sender)) stop("names has to either be \"all\" or a vector of names to include.")
-
-  # exclude_sm must be bool
-  if (!is.logical(exclude_sm)) stop("exclude_sm has to be either TRUE or FALSE.")
-
-  # setting starttime
-  if (as.POSIXct(starttime,tz = "UTC") <= min(data$DateTime)) {
-    starttime <- min(data$DateTime)
-  } else {
-    starttime <- as.POSIXct(starttime,tz = "UTC")
+filter_chat_rows <- function(data, names, starttime, endtime, exclude_sm) {
+  if (!is.data.frame(data) || !all(c("Sender", "DateTime") %in% names(data))) {
+    stop("'data' must be a parsed chat with Sender and DateTime columns.", call. = FALSE)
+  }
+  if (!is.logical(exclude_sm) || length(exclude_sm) != 1L || is.na(exclude_sm)) {
+    stop("'exclude_sm' must be TRUE or FALSE.", call. = FALSE)
   }
 
-  # setting endtime
-  if (as.POSIXct(endtime,tz = "UTC") >= max(data$DateTime)) {
-    endtime <- max(data$DateTime)
-  } else {
-    endtime <- as.POSIXct(endtime,tz = "UTC")
-  }
-
-  # setting names argument
-  if (length(names) == 1 && names == "all") {
-    if (exclude_sm == TRUE) {
-      # All names in the dataframe except System Messages
-      names <- unique(data$Sender)[unique(data$Sender) != "WhatsApp System Message"]
-
-      # dropping empty levels
-      if (is.factor(names)) {
-        names <- droplevels(names)
-      }
-    } else {
-      # including system messages
-      names <- unique(data$Sender)
+  parse_bound <- function(value, argument) {
+    if (is.character(value) && length(value) == 1L && !is.na(value)) {
+      parsed <- tryCatch(as.POSIXct(value, tz = "UTC"), error = function(e) NA)
+      if (!is.na(parsed)) return(parsed)
     }
+    stop(sprintf("'%s' must be a valid UTC date-time string.", argument), call. = FALSE)
   }
 
-  # limiting data to time and namescope
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  start <- parse_bound(starttime, "starttime")
+  end <- parse_bound(endtime, "endtime")
+  if (start >= end) stop("'starttime' must be before 'endtime'.", call. = FALSE)
 
-  # returning dataframe
-  return(data)
+  # The single value "all" selects every sender.
+  if (!identical(names, "all") && any(!names %in% data$Sender)) {
+    stop("'names' must be 'all' or a vector of senders in the chat.", call. = FALSE)
+  }
+
+  keep <- !is.na(data$DateTime) & data$DateTime >= start & data$DateTime <= end
+  if (!identical(names, "all")) keep <- keep & data$Sender %in% names
+  if (exclude_sm) keep <- keep & !is_chat_system_message(data)
+  data[keep, , drop = FALSE]
 }

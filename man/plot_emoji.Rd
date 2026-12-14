@@ -15,7 +15,9 @@ plot_emoji(
   plot = "bar",
   emoji_size = 10,
   font_family = "Noto Color Emoji",
-  exclude_sm = FALSE
+  exclude_sm = FALSE,
+  max_categories = NULL,
+  top = NULL
 )
 }
 \arguments{
@@ -23,9 +25,9 @@ plot_emoji(
 
 \item{names}{A vector of author names that the plots will be restricted to.}
 
-\item{starttime}{Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[anytime]{anytime}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
+\item{starttime}{Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
 
-\item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[anytime]{anytime}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
+\item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
 
 \item{min_occur}{Minimum number of occurrences for emoji to be included in the plots. Default is 1.}
 
@@ -35,11 +37,15 @@ plot_emoji(
 
 \item{plot}{The type of plot that should be returned. Options are "heatmap", "cumsum", "bar" and "splitbar".}
 
-\item{emoji_size}{Determines the size of the emoji displayed on top of the bars for "bar" and "splitbar", default is 10.}
+\item{emoji_size}{Maximum glyph size for the "bar" and "splitbar" plots in millimetres. Glyphs shrink to fit the available space. Default is 10.}
 
-\item{font_family}{Character string for indicating font family used to plot_emoji. Fonts might need to be installed manually, see \code{\link[extrafont]{font_import}}.}
+\item{font_family}{Character string for indicating font family used to plot_emoji. Select a font installed on the current system.}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
+
+\item{max_categories}{Compatibility alias for top. Supply at most one of these arguments.}
+
+\item{top}{Positive whole number of categories to show in the splitbar, ranked by total occurrences across selected senders. The default, NULL, adds no cap. Cannot be combined with min_occur greater than 1. The returned counts include all categories when top is used.}
 }
 \value{
 Plots and/or the subset data frame based on author names, datetime and emoji occurrence
@@ -49,7 +55,7 @@ Plots four different types of graphs for the emoji contained in a parsed 'WhatsA
 }
 \examples{
 # importing data
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 
 # opening AGG graphics device from the ragg package (replace tempfile with filepath)
 ragg::agg_png(tempfile(), width = 800, height = 600, res = 150)

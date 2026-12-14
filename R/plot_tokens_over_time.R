@@ -1,23 +1,22 @@
 #' @title Distribution of Tokens over time
 #' @description Summarizes the distribution of user-generated tokens over time
-#' @param data A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}} with parameters anonymize = FALSE or anonymize = "add".
+#' @param data A 'WhatsApp' chat log parsed with \code{\link[WhatsR]{parse_chat}}.
 #' @param names A vector of author names that the plots will be restricted to.
-#' @param names_col A column indicated by a string that should be accessed to determine the names. Only needs to be changed when \code{\link[WhatsR]{parse_chat}} used the parameter anon = "add" and the column "Anonymous" should be used. Default is "Sender".
+#' @param names_col Name of the column used for sender filtering and plot labels. Use "Sender_anon" for anonymized labels when the chat was parsed with anonymize = "add". Default is "Sender".
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param plot Type of plot to be returned. Options are "year", "day", "hour", "heatmap" and "alltime". Default is "alltime".
-#' @param return_data If TRUE, returns the subset data frame. Default is FALSE.
-#' @param exclude_sm If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.
+#' @param plot "cumsum" (default) shows running totals per sender from the start of the selection. "alltime" shows one point per message with a known token count at its UTC timestamp. Other options are "year", "month", "day", "hour" and "heatmap". The month view pools each calendar month across all selected years.
+#' @param return_data If TRUE, returns the subset data frame. The cumsum result adds a total column with the running token count per sender. Default is FALSE.
+#' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
 #' @import ggplot2
-#' @importFrom anytime anytime
 #' @importFrom dplyr %>%
 #' @importFrom dplyr group_by
 #' @importFrom dplyr summarise
 #' @importFrom methods is
 #' @export
-#' @return A summary of tokens over time. Input will be ordered by TimeOrder column.
+#' @return A summary of tokens over time. Returned rows are ordered by message timestamp, preserving input order for ties.
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_tokens_over_time(data)
 
 ############# Tokens over time
@@ -26,18 +25,21 @@ plot_tokens_over_time <- function(data,
                                   names_col = "Sender",
                                   starttime = "1960-01-01 00:00",
                                   endtime = "2200-01-01 00:00",
-                                  plot = "alltime",
+                                  plot = "cumsum",
                                   return_data = FALSE,
                                   exclude_sm = FALSE) {
 
   # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
-  DateTime <- TokCount <- Sender <- year <- day <- hour <- `Number of Tokens` <- NULL
+  DateTime <- TokCount <- Sender <- Period <- total <- year <- day <- hour <- `Number of Tokens` <- NULL
 
   # catching bad params
 
   # checking data
   if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
-  if (!is.numeric(data$TimeOrder)) {stop("'TimeOrder' must be a numeric column in input dataframe")}
+  if (nrow(data) == 0) stop("No messages available for the token timeline.", call. = FALSE)
+  if (!is.character(names_col) || length(names_col) != 1 || !names_col %in% colnames(data)) stop("'names_col' must name a sender column in data")
+  sender_levels <- sort(unique(as.character(data[[names_col]])))
+  sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
   # start- and endtime are convertable to POSIXct
   if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
@@ -48,140 +50,107 @@ plot_tokens_over_time <- function(data,
   if (!is.logical(return_data)) stop("'return_data' has to be either TRUE or FALSE.")
 
   # plot must be one of the the preset options
-  if (any(!plot %in% c("year", "day", "hour", "heatmap", "alltime"))) stop("The plot type has to be 'year', 'day', 'hour', 'heatmap' or 'alltime'.")
+  plot <- match.arg(plot, c("cumsum", "alltime", "year", "month", "day", "hour", "heatmap"))
 
   # exclude_sm must be bool
   if (!is.logical(exclude_sm)) stop("exclude_sm has to be either TRUE or FALSE.")
 
   # setting starttime
-  if (as.POSIXct(starttime,tz = "UTC") <= min(data$DateTime)) {
-    starttime <- min(data$DateTime)
+  if (as.POSIXct(starttime,tz = "UTC") <= min(data$DateTime, na.rm = TRUE)) {
+    starttime <- min(data$DateTime, na.rm = TRUE)
   } else {
     starttime <- as.POSIXct(starttime,tz = "UTC")
   }
 
   # setting endtime
-  if (as.POSIXct(endtime,tz = "UTC") >= max(data$DateTime)) {
-    endtime <- max(data$DateTime)
+  if (as.POSIXct(endtime,tz = "UTC") >= max(data$DateTime, na.rm = TRUE)) {
+    endtime <- max(data$DateTime, na.rm = TRUE)
   } else {
     endtime <- as.POSIXct(endtime,tz = "UTC")
   }
 
-  # setting names argument
-  if (length(names) == 1 && names == "all") {
-    if (exclude_sm == TRUE) {
-      # All names in the dataframe except System Messages
-      names <- unique(data$Sender)[unique(data$Sender) != "WhatsApp System Message"]
+  # Apply sender, timestamp, and system-message filters before computing totals.
+  keep <- !is.na(data$DateTime) & data$DateTime >= starttime & data$DateTime <= endtime
+  if (!identical(names, "all")) keep <- keep & data[[names_col]] %in% names
+  if (exclude_sm) keep <- keep & !is_chat_system_message(data)
+  data <- data[keep, , drop = FALSE]
+  if (nrow(data) == 0) stop("No messages available for the token timeline after filtering.", call. = FALSE)
+  if (all(is.na(data$TokCount))) stop("No token counts available in the selected messages.", call. = FALSE)
+  time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
+                       format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+  plot_theme <- theme_minimal(base_size = 12) +
+    theme(plot.title = element_text(face = "bold"),
+          plot.subtitle = element_text(colour = "grey35"),
+          panel.grid.minor = element_blank())
 
-      # dropping empty levels
-      if (is.factor(names)) {
-        names <- droplevels(names)
-      }
-    } else {
-      # including system messages
-      names <- unique(data$Sender)
-    }
-  }
+  # Order selected messages by timestamp and keep the input order for ties.
+  data <- data[order(data$DateTime, seq_len(nrow(data))), , drop = FALSE]
 
-  # limiting data to time and namescope
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
-
-  # Ordering data by TimeOrder
-  data <- data[order(data$TimeOrder),]
+  # The selected sender column drives the plot and the returned summary.
+  data$Sender <- data[[names_col]]
 
   # building helper dataframe
   helperframe <- data[, c("DateTime", "Sender", "TokCount")]
 
   # creating time data
-  helperframe$hour <- as.POSIXlt(helperframe$DateTime,tz="UTC")$hour
-  helperframe$year <- as.POSIXlt(helperframe$DateTime,tz="UTC")$year + 1900
-  helperframe$day <- weekdays(as.POSIXlt(helperframe$DateTime,tz="UTC"), abbreviate = FALSE)
+  utc <- as.POSIXlt(helperframe$DateTime, tz = "UTC")
+  helperframe$hour <- utc$hour
+  helperframe$year <- utc$year + 1900
+  helperframe$day <- chat_weekday(utc)
 
-  # basic barchart
+  if (plot == "cumsum") {
+    counts <- helperframe$TokCount
+    counts[is.na(counts)] <- 0
+    helperframe$total <- stats::ave(counts, helperframe$Sender, FUN = cumsum)
+    observed <- helperframe[!is.na(helperframe$TokCount), , drop = FALSE]
+
+    out <- ggplot(observed, aes(x = DateTime, y = total, colour = Sender)) +
+      geom_step(direction = "hv", linewidth = 0.8) +
+      geom_point(size = 1.6) +
+      scale_colour_manual(values = sender_palette) +
+      scale_x_datetime(timezone = "UTC") +
+      labs(title = "Cumulative tokens", subtitle = time_label,
+           x = NULL, y = "Tokens", colour = "Sender") +
+      plot_theme
+  }
+
   if (plot == "alltime") {
-
-    # removing NAs for plotting
-    Plottingframe <- data[!is.na(data$TokCount),]
-
-    # plotting chart
-    out <- ggplot(Plottingframe, aes(x = DateTime, y = TokCount, color = Sender, fill = Sender)) +
-      theme_minimal() +
-      geom_bar(stat = "identity") +
-      labs(
-        title = "Sent Tokens by Persons over Time",
-        subtitle = paste(starttime, " - ", endtime)
-      ) +
-      xlab("Persons") +
-      ylab("Sent Tokens")
+    observed <- helperframe[!is.na(helperframe$TokCount), , drop = FALSE]
+    out <- ggplot(observed, aes(x = DateTime, y = TokCount, colour = Sender)) +
+      geom_point(size = 1.4, alpha = 0.65) +
+      scale_colour_manual(values = sender_palette) +
+      scale_x_datetime(timezone = "UTC") +
+      facet_wrap(~Sender, ncol = 2) +
+      plot_theme +
+      theme(legend.position = "none", strip.text = element_text(face = "bold"),
+            strip.background = element_rect(fill = "grey95", colour = NA),
+            panel.spacing = unit(0.6, "cm")) +
+      labs(title = "Tokens per message by sender", subtitle = time_label,
+           x = "Date (UTC)", y = "Tokens per message")
   }
 
-  # barchart by year
-  if (plot == "year") {
-
-    # removing NAs for plotting
-    Plottingframe <- helperframe[!is.na(helperframe$TokCount),]
-
-    # plotting by year
-    out <- ggplot(Plottingframe, aes(x = as.factor(year), y = TokCount, color = Sender, fill = Sender)) +
-      theme_minimal() +
-      geom_bar(stat = "identity") +
-      labs(
-        title = "Tokens by Years",
-        subtitle = paste(starttime, " - ", endtime)
-      ) +
-      xlab("Year") #+
-    # scale_x_discrete(limits = as.factor(unique(helperframe$year)))
+  if (plot %in% c("year", "month", "day", "hour")) {
+    # Sum each sender's messages before dodging a single bar per period.
+    period <- switch(plot,
+      year = factor(helperframe$year),
+      month = factor(utc$mon + 1L, levels = 1:12, labels = month.name),
+      day = factor(helperframe$day, levels = chat_weekday_names[c(2:7, 1L)]),
+      hour = factor(helperframe$hour, levels = 0:23)
+    )
+    keep <- !is.na(helperframe$TokCount)
+    totals <- stats::aggregate(TokCount ~ Period + Sender,
+      data.frame(Period = period[keep], helperframe[keep, ]), sum)
+    label <- switch(plot, year = "Year", month = "Month",
+                    day = "Weekday", hour = "Hour of day (UTC)")
+    out <- ggplot(totals, aes(Period, TokCount, fill = Sender)) +
+      geom_col(position = position_dodge(preserve = "single")) +
+      scale_x_discrete(limits = levels(period), drop = FALSE,
+                       guide = whatsR_axis_guide(levels(period))) +
+      scale_fill_manual(values = sender_palette) +
+      plot_theme +
+      labs(title = paste("Tokens by", tolower(label)), subtitle = time_label,
+           x = label, y = "Tokens")
   }
-
-  # barchart per day
-  if (plot == "day") {
-
-    # removing NAs for plotting
-    Plottingframe <- helperframe[!is.na(helperframe$TokCount),]
-
-    # plotting by weekday
-    out <- ggplot(Plottingframe, aes(x = day, y = TokCount, color = Sender, fill = Sender)) +
-      theme_minimal() +
-      geom_bar(stat = "identity") +
-      labs(
-        title = "Tokens by day of the week",
-        subtitle = paste(starttime, " - ", endtime)
-      ) +
-      xlab("Weekday") +
-      scale_x_discrete(limits = as.factor(c(
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-        "Sunday"
-      )))
-  }
-
-
-  if (plot == "hour") {
-
-    # preprocessing hour variable
-    helperframe$hour <- factor(helperframe$hour, levels = c(1:23, 0))
-
-    # removing NAs for plotting
-    Plottingframe <- helperframe[!is.na(helperframe$TokCount),]
-    Plottingframe$hour <- factor(Plottingframe$hour, levels = c(1:23, 0))
-
-    # plotting by hour
-    out <- ggplot(Plottingframe, aes(x = hour, y = TokCount, color = Sender, fill = Sender)) +
-      theme_minimal() +
-      geom_bar(stat = "identity") +
-      labs(
-        title = "Tokens by hour of the day",
-        subtitle = paste(starttime, " - ", endtime)
-      ) +
-      xlab("Hour of Day") +
-      scale_x_discrete(drop = FALSE)
-
-  }
-
 
   if (plot == "heatmap") {
     # TODO: Add option in the dataframe shaper to average and median instead of summarize?
@@ -191,75 +160,32 @@ plot_tokens_over_time <- function(data,
       group_by(day, hour) %>%
       summarise("Number of Tokens" = sum(TokCount, na.rm = TRUE))
 
-    # factor ordering
-    weekdays <- rev(c("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"))
-
-    # transalte to english for better compatibility
-    helperframe$day <- mgsub(helperframe$day,
-      pattern = c("Sonntag", "Samstag", "Freitag", "Donnerstag", "Mittwoch", "Dienstag", "Montag"),
-      replacement = weekdays
-    )
-
-    helperframe$day <- as.factor(helperframe$day)
-
-    if (sum(weekdays %in% levels(helperframe$day)) == 7) {
-      helperframe$day <- factor(helperframe$day, levels = weekdays)
-    } else {
-      helperframe$day <- factor(helperframe$day, c(levels(helperframe$day), weekdays[!weekdays %in% levels(helperframe$day)]))
-      helperframe$day <- factor(helperframe$day, levels = weekdays)
-    }
+    helperframe$day <- heatmap_weekday(helperframe$day)
 
     # plotting Heatmap
     out <- ggplot(helperframe, aes(hour, day)) +
-      theme_minimal() +
-      geom_tile(aes(fill = `Number of Tokens`), colour = "black", width=1) +
+      geom_tile(aes(fill = `Number of Tokens`), colour = "white", linewidth = 0.2, width=1) +
       labs(
         title = "Tokens by Weekday and Hour",
-        subtitle = paste(starttime, " - ", endtime),
+        subtitle = time_label,
         x = "",
         y = ""
       ) +
-      scale_fill_distiller(palette = "YlGnBu", direction = 1) +
-      scale_y_discrete(drop = FALSE) +
-      theme_minimal() +
+      scale_fill_viridis_c() +
+      scale_y_discrete(drop = FALSE, expand = expansion(add = 0.5)) +
+      coord_fixed() +
+      plot_theme +
       theme(
-        axis.text.x = element_text(angle = 90, hjust = 1),
+        axis.text.x = element_text(angle = 0),
         axis.ticks.x = element_blank(),
         legend.position = "bottom",
         legend.key.width = unit(2, "cm"),
         panel.grid = element_blank()
       ) +
-      coord_equal() +
-      scale_x_binned(
-        breaks = seq(-0.5, 23.5, 1),
-        limits = c(-0.5, 23.5),
-        labels = c(
-          "00:00",
-          "01:00",
-          "02:00",
-          "03:00",
-          "04:00",
-          "05:00",
-          "06:00",
-          "07:00",
-          "08:00",
-          "09:00",
-          "10:00",
-          "11:00",
-          "12:00",
-          "13:00",
-          "14:00",
-          "15:00",
-          "16:00",
-          "17:00",
-          "18:00",
-          "19:00",
-          "20:00",
-          "21:00",
-          "22:00",
-          "23:00",
-          "24:00"
-        )
+      scale_x_continuous(
+        breaks = seq(0, 22, by = 2),
+        limits = c(-0.5, 23.5), expand = expansion(mult = 0),
+        labels = sprintf("%02d:00", seq(0, 22, by = 2))
       )
   }
 
@@ -272,4 +198,12 @@ plot_tokens_over_time <- function(data,
   } else {
     return(out)
   }
+}
+
+# Estimate crowding from label display widths, then let the guide drop overlaps
+# that still occur on narrow devices.
+whatsR_axis_guide <- function(labels) {
+  widths <- nchar(unique(as.character(labels)), type = "width", keepNA = FALSE)
+  crowded <- sum(widths + 2L) > 75L
+  guide_axis(angle = if (crowded) 45 else 0, check.overlap = TRUE)
 }

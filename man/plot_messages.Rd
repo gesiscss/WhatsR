@@ -27,7 +27,7 @@ plot_messages(
 
 \item{return_data}{If TRUE, returns the subset data frame. Default is FALSE.}
 
-\item{exclude_sm}{If TRUE, excludes the 'WhatsApp' system messages from the descriptive statistics. Default is FALSE.}
+\item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
 }
 \value{
 Plots summarizing the number of messages per person
@@ -36,7 +36,7 @@ Plots summarizing the number of messages per person
 Plots summarizing the amount of messages per person
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 plot_messages(data)
 
 }

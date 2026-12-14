@@ -1,0 +1,272 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src data:; style-src &apos;unsafe-inline&apos;; script-src &apos;unsafe-inline&apos;; base-uri &apos;none&apos;; form-action &apos;none&apos;">
+<title>Weekend book swap</title><style>
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #202b29;
+  background: #eee8dc;
+  --received: #fff;
+  --sent: #dcf8c6;
+  --teal: #185c53;
+  --header: #153b36;
+  --subtle: #576560;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.masthead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--header);
+  color: #fff;
+  box-shadow: 0 3px 12px #1636312b;
+}
+.masthead-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem);
+  align-items: center;
+  gap: .65rem 1.75rem;
+  max-width: 57rem;
+  margin: auto;
+  padding: 1rem clamp(1rem, 4vw, 2rem);
+}
+.heading h1 {
+  margin: 0;
+  font-size: clamp(1.2rem, 3vw, 1.65rem);
+  font-weight: 680;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.heading p { color: #c3ded4; font-size: .78rem; margin: .35rem 0 0; }
+.search-field {
+  display: flex;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #d9e7df;
+  border-radius: .55rem;
+  color: var(--header);
+}
+.search-field:focus-within { outline: 2px solid #b8e8a2; outline-offset: 2px; }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  padding: .65rem .7rem;
+  outline: none;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+.search-field button {
+  color: inherit;
+  background: #f6faf7;
+  border: 0;
+  border-inline-start: 1px solid #e3ebe6;
+  min-width: 2.5rem;
+  font: 600 1rem system-ui, sans-serif;
+  cursor: pointer;
+}
+.search-field button:hover:enabled { background: #dcefe1; }
+.search-field button:focus-visible { outline: 2px solid var(--teal); outline-offset: -3px; }
+.search-field button:disabled { color: #687c72; cursor: default; }
+#status { display: block; min-height: 1rem; margin: .2rem 0 -.15rem; font-size: .75rem; color: #dbeee6; }
+.transcript {
+  min-height: 90vh;
+  background-color: #eee8dc;
+  background-image: radial-gradient(#8b806b27 1px, transparent 1px);
+  background-size: 17px 17px;
+  background-position: top center;
+}
+.thread { max-width: 52rem; margin: auto; padding: 1.1rem clamp(.85rem, 4vw, 2rem) 3.25rem; }
+.day { display: flex; justify-content: center; margin: 1.15rem 0 .85rem; }
+.day span {
+  background: #f9f8f1;
+  color: #474f49;
+  border: 1px solid #ddd9ca;
+  border-radius: 2rem;
+  padding: .28rem .8rem;
+  font-size: .76rem;
+  font-weight: 600;
+}
+.entry { display: flex; margin: 0 0 .6rem; }
+.outgoing { justify-content: flex-end; }
+.system { justify-content: center; }
+.bubble {
+  position: relative;
+  display: grid;
+  gap: .14rem;
+  max-width: min(76%, 40rem);
+  min-width: 5rem;
+  max-inline-size: min(76%, 40rem);
+  padding: .46rem .72rem .35rem;
+  border-radius: 0 .7rem .7rem .7rem;
+  background: var(--received);
+  box-shadow: 0 1px 2px #262f2926;
+  overflow-wrap: anywhere;
+}
+.bubble::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 0;
+  border-top: .5rem solid var(--received);
+  border-left: .43rem solid transparent;
+}
+.outgoing .bubble { background: var(--sent); border-radius: .7rem 0 .7rem .7rem; }
+.outgoing .bubble::before {
+  right: auto;
+  left: 100%;
+  border: 0;
+  border-top: .5rem solid var(--sent);
+  border-right: .43rem solid transparent;
+}
+.author { color: var(--author, #40665c); font-size: .76rem; font-weight: 660; }
+.message { white-space: pre-wrap; margin: 0; font-size: .94rem; line-height: 1.42; unicode-bidi: plaintext; }
+time { justify-self: end; color: var(--subtle); font-size: .68rem; font-variant-numeric: tabular-nums; }
+time:empty { display: none; }
+.system .bubble { max-width: 90%; border-radius: .55rem; background: #fff4d4; box-shadow: none; text-align: center; }
+.system .bubble::before { display: none; }
+.system .message, .system .author { font-size: .79rem; }
+.system time { justify-self: center; }
+.entry.current .bubble { outline: 2px solid var(--teal); outline-offset: 2px; }
+mark { background: #f9d570; color: #211b0e; border-radius: .14em; }
+.empty { text-align: center; color: var(--subtle); }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 41rem) {
+  .masthead-inner { grid-template-columns: minmax(0, 1fr); padding-block: .7rem; }
+  .bubble { max-width: 87%; max-inline-size: 87%; }
+}
+@media print {
+  .masthead { position: static; background: white; color: #202b29; box-shadow: none; }
+  .heading p { color: #576560; }
+  .search { display: none; }
+  .entry { break-inside: avoid; }
+  .transcript { print-color-adjust: exact; }
+}
+</style></head><body>
+<header class="masthead"><div class="masthead-inner">
+<div class="heading"><h1>Weekend book swap</h1><p>10 messages · 3 participants</p><p class="time-range">2026-11-18 08:42 – 2026-11-19 08:25 UTC</p></div>
+<div class="search" role="search"><div class="search-field">
+<label class="visually-hidden" for="query">Search transcript</label>
+<input id="query" type="search" placeholder="Search transcript" autocomplete="off">
+<button id="previous" type="button" aria-label="Previous match" title="Previous match" disabled>&uarr;</button>
+<button id="next" type="button" aria-label="Next match" title="Next match" disabled>&darr;</button>
+</div><span id="status" aria-live="polite"></span></div></div></header>
+<main class="transcript" aria-label="Chat transcript"><div class="thread">
+<div class="day"><span>18 November 2026</span></div><article class="entry incoming"><div class="bubble"><span class="author" data-search style="--author:#7F4440">Mara</span><p class="message" data-search>Shall we meet by the library for the book swap on Saturday?</p><time datetime="2026-11-18T08:42:00Z" data-search>08:42</time></div></article>
+<article class="entry outgoing"><div class="bubble"><span class="author" data-search style="--author:#14622E">Alex</span><p class="message" data-search>Yes! I&#39;ll bring the mystery novels and a spare tote bag.</p><time datetime="2026-11-18T08:44:00Z" data-search>08:44</time></div></article>
+<article class="entry incoming"><div class="bubble"><span class="author" data-search style="--author:#3F5483">Jules</span><p class="message" data-search>I can bring some cookbooks too. 📚</p><time datetime="2026-11-18T08:47:00Z" data-search>08:47</time></div></article>
+<article class="entry outgoing"><div class="bubble"><span class="author" data-search style="--author:#14622E">Alex</span><p class="message" data-search>The library&#39;s open from ten. How about 10:30?</p><time datetime="2026-11-18T08:49:00Z" data-search>08:49</time></div></article>
+<article class="entry incoming"><div class="bubble"><span class="author" data-search style="--author:#7F4440">Mara</span><p class="message" data-search>Great. I&#39;ll make a sign for the table.</p><time datetime="2026-11-18T09:03:00Z" data-search>09:03</time></div></article>
+<article class="entry outgoing"><div class="bubble"><span class="author" data-search style="--author:#14622E">Alex</span><p class="message" data-search>Thanks! I&#39;ll save a seat.</p><time datetime="2026-11-18T09:05:00Z" data-search>09:05</time></div></article>
+<div class="day"><span>19 November 2026</span></div><article class="entry incoming"><div class="bubble"><span class="author" data-search style="--author:#3F5483">Jules</span><p class="message" data-search>Anyone up for coffee before the swap?</p><time datetime="2026-11-19T08:16:00Z" data-search>08:16</time></div></article>
+<article class="entry outgoing"><div class="bubble"><span class="author" data-search style="--author:#14622E">Alex</span><p class="message" data-search>See you at the café. ☕</p><time datetime="2026-11-19T08:18:00Z" data-search>08:18</time></div></article>
+<article class="entry incoming"><div class="bubble"><span class="author" data-search style="--author:#7F4440">Mara</span><p class="message" data-search>I found another book for the table!</p><time datetime="2026-11-19T08:22:00Z" data-search>08:22</time></div></article>
+<article class="entry incoming"><div class="bubble"><span class="author" data-search style="--author:#3F5483">Jules</span><p class="message" data-search>Perfect. I&#39;ll bring name tags too.</p><time datetime="2026-11-19T08:25:00Z" data-search>08:25</time></div></article>
+</div></main><script>
+"use strict";
+const entries = Array.from(document.querySelectorAll(".entry"));
+const search = document.getElementById("query");
+const status = document.getElementById("status");
+const previous = document.getElementById("previous");
+const next = document.getElementById("next");
+const searchable = entries.map(entry => {
+  const fields = Array.from(entry.querySelectorAll("[data-search]"), field => field.textContent);
+  fields.push(entry.querySelector("time").dateTime);
+  return fields.join("\n");
+});
+
+let matches = [];
+let position = -1;
+let active = null;
+let pattern = null;
+let pending = null;
+
+function restoreEntry() {
+  if (!active) return;
+  active.classList.remove("current");
+  active.removeAttribute("aria-current");
+  for (const field of active.querySelectorAll("[data-search]")) {
+    if (field.querySelector("mark")) field.textContent = field.textContent;
+  }
+}
+
+function showMatch(index) {
+  if (!matches.length) return;
+  restoreEntry();
+  position = (index + matches.length) % matches.length;
+  active = entries[matches[position]];
+  active.classList.add("current");
+  active.setAttribute("aria-current", "true");
+
+  for (const field of active.querySelectorAll("[data-search]")) {
+    const value = field.textContent;
+    const fragment = document.createDocumentFragment();
+    let last = 0;
+    for (const match of value.matchAll(pattern)) {
+      fragment.append(value.slice(last, match.index));
+      const marker = document.createElement("mark");
+      marker.textContent = match[0];
+      fragment.append(marker);
+      last = match.index + match[0].length;
+    }
+    if (last) {
+      fragment.append(value.slice(last));
+      field.replaceChildren(fragment);
+    }
+  }
+
+  status.textContent = (position + 1).toLocaleString() + " of " + matches.length.toLocaleString() + " matches";
+  const header = document.querySelector(".masthead");
+  const target = window.scrollY + active.getBoundingClientRect().top - header.offsetHeight - 14;
+  window.scrollTo({top: Math.max(0, target), behavior: "instant"});
+}
+
+function findMatches() {
+  clearTimeout(pending);
+  pending = null;
+  restoreEntry();
+  active = null;
+  matches = [];
+  position = -1;
+  const query = search.value.trim();
+  if (query) {
+    const literal = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const plain = new RegExp(literal, "iu");
+    pattern = new RegExp(literal, "giu");
+    for (let i = 0; i < searchable.length; i++) {
+      if (plain.test(searchable[i])) matches.push(i);
+    }
+  }
+  previous.disabled = next.disabled = matches.length < 2;
+  status.textContent = query ? "No matches" : "";
+  if (matches.length) showMatch(0);
+}
+
+search.addEventListener("input", () => {
+  clearTimeout(pending);
+  pending = setTimeout(findMatches, 90);
+});
+search.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    if (pending !== null) findMatches();
+    else showMatch(position + (event.shiftKey ? -1 : 1));
+  } else if (event.key === "Escape") {
+    search.value = "";
+    findMatches();
+  }
+});
+previous.addEventListener("click", () => showMatch(position - 1));
+next.addEventListener("click", () => showMatch(position + 1));
+</script></body></html>
