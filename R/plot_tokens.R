@@ -15,7 +15,7 @@
 #' @export
 #' @return Plots showcasing the distribution of tokens per person
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_tokens(data)
 
 ######################### Visualizing amount of tokens per person
@@ -83,7 +83,9 @@ plot_tokens <- function(data,
   }
 
   # tailoring data
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  if (exclude_sm) keep <- keep & !is_chat_system_message(data)
+  data <- data[keep, , drop = FALSE]
   if (nrow(data) == 0) stop("No messages available for token plotting after filtering.", call. = FALSE)
   if (all(is.na(data$TokCount))) stop("No token counts available in the selected messages.", call. = FALSE)
   time_label <- paste(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"),
@@ -163,7 +165,7 @@ plot_tokens <- function(data,
     data <- data[with(data, order(data$Sender, data$DateTime)), ]
     counts <- data$TokCount
     counts[is.na(counts)] <- 0
-    data$total <- do.call("c", tapply(counts, data$Sender, FUN = cumsum))
+    data$total <- stats::ave(counts, data$Sender, FUN = cumsum)
 
     # Missing counts do not contribute to the total or appear in the plot.
     Plottingframe <- data[!is.na(data$TokCount), ]

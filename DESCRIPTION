@@ -1,7 +1,7 @@
 Package: WhatsR
 Type: Package
 Title: Parsing, Anonymizing and Visualizing Exported 'WhatsApp' Chat Logs
-Version: 1.0.7
+Version: 1.1.0
 Authors@R: person("Julian", "Kohne", email = "julian.kohne@gesis.org",
                   role = c("aut", "cre"))
 Description: Imports 'WhatsApp' chat logs and parses them into
@@ -12,10 +12,10 @@ Description: Imports 'WhatsApp' chat logs and parses them into
     names from messages. Can be used to create anonymized versions of data.
 License: GPL-3
 Depends: R (>= 4.1.0)
-Imports: stringi, qdapRegex, readr, tokenizers, data.table, ggplot2, grid, stats, ggwordcloud, dplyr, ragg, checkmate, visNetwork, lubridate, methods, leaflet, htmlwidgets, jsonlite
+Imports: stringi, qdapRegex, tokenizers, data.table, ggplot2 (>= 3.4.0), grid, stats, ggwordcloud, dplyr, ragg, checkmate, visNetwork, lubridate, methods, htmlwidgets, htmltools, jsonlite
 Encoding: UTF-8
 RoxygenNote: 7.3.3
-Suggests: extrafont, shiny, tm,
+Suggests: leaflet, shiny,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 URL: https://gesiscss.github.io/WhatsR/, https://github.com/gesiscss/WhatsR

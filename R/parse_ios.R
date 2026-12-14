@@ -15,7 +15,7 @@ ios_message_boundary <- paste0("\\r?\\n\\h*(?=", ios_timestamp_pattern, ")")
 #' @param chatlog A UTF-8 string containing an iPhone transcript. Preserve original line
 #'   endings to distinguish embedded timestamps in multiline messages. Defaults
 #'   use device-derived language rules. Explicit custom delimiter or attachment
-#'   patterns use the historical parser.
+#'   patterns override the defaults.
 #' @param newline_indicator Character string defining character for newline indicators. Default is a Unicode newline.
 #' @param media_indicator Character string for detecting media and file attachments.
 #' @param media_omitted Character string inserted by 'WhatsApp' instead of file names when not exporting media.
@@ -53,7 +53,7 @@ parse_ios <- function(chatlog,
 
   if (missing(datetime_indicator) && missing(media_indicator) && missing(media_omitted) &&
       missing(sent_location) && missing(live_location) && missing(foursquare_loc) &&
-      missing(newline_indicator) && missing(media_replace) && !ios_legacy_opening(chatlog)) {
+      missing(newline_indicator) && missing(media_replace)) {
     parsed <- parse_ios_localized(chatlog, ios_profile_rows(whatsapp_language_table()),
                                   "auto", match.arg(date_order, c("auto", "dmy", "mdy", "ymd")), newline_replace, classify = FALSE)
     return(parsed[, c("DateTime", "Sender", "Message", "Media", "Location")])

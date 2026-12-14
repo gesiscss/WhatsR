@@ -9,3 +9,6 @@
 ^cran-comments\.md$
 ^CRAN-SUBMISSION$
 ^LICENSE$
+^_pkgdown\.yml$
+^tools/build-docs\.R$
+(^|/)Rplots\.pdf$

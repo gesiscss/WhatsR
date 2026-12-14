@@ -14,14 +14,6 @@ ios_profile_rows <- function(table) {
   table[!is.na(table$Locale) & nzchar(table$Locale) & endsWith(table$Settings, "ios"), , drop = FALSE]
 }
 
-ios_legacy_opening <- function(chat) {
-  # Historical group exports and the original group generator have a bare
-  # opening notice. Modern one-to-one exports attribute it to a participant.
-  first <- strip_export_direction_marks(stringi::stri_extract_first_regex(chat, "^[^\r\n]*"))
-  stringi::stri_detect_regex(first, paste0("^\\h*", ios_timestamp_pattern,
-    "\\h*(?:Messages and calls are end-to-end encrypted|Nachrichten und Anrufe sind Ende-zu-Ende)"))
-}
-
 ios_date_values <- function(dates, date_order) {
   distinct <- unique(dates)
   parts <- stringi::stri_split_regex(distinct, "[/.-]", simplify = TRUE)
@@ -68,7 +60,7 @@ ios_timestamps <- function(stamps, profiles, date_order) {
   minute <- as.integer(fields[, 3L])
   second <- as.integer(fields[, 4L])
   second[is.na(second)] <- 0L
-  if (anyNA(hour) || any(hour > 23L | minute > 59L | second > 59L | (half & (hour == 0L | hour > 12L)))) {
+  if (anyNA(hour) || any(hour > 23L | minute > 59L | second > 59L | (half & (hour > 12L | (hour == 0L & period %in% pm))))) {
     stop("Invalid iPhone clock field.", call. = FALSE)
   }
   hour[half] <- hour[half] %% 12L + 12L * (period[half] %in% pm)
@@ -94,56 +86,23 @@ parse_ios_localized <- function(chat, profiles, language, date_order, rpnl, clas
   parts <- stringi::stri_match_first_regex(payload, "(?s)\\A([^\\r\\n]+?):(?: |(?=[\u200e\u200f]|\\z))(.*)\\z")
   sender <- parts[, 2L]
   message <- parts[, 3L]
-  available <- profiles
-  if (language != "auto") {
-    available <- switch(language, english = profiles[startsWith(profiles$Locale, "en-"), , drop = FALSE],
-                        german = profiles[profiles$Locale == "de-DE", , drop = FALSE],
-                        locale_profile_matches(profiles, language))
-  }
-  # The first notice usually identifies the app language. Several system
-  # languages can produce the same WhatsApp localization.
-  sample <- normalize_export_text(utils::head(ifelse(is.na(sender), payload, message), 12L))
-  group_openings <- profile_opening_text(available$ObservedGroupSystem) %in% sample
-  hits <- profile_opening_text(available$ObservedSystem) %in% sample
-  created <- group_openings
-  created[group_openings] <- vapply(available$ObservedGroupSystem[group_openings], function(value) {
-    rules <- profile_pairs(value)
-    any(matches_notice_templates(sample, normalize_export_text(rules[rules[, 1L] == "create|attributed", 2L])))
-  }, logical(1L))
-  hits <- if (any(created)) created else hits | group_openings
-  if (any(hits)) available <- available[hits, , drop = FALSE]
-  detected <- if (language != "auto") language else if (nrow(available) == 1L) available$Locale else "auto"
-  stamp_time <- ios_timestamps(stamps, profiles, date_order)
-  rules <- profile_pairs(available$ObservedSystem)
+  available <- if (language == "auto") profiles else locale_profile_matches(profiles, language)
   body <- ifelse(is.na(sender), payload, message)
   normalized <- normalize_export_text(body)
-  templates <- normalize_export_text(rules[, 2L])
-  duration <- rules[, 1L] %in% c("video_duration", "voice_duration")
-  templates[duration] <- stringi::stri_replace_all_regex(templates[duration], "\\p{Nd}+", "{number}")
+  if (language == "auto") {
+    scores <- notice_locale_scores(profiles, normalize_export_text(payload), normalized)
+    if (any(scores > 0L)) available <- profiles[scores == max(scores), , drop = FALSE]
+  }
+  detected <- if (language != "auto") language else if (nrow(available) == 1L) available$Locale else "auto"
+  stamp_time <- ios_timestamps(stamps, profiles, date_order)
+
   marked <- stringi::stri_detect_regex(body, "^\\h*[\u200e\u200f\u202a-\u202e]")
   has_marks <- any(marked)
-  if (has_marks || any(created)) {
-    group <- group_notice_templates(available, "attributed")
-    group_text <- normalize_export_text(group[, 2L])
-    group_call <- group[, 1L] %in% c("missed_voice", "missed_video", "voice_joined", "voice", "video")
-    group_text[group_call] <- stringi::stri_replace_all_regex(group_text[group_call], "\\p{Nd}+", "{number}")
-    templates <- c(templates, group_text)
-  }
-  candidates <- which(is.na(sender) | marked | !has_marks)
-  system <- is.na(sender)
-  system[candidates] <- system[candidates] | matches_notice_templates(normalized[candidates], templates)
-  # Group notices from older English and German exports may also be
-  # attributed to a sender in a contemporary export.
-  legacy <- whatsapp_language_table()
-  supported <- unique(sub("-.*", "", available$Locale))
-  use <- c(en = "englishios", de = "germanios")
-  legacy <- legacy[legacy$Settings %in% unname(use[intersect(supported, names(use))]), , drop = FALSE]
-  if (nrow(legacy)) {
-    patterns <- unique(unlist(legacy[, c(2:3, 9:25, 27:33, 35, 37:51)], use.names = FALSE))
-    patterns <- setdiff(patterns, c("^null$", "^DasnTestyo$"))
-    legacy_text <- stringi::stri_replace_all_regex(normalized[candidates], "\\r?\\n", "")
-    system[candidates] <- system[candidates] | stringi::stri_detect_regex(legacy_text, paste(patterns, collapse = "|"))
-  }
+  candidates <- which(!is.na(sender) & (marked | !has_marks))
+  system <- is.na(sender) |
+    matches_notice_patterns(normalize_export_text(payload), notice_patterns(available, "whole")[, 2L])
+  system[candidates] <- system[candidates] |
+    matches_notice_patterns(normalized[candidates], notice_patterns(available, "attributed")[, 2L])
   notice <- ifelse(system, body, NA_character_)
   if (classify) {
     sender[system] <- "WhatsApp System Message"
@@ -157,7 +116,7 @@ parse_ios_localized <- function(chat, profiles, language, date_order, rpnl, clas
   # precede these markers, sometimes without a separating space (Chinese).
   flat <- message
   markers <- profile_lines(available$ObservedAttached)
-  if (!has_marks) markers <- unique(strip_export_direction_marks(markers))
+  markers <- unique(c(markers, strip_export_direction_marks(markers)))
   patterns <- gsub("{file}", "\\E((?:[^<>/\\r\\n]+\\.[[:alnum:]]{1,12}|[0-9]{8}-[^<>/\\r\\n]+))\\Q", paste0("\\Q", markers, "\\E\\z"), fixed = TRUE)
   media <- rep(NA_character_, length(message))
   candidates <- which(stringi::stri_detect_fixed(message, "<"))
@@ -166,7 +125,7 @@ parse_ios_localized <- function(chat, profiles, language, date_order, rpnl, clas
     m <- stringi::stri_match_last_regex(message[candidates], pattern)
     ok <- !is.na(m[, 1L])
     rows <- candidates[ok]
-    media[rows] <- m[ok, 2L]
+    media[rows] <- strip_export_direction_marks(m[ok, 2L])
     flat[rows] <- stringi::stri_sub(message[rows], 1L, stringi::stri_length(message[rows]) - stringi::stri_length(m[ok, 1L]))
     candidates <- candidates[!ok]
   }
@@ -179,6 +138,11 @@ parse_ios_localized <- function(chat, profiles, language, date_order, rpnl, clas
     media[rows] <- m[rows, 2L]
     flat[rows] <- stringi::stri_sub(message[rows], 1L, stringi::stri_length(message[rows]) - stringi::stri_length(m[rows, 1L]))
   }
+  plain <- normalize_export_text(message)
+  fallback <- is.na(media) &
+    matches_notice_patterns(plain, profile_lines(available$ObservedOmittedPattern))
+  media[fallback] <- message[fallback]
+  flat[fallback] <- NA_character_
   # Document metadata may precede the marker: filename, bullet and page count.
   # Keep user captions for photos/videos, but don't count a document name as prose.
   documents <- !is.na(media) & (!is.na(flat) & stringi::stri_detect_regex(flat, "\\.[[:alnum:]]{1,12} \u2022 "))
@@ -191,11 +155,16 @@ parse_ios_localized <- function(chat, profiles, language, date_order, rpnl, clas
   prefixes <- normalize_export_text(sub("{url}", "", profile_lines(available$ObservedLocation), fixed = TRUE))
   pattern <- paste0("\\A(?:", ios_literal_pattern(prefixes), "|[^\\r\\n]+: )(https?://maps\\.google\\.com/\\?q=-?[0-9.]+,-?[0-9.]+)\\z")
   location <- stringi::stri_match_first_regex(normalize_export_text(message), pattern)[, 2L]
-  if (nrow(legacy)) {
-    old_location <- unique(c(legacy$LiveLocation, legacy$FoursquareLoc))
-    m <- stringi::stri_extract_first_regex(normalize_export_text(message), paste(old_location, collapse = "|"))
-    fill <- is.na(location) & !is.na(m)
-    location[fill] <- m[fill]
+  live <- normalize_export_text(message) %in%
+    normalize_export_text(profile_lines(available$ObservedLiveLocation))
+  location[live] <- message[live]
+  locations <- c(profile_lines(available$ObservedLiveLocationPattern),
+                 profile_lines(available$ObservedLocationPattern))
+  if (length(locations)) {
+    detected_location <- stringi::stri_extract_first_regex(normalize_export_text(message),
+                                                           paste(locations, collapse = "|"))
+    fill <- is.na(location) & !is.na(detected_location)
+    location[fill] <- detected_location[fill]
   }
   flat[!is.na(location)] <- NA_character_
   edits <- profile_lines(available$EditedMarker)

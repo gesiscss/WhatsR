@@ -22,7 +22,7 @@
 #' @export
 #' @return Plots and/or the subset data frame based on author names, datetime and emoji occurrence
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_links(data)
 
 # Visualizing sent links or domains
@@ -75,28 +75,10 @@ plot_links <- function(data,
   if (!is.logical(use_domains)) stop("use_domains has to be either TRUE or FALSE.")
 
 
-  # function for shortening links to domains
-  shortener <- function(URL) {
-    # Reduce the links to domain-names
-    helper <- lapply(URL, strsplit, "(?<=/)", perl = TRUE)
-    helper2 <- rapply(helper, function(x) {
-      x <- unlist(x)[1:3]
-    }, how = "list")
-    helper3 <- rapply(helper2, function(x) {
-      x <- paste(x, collapse = "")
-    }, how = "list")
-    helper4 <- lapply(helper3, unlist)
-    helper4[helper4 == "NANANA"] <- NA
-    # Parsed anonymized chats already store bare domains.
-    bare_domains <- !is.na(URL) & !grepl("[/:?#]", URL)
-    helper4[bare_domains] <- as.list(URL[bare_domains])
-    return(unlist(helper4))
-  }
-
   # applying shortening function to link_vec
   if (use_domains == TRUE && !(length(link_vec) == 1 && link_vec == "all")) {
     bare_domains <- anonymize_url_domains(link_vec)
-    link_vec <- unique(c(shortener(link_vec), bare_domains[!is.na(bare_domains)]))
+    link_vec <- unique(c(plot_link_domains(link_vec), bare_domains[!is.na(bare_domains)]))
   }
 
   # exclude_long must be bool
@@ -133,7 +115,9 @@ plot_links <- function(data,
   }
 
   # limiting data to time and namescope
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  if (exclude_sm) keep <- keep & !is_chat_system_message(data)
+  data <- data[keep, , drop = FALSE]
   if (nrow(data) == 0) stop("No messages available for link plotting after filtering.", call. = FALSE)
   time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
                        format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
@@ -171,7 +155,7 @@ plot_links <- function(data,
   if (use_domains == TRUE) {
 
     # applying shortening function
-    NewUrls <- shortener(NewUrls)
+    NewUrls <- plot_link_domains(NewUrls)
 
   } else {}
 
@@ -355,4 +339,21 @@ plot_links <- function(data,
     }
   }
 
+}
+
+plot_link_domains <- function(URL) {
+  # Reduce the links to domain-names
+  helper <- lapply(URL, strsplit, "(?<=/)", perl = TRUE)
+  helper2 <- rapply(helper, function(x) {
+    x <- unlist(x)[1:3]
+  }, how = "list")
+  helper3 <- rapply(helper2, function(x) {
+    x <- paste(x, collapse = "")
+  }, how = "list")
+  helper4 <- lapply(helper3, unlist)
+  helper4[helper4 == "NANANA"] <- NA
+  # Parsed anonymized chats already store bare domains.
+  bare_domains <- !is.na(URL) & !grepl("[/:?#]", URL)
+  helper4[bare_domains] <- as.list(URL[bare_domains])
+  return(unlist(helper4))
 }

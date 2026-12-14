@@ -39,10 +39,10 @@ plot_locations(
 Plots for geolocation and/or a data frame of latitude and longitude coordinates
 }
 \description{
-Plots shared coordinates from the unanonymized 'Location' column on the original detailed Leaflet tile map. Distinct points are fitted into view; the tile basemap requires an internet connection.
+Plots shared coordinates from the unanonymized 'Location' column on the original detailed Leaflet tile map. Distinct points are fitted into view; the tile basemap requires the optional leaflet package and an internet connection.
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
-plot_locations(data)
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
+if (requireNamespace("leaflet", quietly = TRUE)) plot_locations(data)
 
 }

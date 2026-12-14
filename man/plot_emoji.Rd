@@ -39,7 +39,7 @@ plot_emoji(
 
 \item{emoji_size}{Maximum glyph size for the "bar" and "splitbar" plots in millimetres. Glyphs shrink to fit the available space. Default is 10.}
 
-\item{font_family}{Character string for indicating font family used to plot_emoji. Fonts might need to be installed manually, see \code{\link[extrafont]{font_import}}.}
+\item{font_family}{Character string for indicating font family used to plot_emoji. Select a font installed on the current system.}
 
 \item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
 
@@ -55,7 +55,7 @@ Plots four different types of graphs for the emoji contained in a parsed 'WhatsA
 }
 \examples{
 # importing data
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 
 # opening AGG graphics device from the ragg package (replace tempfile with filepath)
 ragg::agg_png(tempfile(), width = 800, height = 600, res = 150)

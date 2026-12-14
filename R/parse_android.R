@@ -10,7 +10,7 @@ android_message_boundary <- paste0("\\r?\\n\\h*(?=", android_timestamp_pattern, 
 #' @description Creates a data frame from an exported 'WhatsApp' chat log containing one row per message
 #' and a column for DateTime when the message was sent, name of the sender and body of the message. Only works as an intermediary function
 #' called from within \code{\link[WhatsR]{parse_chat}}
-#' @param chatlog 'WhatsApp' chat preprocessed by \code{\link[WhatsR]{parse_chat}}
+#' @param chatlog A UTF-8 string containing an Android transcript. The default uses the same export rules as \code{\link[WhatsR]{parse_chat}}.
 #' @param newline_indicator character string defining character for newline indicators. Default is a Unicode newline.
 #' @param media_indicator character string for detecting media and file attachments.
 #' @param media_omitted character string inserted by 'WhatsApp' instead of file names when not exporting media.
@@ -45,6 +45,15 @@ parse_android <- function(chatlog,
                           media_replace = " media_omitted ",
                           foursquare_loc = "^.*: https://foursquare.com/v/.*$",
                           date_order = "auto") {
+
+  if (missing(datetime_indicator) && missing(media_indicator) && missing(media_omitted) &&
+      missing(sent_location) && missing(live_location) && missing(foursquare_loc) &&
+      missing(newline_indicator) && missing(media_replace)) {
+    parsed <- parse_android_localized(chatlog, android_profile_rows(whatsapp_language_table()),
+                                      "auto", match.arg(date_order, c("auto", "dmy", "mdy", "ymd")),
+                                      newline_replace, classify = FALSE)
+    return(parsed[, c("DateTime", "Sender", "Message", "Media", "Location")])
+  }
 
   # Replacing string for omitted media
   chat1 <- gsub(
@@ -113,8 +122,9 @@ parse_android <- function(chatlog,
   Media[which(sapply(Media, length) == 1)] <- NA
   Media <- sapply(Media, "[", 1)
 
-  # Deleting trailing characters
-  Media[!is.na(Media)] <- substr(Media[!is.na(Media)], 1, nchar(Media[!is.na(Media)]) - 2)
+  # The default pattern leaves the opening parenthesis outside the match.
+  if (identical(media_indicator, "(file attached)")) Media <- sub("\\($", "", Media)
+  Media <- trimws(Media)
 
   # extract location to column
   Location <- stri_extract_all(Message, regex = paste(c(live_location, sent_location), collapse = "|"))

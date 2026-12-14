@@ -5,7 +5,7 @@
 test_that("real Android records retain message boundaries and both participants' timers", {
   dest <- tempfile()
   on.exit(unlink(dest, recursive = TRUE))
-  utils::unzip(test_path("fixtures", "chat-notice-excerpts.zip"), exdir = dest)
+  utils::unzip(test_path("fixtures", "chats", "chat-notice-excerpts.zip"), exdir = dest)
   paths <- list.files(dest, "^(HT-AND-|november-android-)", full.names = TRUE)
   expect_length(paths, 86L)
   for (path in paths) {
@@ -30,7 +30,7 @@ test_that("real Android records retain message boundaries and both participants'
 test_that("historical English and German iPhone missed calls are system records", {
   dest <- tempfile()
   on.exit(unlink(dest, recursive = TRUE))
-  utils::unzip(test_path("fixtures", "chat-notice-excerpts.zip"), exdir = dest)
+  utils::unzip(test_path("fixtures", "chats", "chat-notice-excerpts.zip"), exdir = dest)
   for (language in c("English", "German")) {
     path <- file.path(dest, paste0("july-iphone-", language, ".txt"))
     d <- parse_chat(path, anonymize = FALSE, date_order = "dmy")
@@ -46,7 +46,7 @@ test_that("historical English and German iPhone missed calls are system records"
 test_that("cropped Android transcripts keep the continuation and recognize all nine timers", {
   dest <- tempfile()
   on.exit(unlink(dest, recursive = TRUE))
-  utils::unzip(test_path("fixtures", "chat-notice-excerpts.zip"), exdir = dest)
+  utils::unzip(test_path("fixtures", "chats", "chat-notice-excerpts.zip"), exdir = dest)
   for (locale in c(english = "en", german = "de")) {
     src <- file.path(dest, paste0("november-android-", locale, ".txt"))
     cropped <- file.path(dest, "cropped.txt")

@@ -11,7 +11,7 @@
 #'   selected message timestamps for each author. Authors without selected
 #'   messages are omitted. An empty selection returns an empty list.
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' summarize_tokens_per_person(data)
 
 ############ Function to return a summary for token count messages

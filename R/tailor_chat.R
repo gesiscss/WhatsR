@@ -11,8 +11,8 @@
 #'   including \code{TimeOrder} and \code{DisplayOrder}. Use
 #'   \code{order(result$DateTime)} to get chronological row positions in the subset.
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
-#' tailor_chat(data, names = c("Mallory", "Alice"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' head(tailor_chat(data, names = "Sierra Tajon")[c("DateTime", "Sender", "TokCount")])
 
 # Function to tailor dataframe with respect to time and author names
 tailor_chat <- function(data,

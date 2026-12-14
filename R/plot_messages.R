@@ -15,7 +15,7 @@
 #' @export
 #' @return Plots summarizing the number of messages per person
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_messages(data)
 #'
 ######## overall amount of messages per person
@@ -83,7 +83,9 @@ plot_messages <- function(data,
   }
 
   # reducing to name and timescope
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  if (exclude_sm) keep <- keep & !is_chat_system_message(data)
+  data <- data[keep, , drop = FALSE]
   if (nrow(data) == 0) stop("No messages available for message plotting after filtering.", call. = FALSE)
   time_label <- paste(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"),
                       format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), sep = " to ")
@@ -114,7 +116,7 @@ plot_messages <- function(data,
     data <- data[with(data, order(data$Sender, data$DateTime)), ]
     data <- cbind(data, MessageCount = rep(1, dim(data)[1]))
 
-    data$total <- do.call("c", tapply(data$MessageCount, data$Sender, FUN = cumsum))
+    data$total <- stats::ave(data$MessageCount, data$Sender, FUN = cumsum)
 
     output <- ggplot(data, aes(x = DateTime, y = total, color = Sender)) +
       geom_step(direction = "hv", linewidth = 0.8) +

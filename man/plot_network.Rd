@@ -13,7 +13,9 @@ plot_network(
   collapse_sessions = FALSE,
   edgetype = "n",
   exclude_sm = FALSE,
-  network_type = c("reply", "mention")
+  network_type = c("reply", "mention"),
+  mode = c("summary", "timeline"),
+  step = c("message", "day")
 )
 }
 \arguments{
@@ -28,11 +30,18 @@ plot_network(
 \item{return_data}{If TRUE, returns counts for each directed pair, with the
 original names in \code{Sender} and \code{AnsweredTo}. The legacy
 \code{Interaction} label may be shared by multiple pairs. Mention mode
-returns \code{Sender}, \code{Mentioned}, and the tag count \code{n}. Default is FALSE.}
+returns \code{Sender}, \code{Mentioned}, and the tag count \code{n}.
+Timeline mode returns a list of steps, nodes, edges, and cumulative updates.
+Default is FALSE.}
 
-\item{collapse_sessions}{Whether multiple subsequent messages by the same sender should be collapsed into one row. Default is FALSE.}
+\item{collapse_sessions}{In reply networks, treat consecutive messages by one sender as replies
+to the sender of the preceding run. In timeline mode, each contribution
+appears when it was sent. Default is FALSE.}
 
-\item{edgetype}{What type of content is displayed as an edge. Must be one of "TokCount","EmojiCount","SmilieCount","LocationCount","URLCount","MediaCount" or "n".}
+\item{edgetype}{Edge metric. Summary mode accepts one of "n", "TokCount", "EmojiCount",
+"SmilieCount", "LocationCount", "URLCount", or "MediaCount", and defaults to "n".
+Timeline mode accepts one or more feature counts and defaults to all six.
+The interaction count "n" is available in summary mode.}
 
 \item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
 
@@ -42,20 +51,29 @@ Both endpoints must be known senders in \code{names}. The date range applies to
 messages that contain tags. Mention networks require a chat with a
 \code{Mentions} column and use \code{edgetype = "n"} and
 \code{collapse_sessions = FALSE}.}
+
+\item{mode}{"summary" shows aggregated interactions for the selected period.
+"timeline" animates cumulative reply activity.}
+
+\item{step}{Playback advances by "message" or by UTC "day". Day playback
+includes quiet days. Applies in timeline mode.}
 }
 \value{
-An interactive network, or a data frame of directed pairs when \code{return_data = TRUE}.
+An interactive network. With \code{return_data = TRUE}, summary mode
+returns a data frame of directed pairs and timeline mode returns playback data.
 }
 \description{
-Plots directed interactions between authors in chat logs.
+Shows a summary or an animated timeline of directed interactions between authors.
 }
 \details{
 Click a participant to highlight their direct interactions in both directions,
 or click an arrow to highlight that interaction and its endpoints. Click an empty
-part of the canvas to restore the full network.
+part of the canvas to restore the full network. Timeline edges show running
+totals and briefly highlight increases as playback advances.
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 plot_network(data)
+plot_network(data, mode = "timeline", step = "day", edgetype = "TokCount")
 
 }

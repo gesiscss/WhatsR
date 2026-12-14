@@ -4,11 +4,11 @@
 #' @param names A vector of author names that the plots will be restricted to.
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
 #' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param stop The language for stopword removal. Stopwords are taken from \code{\link[tm]{stopwords}}. Options are "english" and "german".
+#' @param stop The language for stopword removal. Stopwords are taken from the bundled English and German lists originally obtained from the tm package. Options are "english" and "german".
 #' @param comparison Must be TRUE or FALSE. If TRUE, will split up wordcloud by sender. Default is FALSE.
 #' @param return_data If TRUE, returns the complete frequency table after stopword/min_occur filtering, including words omitted from the top-word display. Default is FALSE.
 #' @param font_size Relative text size for the word cloud. The default of 10 fits the words to each panel. Smaller values give the layout more room between words.
-#' @param remove_stops Either TRUE or FALSE, default is TRUE. Configures whether stopwords from \code{\link[tm]{stopwords}} are removed from the text strings.
+#' @param remove_stops Either TRUE or FALSE, default is TRUE. Configures whether stopwords from the bundled English and German lists originally obtained from the tm package are removed from the text strings.
 #' @param min_occur Sets the minimum frequency a token must occur in the chat for it to be included in the plot. Default is 5.
 #' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from word clouds. Default is FALSE.
 #' @param max_words Maximum number of words shown in the single wordcloud. The complete frequency table remains available with return_data = TRUE. Default is 100.
@@ -20,7 +20,7 @@
 #' @export
 #' @return A wordcloud plot per author for 'WhatsApp' chat logs
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_wordcloud(data, comparison = TRUE, min_occur = 6)
 
 ################## Function to make a wordcloud
@@ -85,7 +85,7 @@ plot_wordcloud <- function(data,
   if (!is.logical(exclude_sm)) stop("'exclude_sm' has to be either TRUE or FALSE.")
 
   # importing tm stopwords
-  tm_stopwords <- readRDS(system.file("tm_stopwords.rds", package = "WhatsR"))
+  tm_stopwords <- readRDS(system.file("extdata", "text", "tm_stopwords.rds", package = "WhatsR"))
 
   # setting starttime
   if (as.POSIXct(starttime,tz = "UTC") <= min(data$DateTime)) {
@@ -118,7 +118,9 @@ plot_wordcloud <- function(data,
   }
 
   # limiting data to time and namescope
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  if (exclude_sm) keep <- keep & !is_chat_system_message(data)
+  data <- data[keep, , drop = FALSE]
   if (nrow(data) == 0) stop("No messages available for wordcloud plotting after filtering.", call. = FALSE)
   if (all(is.na(unlist(data$TokVec)))) stop("No words available in the selected messages.", call. = FALSE)
   time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",

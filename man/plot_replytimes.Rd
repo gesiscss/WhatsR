@@ -42,6 +42,6 @@ Plots for Replytimes or Reactiontimes of authors. Input will be ordered by TimeO
 Visualizes the reply times and reaction times to messages per author
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 plot_replytimes(data)
 }

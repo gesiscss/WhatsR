@@ -25,11 +25,11 @@ If several files qualify, pass the desired file path.}
 
 \item{os}{Operating system of the phone the chat was exported from. Default "auto" tries to automatically detect the OS. Also supports "android" or "ios".}
 
-\item{language}{Export language. The default, "auto", uses the transcript to identify
+\item{language}{Export language. The default, "auto", uses messages throughout the transcript to identify
 WhatsApp language markers. Both platforms accept locale tags such as "fr-FR"
 or "ja-JP", recorded system language names, "german", and "english". The
 localized one-to-one and group notice and attachment rules come from real exports.
-Several iPhone language settings can produce identical text. In that case
+Several language settings can produce identical text. In that case
 the language attribute remains "auto" unless a language was supplied.}
 
 \item{anonymize}{TRUE results in the vector of sender names being anonymized and columns containing personal identifiable information to be deleted or restricted, FALSE displays the actual names and all content, "add" adds
@@ -61,21 +61,27 @@ An explicit order must be valid for every timestamp.}
 }
 \value{
 A data frame with one row per message. \code{Mentions} is a list
-column containing individual WhatsApp tags in message order, including
-repeated tags. Messages without tags have an empty character vector.
-Plain @ text and group-wide tags are excluded. With \code{anonymize = TRUE},
-tags use the same \code{@Person_X} labels as the anonymized senders. With
-\code{anonymize = "add"}, those tags are in \code{Mentions_anon}.
-Tags that cannot be matched to a retained sender are omitted from the
-anonymized columns.
+  column containing individual WhatsApp tags in message order, including
+  repeated tags. Messages without tags have an empty character vector.
+  Plain @ text and group-wide tags are excluded. With \code{anonymize = TRUE},
+  tags use the same \code{@Person_X} labels as the anonymized senders. With
+  \code{anonymize = "add"}, those tags are in \code{Mentions_anon}.
+  Tags that cannot be matched to a retained sender are omitted from the
+  anonymized columns.
 }
 \description{
 Creates a data frame from an exported 'WhatsApp' chat log containing one row per message. Some columns
 are saved as lists using the I() function so that multiple elements can be stored per message while still maintaining
 the general structure of one row per message. These columns should be treated as lists or unlisted first.
 }
+\details{
+Export timestamps usually contain the phone's local clock time without
+  a time zone. WhatsR stores these clock readings in UTC without converting
+  them from the phone's time zone.
+}
 \examples{
-data <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"))
-# For a known US export, interpret 1/2/18 as January 2.
-data <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), date_order = "mdy")
+data <- parse_chat(system.file("extdata", "examples", "englishandroid24h.txt", package = "WhatsR"))
+# The bundled iPhone export uses month/day/year.
+iphone <- system.file("extdata", "examples", "englishios24h.txt", package = "WhatsR")
+data <- parse_chat(iphone, date_order = "mdy")
 }

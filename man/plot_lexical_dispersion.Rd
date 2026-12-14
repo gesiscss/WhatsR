@@ -54,6 +54,6 @@ Single-word keywords are matched case-insensitively as literal
 substrings of words. Phrases match adjacent words within the same message.
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
-plot_lexical_dispersion(data, keywords = c("auch"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
+plot_lexical_dispersion(data, keywords = c("notebook", "library"))
 }

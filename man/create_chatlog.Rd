@@ -31,10 +31,10 @@ create_chatlog(
 )
 }
 \arguments{
-\item{n_messages}{Total number of generated messages, including the system
-notice fixtures. The minimum depends on the requested user-message
-features and consent posts. The generator reserves all fixture rows before
-allocating those features.}
+\item{n_messages}{Total number of generated messages. Every chat includes
+the system notices for its locale and dedicated multilingual and formatting
+examples. The minimum also accounts for requested message features and
+consent posts.}
 
 \item{n_chatters}{Number of distinct chatters with at least one generated user message.}
 
@@ -44,8 +44,7 @@ allocating those features.}
 
 \item{n_links}{Number of user messages to which links are added.}
 
-\item{n_locations}{Number of location messages in localized fixtures. Historical fixture sets
-include a location notice even when this argument is zero.}
+\item{n_locations}{Number of location messages.}
 
 \item{n_smilies}{Number of user messages to which smilies are added.}
 
@@ -65,8 +64,7 @@ include a location notice even when this argument is zero.}
 
 \item{language}{Export language. Use a locale tag such as "fr-FR" or "ja-JP", or a
 recorded system language name, for fixtures based on real Android or
-iPhone exports. Lowercase "english" and "german" select the historical
-fixture sets unless \code{chat_type = "group"} or an iPhone date format is supplied.}
+iPhone exports. "english" and "german" select the en-US and de-DE profiles.}
 
 \item{time_format}{Clock format, "ampm" or "24h". Localized fixtures require an observed
 clock layout. The Bengali and Urdu iPhone exports used "ampm" under both
@@ -93,8 +91,8 @@ DF04 (19/08/2026), DF05 (19.08.2026), DF06 (19-08-2026), DF07 (2026/8/19),
 DF08 (2026.08.19), and DF09 (2026-08-19).}
 
 \item{chat_type}{Use "group" for modern group exports with system notices
-observed for the requested platform and locale. NULL preserves the
-default fixture set for the selected language. Group examples use the
+observed for the requested platform and locale. NULL uses the one-to-one
+notice templates. Group examples use the
 exporting phone's point of view and default to three chatters.}
 }
 \value{

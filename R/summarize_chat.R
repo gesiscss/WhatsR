@@ -20,7 +20,7 @@
 #'      12) The number of locations in the chat\cr
 #'
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' summarize_chat(data)
 
 ###### Basic statistics

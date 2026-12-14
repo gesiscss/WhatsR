@@ -39,6 +39,6 @@ A summary of tokens over time. Returned rows are ordered by message timestamp, p
 Summarizes the distribution of user-generated tokens over time
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 plot_tokens_over_time(data)
 }

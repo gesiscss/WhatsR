@@ -62,8 +62,8 @@ download_emoji <- function(unicode_page = "https://www.unicode.org/Public/emoji/
     stringsAsFactors = FALSE
   )
 
-  # The first two manual rows were workarounds for parsing Unicode hash keycaps.
-  additions <- readRDS(system.file("ManualEmojiAddtions.rds", package = "WhatsR"))[3:4, ]
+  additions <- readRDS(system.file("extdata", "emoji", "ManualEmojiAddtions.rds",
+                                  package = "WhatsR", mustWork = TRUE))
   dictionary <- rbind(dictionary, additions[!additions$Bytestring %in% dictionary$Bytestring, ])
   dictionary[rev(order(nchar(dictionary$R.native, type = "chars"))), , drop = FALSE]
 }

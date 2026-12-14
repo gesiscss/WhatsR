@@ -88,8 +88,9 @@ test_that("the indexed iPhone ZIPs reproduce the same conversation across settin
     simulated <- create_chatlog(os = "ios", language = index$system_language[i],
                                 time_format = clock, date_format = format,
                                 media_excluded = !length(files), path = NA)
-    bodies <- sub("^[^]]*\\] [^:]+: ?", "", simulated)
-    original <- sub("^[^]]*\\] [^:]+: ?", "", raw[keep[notices]])
+    sender_prefix <- "^[^]]*\\] [^\\r\\n]+?:(?: |(?=[\u200e\u200f]|$))"
+    bodies <- sub(sender_prefix, "", simulated, perl = TRUE)
+    original <- sub(sender_prefix, "", raw[keep[notices]], perl = TRUE)
     for (notice in unique(original)) {
       pieces <- stringi::stri_split_regex(notice, "Hans Timeline|Hans Synthetic event|Fixture event - edit and cancel")[[1L]]
       pattern <- paste0("\\A", paste0("\\Q", pieces, "\\E", collapse = ".+?"), "\\z")

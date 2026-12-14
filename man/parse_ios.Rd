@@ -23,7 +23,7 @@ parse_ios(
 \item{chatlog}{A UTF-8 string containing an iPhone transcript. Preserve original line
 endings to distinguish embedded timestamps in multiline messages. Defaults
 use device-derived language rules. Explicit custom delimiter or attachment
-patterns use the historical parser.}
+patterns override the defaults.}
 
 \item{newline_indicator}{Character string defining character for newline indicators. Default is a Unicode newline.}
 

@@ -1,5 +1,5 @@
 #' @title Plotting locations sent in 'WhatsApp' chat logs on maps
-#' @description Plots shared coordinates from the unanonymized 'Location' column on the original detailed Leaflet tile map. Distinct points are fitted into view; the tile basemap requires an internet connection.
+#' @description Plots shared coordinates from the unanonymized 'Location' column on the original detailed Leaflet tile map. Distinct points are fitted into view; the tile basemap requires the optional leaflet package and an internet connection.
 #' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}}with anonymize= FALSE or anonymize = "add".
 #' @param names A vector of author names that the plots will be restricted to.
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
@@ -13,21 +13,14 @@
 #' @importFrom dplyr %>%
 #' @importFrom dplyr group_by
 #' @importFrom dplyr summarise
-#' @importFrom leaflet leaflet
-#' @importFrom leaflet addTiles
-#' @importFrom leaflet setView
-#' @importFrom leaflet fitBounds
-#' @importFrom leaflet addCircleMarkers
-#' @importFrom leaflet addLegend
-#' @importFrom leaflet addControl
 #' @importFrom stats runif
 #' @importFrom stringi stri_match_all_regex
 #' @importFrom methods is
 #' @export
 #' @return Plots for geolocation and/or a data frame of latitude and longitude coordinates
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
-#' plot_locations(data)
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' if (requireNamespace("leaflet", quietly = TRUE)) plot_locations(data)
 #'
 ### Plotting locations conained in WhatsApp chat logs on maps
 plot_locations <- function(data,
@@ -171,31 +164,30 @@ plot_locations <- function(data,
    LatLong$color <- colors[match(LatLong$Sender, unique_senders)]
 
    # Keep the original Leaflet raster-tile backbone and its detailed map.
-   map <- leaflet(LatLong) %>% addTiles(
+   if (return_data) return(LatLong)
+   if (!requireNamespace("leaflet", quietly = TRUE)) {
+     stop('Install the optional leaflet package to render location maps.', call. = FALSE)
+   }
+
+   map <- leaflet::leaflet(LatLong) %>% leaflet::addTiles(
      urlTemplate = "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
      attribution = "&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap contributors</a>")
    if (nrow(LatLong) > 1 &&
        (diff(range(LatLong$Lon)) > 0 || diff(range(LatLong$Lat)) > 0)) {
-     map <- fitBounds(map, min(LatLong$Lon), min(LatLong$Lat),
+     map <- leaflet::fitBounds(map, min(LatLong$Lon), min(LatLong$Lat),
                       max(LatLong$Lon), max(LatLong$Lat))
    } else {
-     map <- setView(map, LatLong$Lon[1], LatLong$Lat[1], zoom = mapzoom)
+     map <- leaflet::setView(map, LatLong$Lon[1], LatLong$Lat[1], zoom = mapzoom)
    }
    time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
                         format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
-   map <- map %>% addControl(
+   map <- map %>% leaflet::addControl(
      html = paste0("<strong>Shared locations</strong><br><small>", time_label, "</small>"),
-     position = "topleft") %>% addCircleMarkers(~Lon, ~Lat,
+     position = "topleft") %>% leaflet::addCircleMarkers(~Lon, ~Lat,
        color = ~color, fillColor = ~color, popup = format(LatLong$DateTime, "%Y-%m-%d %H:%M:%S UTC", tz = "UTC"),
        radius = 7, weight = 1, opacity = 0.85, fillOpacity = 0.8) %>%
-     addLegend("bottomleft", colors = colors, labels = as.character(unique_senders),
+     leaflet::addLegend("bottomleft", colors = colors, labels = htmltools::htmlEscape(as.character(unique_senders)),
                title = "Sender")
 
-     # returning LatLon data if desired
-     if (return_data == TRUE) {
-       return(LatLong)
-     } else {
-       return(map)
-     }
-
- }
+   map
+}

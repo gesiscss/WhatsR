@@ -187,20 +187,6 @@ test_that("creating chatlogs: English, ios, ampm", {
 
 #### Testing parsing of chats with default options  ####
 
-# These historical gold files precede the mention columns and contain no
-# exported member tags. Check their original fields and the new empty lists.
-reference_with_empty_mentions <- function(reference) {
-  order_columns <- c("TimeOrder", "DisplayOrder")
-  mentions <- I(rep(list(character()), nrow(reference)))
-  fields <- reference[setdiff(names(reference), order_columns)]
-  fields$Mentions <- mentions
-  fields$Mentions_anon <- mentions
-  for (column in order_columns) fields[[column]] <- reference[[column]]
-  attr(fields, "language") <- attr(reference, "language")
-  attr(fields, "detectedOS") <- attr(reference, "detectedOS")
-  fields
-}
-
 ## 24h
 test_that("Parsing Chatlogs: German, Android, 24h; default", {
 
@@ -218,18 +204,18 @@ test_that("Parsing Chatlogs: German, Android, 24h; default", {
   }
 
   # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # test <- parse_chat(system.file("germanandroid24h.txt", package = "WhatsR"), anonymize = "add")
+  # test <- parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt"), anonymize = "add")
   # saveRDS(test,"GermanAndroid24H_default.rds", version = 2)
 
   # load and check file
-  test <- readRDS(system.file("GermanAndroid24H_default.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "parsing", "GermanAndroid24H_default.rds"))
   attr(test, "parsedAt") <- NULL
 
-  testfile <- hush(parse_chat(system.file("germanandroid24h.txt", package = "WhatsR")))
+  testfile <- hush(parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt")))
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, reference_with_empty_mentions(test))
+  expect_identical(testfile, test)
 })
 
 test_that("Parsing Chatlogs: German, Ios, 24h; default", {
@@ -248,19 +234,19 @@ test_that("Parsing Chatlogs: German, Ios, 24h; default", {
   }
 
   # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # test <- parse_chat(system.file("germanios24h.txt", package = "WhatsR"), anonymize = "add")
+  # test <- parse_chat(test_path("fixtures", "chats", "germanios24h.txt"), anonymize = "add")
   # saveRDS(test,"GermanIos24H_default.rds", version = 2)
 
 
   # load and check file
-  test <- readRDS(system.file("GermanIos24H_default.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "parsing", "GermanIos24H_default.rds"))
   attr(test, "parsedAt") <- NULL
 
-  testfile <- hush(parse_chat(system.file("germanios24h.txt", package = "WhatsR")))
+  testfile <- hush(parse_chat(test_path("fixtures", "chats", "germanios24h.txt")))
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, reference_with_empty_mentions(test))
+  expect_identical(testfile, test)
 })
 
 test_that("Parsing Chatlogs: English, Android, 24h; default", {
@@ -279,18 +265,18 @@ test_that("Parsing Chatlogs: English, Android, 24h; default", {
   }
 
   # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # test <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"), anonymize = "add")
+  # test <- parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt"), anonymize = "add")
   # saveRDS(test,"EnglishAndroid24H_default.rds", version = 2)
 
   # load and check file
-  test <- readRDS(system.file("EnglishAndroid24H_default.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "parsing", "EnglishAndroid24H_default.rds"))
   attr(test, "parsedAt") <- NULL
 
-  testfile <- hush(parse_chat(system.file("englishandroid24h.txt", package = "WhatsR")))
+  testfile <- hush(parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt")))
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, reference_with_empty_mentions(test))
+  expect_identical(testfile, test)
 })
 
 test_that("Parsing Chatlogs: English, ios, 24h; default", {
@@ -309,18 +295,18 @@ test_that("Parsing Chatlogs: English, ios, 24h; default", {
   }
 
   # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # test <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), anonymize = "add")
+  # test <- parse_chat(test_path("fixtures", "chats", "englishios24h.txt"), anonymize = "add")
   # saveRDS(test,"EnglishIos24H_default.rds", version = 2)
 
   # load and check file
-  test <- readRDS(system.file("EnglishIos24H_default.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "parsing", "EnglishIos24H_default.rds"))
   attr(test, "parsedAt") <- NULL
 
-  testfile <- hush(parse_chat(system.file("englishios24h.txt", package = "WhatsR")))
+  testfile <- hush(parse_chat(test_path("fixtures", "chats", "englishios24h.txt")))
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, reference_with_empty_mentions(test))
+  expect_identical(testfile, test)
 
 })
 
@@ -344,18 +330,18 @@ test_that("Parsing Chatlogs: German, Android, ampm; default", {
   }
 
   # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # test <- parse_chat(system.file("germanandroidampm.txt", package = "WhatsR"), anonymize = "add")
+  # test <- parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt"), anonymize = "add")
   # saveRDS(test,"GermanAndroidAMPM_default.rds", version = 2)
 
   # load and check file
-  test <- readRDS(system.file("GermanAndroidAMPM_default.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "parsing", "GermanAndroidAMPM_default.rds"))
   attr(test, "parsedAt") <- NULL
 
-  testfile <- hush(parse_chat(system.file("germanandroidampm.txt", package = "WhatsR")))
+  testfile <- hush(parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt")))
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, reference_with_empty_mentions(test))
+  expect_identical(testfile, test)
 })
 
 test_that("Parsing Chatlogs: German, Ios, ampm; default", {
@@ -374,18 +360,18 @@ test_that("Parsing Chatlogs: German, Ios, ampm; default", {
   }
 
   # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # test <- parse_chat(system.file("germaniosampm.txt", package = "WhatsR"), anonymize = "add")
+  # test <- parse_chat(test_path("fixtures", "chats", "germaniosampm.txt"), anonymize = "add")
   # saveRDS(test,"GermanIosAMPM_default.rds", version = 2)
 
   # load and check file
-  test <- readRDS(system.file("GermanIosAMPM_default.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "parsing", "GermanIosAMPM_default.rds"))
   attr(test, "parsedAt") <- NULL
 
-  testfile <- hush(parse_chat(system.file("germaniosampm.txt", package = "WhatsR")))
+  testfile <- hush(parse_chat(test_path("fixtures", "chats", "germaniosampm.txt")))
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, reference_with_empty_mentions(test))
+  expect_identical(testfile, test)
 })
 
 test_that("Parsing Chatlogs: English, Android, ampm; default", {
@@ -404,18 +390,18 @@ test_that("Parsing Chatlogs: English, Android, ampm; default", {
   }
 
   # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # test <- parse_chat(system.file("englishandroidampm.txt", package = "WhatsR"), anonymize = "add")
+  # test <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"), anonymize = "add")
   # saveRDS(test,"EnglishAndroidAMPM_default.rds", version = 2)
 
   # load and check file
-  test <- readRDS(system.file("EnglishAndroidAMPM_default.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "parsing", "EnglishAndroidAMPM_default.rds"))
   attr(test, "parsedAt") <- NULL
 
-  testfile <- hush(parse_chat(system.file("englishandroidampm.txt", package = "WhatsR")))
+  testfile <- hush(parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt")))
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, reference_with_empty_mentions(test))
+  expect_identical(testfile, test)
 })
 
 test_that("Parsing Chatlogs: English, Ios, ampm; default", {
@@ -434,18 +420,18 @@ test_that("Parsing Chatlogs: English, Ios, ampm; default", {
   }
 
   # generate and write file [Use this to recreate test files when parse_chat() changed]
-  # test <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"), anonymize = "add")
+  # test <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = "add")
   # saveRDS(test,"EnglishIosAMPM_default.rds", version = 2)
 
   # load and check file
-  test <- readRDS(system.file("EnglishIosAMPM_default.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "parsing", "EnglishIosAMPM_default.rds"))
   attr(test, "parsedAt") <- NULL
 
-  testfile <- hush(parse_chat(system.file("englishiosampm.txt", package = "WhatsR")))
+  testfile <- hush(parse_chat(test_path("fixtures", "chats", "englishiosampm.txt")))
   attr(testfile, "parsedAt") <- NULL
 
   # checking
-  expect_identical(testfile, reference_with_empty_mentions(test))
+  expect_identical(testfile, test)
 })
 
 
@@ -467,7 +453,7 @@ test_that("Chat summary function", {
   }
 
   # Import data
-  data <- parse_chat(system.file("englishandroidampm.txt", package = "WhatsR"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"))
 
   test1 <- hush(summarize_chat(data, exclude_sm = FALSE))
   test2 <- hush(summarize_chat(data, exclude_sm = TRUE))
@@ -476,8 +462,8 @@ test_that("Chat summary function", {
   #saveRDS(test1,"summarize_chat1.rds",version = 2)
   #saveRDS(test2,"summarize_chat2.rds",version = 2)
 
-  test_version1 <- readRDS(system.file("summarize_chat1.rds", package = "WhatsR"))
-  test_version2 <- readRDS(system.file("summarize_chat2.rds", package = "WhatsR"))
+  test_version1 <- readRDS(test_path("fixtures", "expected", "summaries", "summarize_chat1.rds"))
+  test_version2 <- readRDS(test_path("fixtures", "expected", "summaries", "summarize_chat2.rds"))
 
   expect_identical(unclass(test1), test_version1)
   expect_identical(unclass(test2), test_version2)
@@ -501,15 +487,15 @@ test_that("Anoynmization & Consent", {
   }
 
   # all data types, anon = add, consent = NA
-  data_e_ios_24_add_NA <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), anonymize = "add")
-  data_e_android_24_add_NA <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"), anonymize = "add")
-  data_e_ios_ampm_add_NA <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"), anonymize = "add")
-  data_e_android_ampm_add_NA <- parse_chat(system.file("englishandroidampm.txt", package = "WhatsR"), anonymize = "add")
+  data_e_ios_24_add_NA <- parse_chat(test_path("fixtures", "chats", "englishios24h.txt"), anonymize = "add")
+  data_e_android_24_add_NA <- parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt"), anonymize = "add")
+  data_e_ios_ampm_add_NA <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = "add")
+  data_e_android_ampm_add_NA <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"), anonymize = "add")
 
-  data_g_ios_24_add_NA <- parse_chat(system.file("germanios24h.txt", package = "WhatsR"), anonymize = "add")
-  data_g_android_24_add_NA <- parse_chat(system.file("germanandroid24h.txt", package = "WhatsR"), anonymize = "add")
-  data_g_ios_ampm_add_NA <- parse_chat(system.file("germaniosampm.txt", package = "WhatsR"), anonymize = "add")
-  data_g_android_ampm_add_NA <- parse_chat(system.file("germanandroidampm.txt", package = "WhatsR"), anonymize = "add")
+  data_g_ios_24_add_NA <- parse_chat(test_path("fixtures", "chats", "germanios24h.txt"), anonymize = "add")
+  data_g_android_24_add_NA <- parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt"), anonymize = "add")
+  data_g_ios_ampm_add_NA <- parse_chat(test_path("fixtures", "chats", "germaniosampm.txt"), anonymize = "add")
+  data_g_android_ampm_add_NA <- parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt"), anonymize = "add")
 
 
 
@@ -552,15 +538,15 @@ test_that("Anoynmization & Consent", {
 #####
 
   # all data types, anon = TRUE, consent = NA
-  data_e_ios_24_TRUE_NA <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), anonymize = TRUE)
-  data_e_android_24_TRUE_NA <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"), anonymize = TRUE)
-  data_e_ios_ampm_TRUE_NA <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"), anonymize = TRUE)
-  data_e_android_ampm_TRUE_NA <- parse_chat(system.file("englishandroidampm.txt", package = "WhatsR"), anonymize = TRUE)
+  data_e_ios_24_TRUE_NA <- parse_chat(test_path("fixtures", "chats", "englishios24h.txt"), anonymize = TRUE)
+  data_e_android_24_TRUE_NA <- parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt"), anonymize = TRUE)
+  data_e_ios_ampm_TRUE_NA <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = TRUE)
+  data_e_android_ampm_TRUE_NA <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"), anonymize = TRUE)
 
-  data_g_ios_24_TRUE_NA <- parse_chat(system.file("germanios24h.txt", package = "WhatsR"), anonymize = TRUE)
-  data_g_android_24_TRUE_NA <- parse_chat(system.file("germanandroid24h.txt", package = "WhatsR"), anonymize = TRUE)
-  data_g_ios_ampm_TRUE_NA <- parse_chat(system.file("germaniosampm.txt", package = "WhatsR"), anonymize = TRUE)
-  data_g_android_ampm_TRUE_NA <- parse_chat(system.file("germanandroidampm.txt", package = "WhatsR"), anonymize = TRUE)
+  data_g_ios_24_TRUE_NA <- parse_chat(test_path("fixtures", "chats", "germanios24h.txt"), anonymize = TRUE)
+  data_g_android_24_TRUE_NA <- parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt"), anonymize = TRUE)
+  data_g_ios_ampm_TRUE_NA <- parse_chat(test_path("fixtures", "chats", "germaniosampm.txt"), anonymize = TRUE)
+  data_g_android_ampm_TRUE_NA <- parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt"), anonymize = TRUE)
 
 
 
@@ -607,15 +593,15 @@ test_that("Anoynmization & Consent", {
 
 
   # all data types, anon = FALSE, consent = NA
-  data_e_ios_24_FALSE_NA <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), anonymize = FALSE)
-  data_e_android_24_FALSE_NA <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"), anonymize = FALSE)
-  data_e_ios_ampm_FALSE_NA <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"), anonymize = FALSE)
-  data_e_android_ampm_FALSE_NA <- parse_chat(system.file("englishandroidampm.txt", package = "WhatsR"), anonymize = FALSE)
+  data_e_ios_24_FALSE_NA <- parse_chat(test_path("fixtures", "chats", "englishios24h.txt"), anonymize = FALSE)
+  data_e_android_24_FALSE_NA <- parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt"), anonymize = FALSE)
+  data_e_ios_ampm_FALSE_NA <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = FALSE)
+  data_e_android_ampm_FALSE_NA <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"), anonymize = FALSE)
 
-  data_g_ios_24_FALSE_NA <- parse_chat(system.file("germanios24h.txt", package = "WhatsR"), anonymize = FALSE)
-  data_g_android_24_FALSE_NA <- parse_chat(system.file("germanandroid24h.txt", package = "WhatsR"), anonymize = FALSE)
-  data_g_ios_ampm_FALSE_NA <- parse_chat(system.file("germaniosampm.txt", package = "WhatsR"), anonymize = FALSE)
-  data_g_android_ampm_FALSE_NA <- parse_chat(system.file("germanandroidampm.txt", package = "WhatsR"), anonymize = FALSE)
+  data_g_ios_24_FALSE_NA <- parse_chat(test_path("fixtures", "chats", "germanios24h.txt"), anonymize = FALSE)
+  data_g_android_24_FALSE_NA <- parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt"), anonymize = FALSE)
+  data_g_ios_ampm_FALSE_NA <- parse_chat(test_path("fixtures", "chats", "germaniosampm.txt"), anonymize = FALSE)
+  data_g_android_ampm_FALSE_NA <- parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt"), anonymize = FALSE)
 
 
   #TESTS
@@ -662,15 +648,15 @@ test_that("Anoynmization & Consent", {
 
 
   # all data types, anon = add, consent = "I hereby consent to donate anonymized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications."
-  data_e_ios_24_add_match <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), anonymize = "add",consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
-  data_e_android_24_add_match <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"), anonymize = "add",consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
-  data_e_ios_ampm_add_match <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"), anonymize = "add",consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
-  data_e_android_ampm_add_match <- parse_chat(system.file("englishandroidampm.txt", package = "WhatsR"), anonymize = "add",consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
+  data_e_ios_24_add_match <- parse_chat(test_path("fixtures", "chats", "englishios24h.txt"), anonymize = "add",consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
+  data_e_android_24_add_match <- parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt"), anonymize = "add",consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
+  data_e_ios_ampm_add_match <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = "add",consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
+  data_e_android_ampm_add_match <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"), anonymize = "add",consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
 
-  data_g_ios_24_add_match <- parse_chat(system.file("germanios24h.txt", package = "WhatsR"), anonymize = "add",consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
-  data_g_android_24_add_match <- parse_chat(system.file("germanandroid24h.txt", package = "WhatsR"), anonymize = "add",consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
-  data_g_ios_ampm_add_match <- parse_chat(system.file("germaniosampm.txt", package = "WhatsR"), anonymize = "add",consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
-  data_g_android_ampm_add_match <- parse_chat(system.file("germanandroidampm.txt", package = "WhatsR"), anonymize = "add",consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
+  data_g_ios_24_add_match <- parse_chat(test_path("fixtures", "chats", "germanios24h.txt"), anonymize = "add",consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
+  data_g_android_24_add_match <- parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt"), anonymize = "add",consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
+  data_g_ios_ampm_add_match <- parse_chat(test_path("fixtures", "chats", "germaniosampm.txt"), anonymize = "add",consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
+  data_g_android_ampm_add_match <- parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt"), anonymize = "add",consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
 
 
 
@@ -717,15 +703,15 @@ test_that("Anoynmization & Consent", {
 
 
   # all data types, anon = TRUE, consent = "I hereby consent to donate anonymized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications."
-  data_e_ios_24_TRUE_match <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), anonymize = TRUE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
-  data_e_android_24_TRUE_match <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"), anonymize = TRUE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
-  data_e_ios_ampm_TRUE_match <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"), anonymize = TRUE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
-  data_e_android_ampm_TRUE_match <- parse_chat(system.file("englishandroidampm.txt", package = "WhatsR"), anonymize = TRUE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
+  data_e_ios_24_TRUE_match <- parse_chat(test_path("fixtures", "chats", "englishios24h.txt"), anonymize = TRUE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
+  data_e_android_24_TRUE_match <- parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt"), anonymize = TRUE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
+  data_e_ios_ampm_TRUE_match <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = TRUE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
+  data_e_android_ampm_TRUE_match <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"), anonymize = TRUE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
 
-  data_g_ios_24_TRUE_match <- parse_chat(system.file("germanios24h.txt", package = "WhatsR"), anonymize = TRUE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
-  data_g_android_24_TRUE_match <- parse_chat(system.file("germanandroid24h.txt", package = "WhatsR"), anonymize = TRUE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
-  data_g_ios_ampm_TRUE_match <- parse_chat(system.file("germaniosampm.txt", package = "WhatsR"), anonymize = TRUE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
-  data_g_android_ampm_TRUE_match <- parse_chat(system.file("germanandroidampm.txt", package = "WhatsR"), anonymize = TRUE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
+  data_g_ios_24_TRUE_match <- parse_chat(test_path("fixtures", "chats", "germanios24h.txt"), anonymize = TRUE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
+  data_g_android_24_TRUE_match <- parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt"), anonymize = TRUE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
+  data_g_ios_ampm_TRUE_match <- parse_chat(test_path("fixtures", "chats", "germaniosampm.txt"), anonymize = TRUE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
+  data_g_android_ampm_TRUE_match <- parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt"), anonymize = TRUE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
 
 
 
@@ -772,15 +758,15 @@ test_that("Anoynmization & Consent", {
 
 
   # all data types, anon = FALSE, consent = "I hereby consent to donate anonymized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications."
-  data_e_ios_24_FALSE_match <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), anonymize = FALSE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
-  data_e_android_24_FALSE_match <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"), anonymize = FALSE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
-  data_e_ios_ampm_FALSE_match <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"), anonymize = FALSE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
-  data_e_android_ampm_FALSE_match <- parse_chat(system.file("englishandroidampm.txt", package = "WhatsR"), anonymize = FALSE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
+  data_e_ios_24_FALSE_match <- parse_chat(test_path("fixtures", "chats", "englishios24h.txt"), anonymize = FALSE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
+  data_e_android_24_FALSE_match <- parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt"), anonymize = FALSE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
+  data_e_ios_ampm_FALSE_match <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = FALSE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
+  data_e_android_ampm_FALSE_match <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"), anonymize = FALSE,consent = "I hereby consent to donate anonimized metainformation of this conversation for research purposes. No personal identifiable information about myself will be saved. I am aware that my data will be used for research about data donation behaviors and will be made available in anonomized form to other researchers and used in aggregated form in research publications.")
 
-  data_g_ios_24_FALSE_match <- parse_chat(system.file("germanios24h.txt", package = "WhatsR"), anonymize = FALSE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
-  data_g_android_24_FALSE_match <- parse_chat(system.file("germanandroid24h.txt", package = "WhatsR"), anonymize = FALSE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
-  data_g_ios_ampm_FALSE_match <- parse_chat(system.file("germaniosampm.txt", package = "WhatsR"), anonymize = FALSE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
-  data_g_android_ampm_FALSE_match <- parse_chat(system.file("germanandroidampm.txt", package = "WhatsR"), anonymize = FALSE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
+  data_g_ios_24_FALSE_match <- parse_chat(test_path("fixtures", "chats", "germanios24h.txt"), anonymize = FALSE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
+  data_g_android_24_FALSE_match <- parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt"), anonymize = FALSE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
+  data_g_ios_ampm_FALSE_match <- parse_chat(test_path("fixtures", "chats", "germaniosampm.txt"), anonymize = FALSE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
+  data_g_android_ampm_FALSE_match <- parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt"), anonymize = FALSE,consent = "Ich gebe hiermit meine informierte Einwilligung zur Spende von anonymisierte Metainformationen aus dieser Konversation für Forschungszwecke. Es werden keine personenbezogenen Daten über mich gespeichert. Mir ist bewusst, dass meine Daten für Forschungszwecke zum Thema Datenspendeverhalten in aggregierter Form für Publikationen genutzt werden. Meine Daten können auch anonymisert anderen Forschern bereitgestellt werden.")
 
 
 
@@ -826,15 +812,15 @@ test_that("Anoynmization & Consent", {
   ####
 
   # all data types, anon = add, consent = "Test String not contained in any messages"
-  data_e_ios_24_add_mismatch <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), anonymize = "add",consent = "Test String not contained in any messages")
-  data_e_android_24_add_mismatch <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"), anonymize = "add",consent = "Test String not contained in any messages")
-  data_e_ios_ampm_add_mismatch <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"), anonymize = "add",consent = "Test String not contained in any messages")
-  data_e_android_ampm_add_mismatch <- parse_chat(system.file("englishandroidampm.txt", package = "WhatsR"), anonymize = "add",consent = "Test String not contained in any messages")
+  data_e_ios_24_add_mismatch <- parse_chat(test_path("fixtures", "chats", "englishios24h.txt"), anonymize = "add",consent = "Test String not contained in any messages")
+  data_e_android_24_add_mismatch <- parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt"), anonymize = "add",consent = "Test String not contained in any messages")
+  data_e_ios_ampm_add_mismatch <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = "add",consent = "Test String not contained in any messages")
+  data_e_android_ampm_add_mismatch <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"), anonymize = "add",consent = "Test String not contained in any messages")
 
-  data_g_ios_24_add_mismatch  <- parse_chat(system.file("germanios24h.txt", package = "WhatsR"), anonymize = "add",consent = "Test String not contained in any messages")
-  data_g_android_24_add_mismatch <- parse_chat(system.file("germanandroid24h.txt", package = "WhatsR"), anonymize = "add",consent = "Test String not contained in any messages")
-  data_g_ios_ampm_add_mismatch <- parse_chat(system.file("germaniosampm.txt", package = "WhatsR"), anonymize = "add",consent = "Test String not contained in any messages")
-  data_g_android_ampm_add_mismatch <- parse_chat(system.file("germanandroidampm.txt", package = "WhatsR"), anonymize = "add",consent = "Test String not contained in any messages")
+  data_g_ios_24_add_mismatch  <- parse_chat(test_path("fixtures", "chats", "germanios24h.txt"), anonymize = "add",consent = "Test String not contained in any messages")
+  data_g_android_24_add_mismatch <- parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt"), anonymize = "add",consent = "Test String not contained in any messages")
+  data_g_ios_ampm_add_mismatch <- parse_chat(test_path("fixtures", "chats", "germaniosampm.txt"), anonymize = "add",consent = "Test String not contained in any messages")
+  data_g_android_ampm_add_mismatch <- parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt"), anonymize = "add",consent = "Test String not contained in any messages")
 
 
 
@@ -882,15 +868,15 @@ test_that("Anoynmization & Consent", {
 
 
   # all data types, anon = TRUE, consent = "Test String not contained in any messages"
-  data_e_ios_24_TRUE_mismatch <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), anonymize = TRUE,consent = "Test String not contained in any messages")
-  data_e_android_24_TRUE_mismatch <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"), anonymize = TRUE,consent = "Test String not contained in any messages")
-  data_e_ios_ampm_TRUE_mismatch <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"), anonymize = TRUE,consent = "Test String not contained in any messages")
-  data_e_android_ampm_TRUE_mismatch <- parse_chat(system.file("englishandroidampm.txt", package = "WhatsR"), anonymize = TRUE,consent = "Test String not contained in any messages")
+  data_e_ios_24_TRUE_mismatch <- parse_chat(test_path("fixtures", "chats", "englishios24h.txt"), anonymize = TRUE,consent = "Test String not contained in any messages")
+  data_e_android_24_TRUE_mismatch <- parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt"), anonymize = TRUE,consent = "Test String not contained in any messages")
+  data_e_ios_ampm_TRUE_mismatch <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = TRUE,consent = "Test String not contained in any messages")
+  data_e_android_ampm_TRUE_mismatch <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"), anonymize = TRUE,consent = "Test String not contained in any messages")
 
-  data_g_ios_24_TRUE_mismatch <- parse_chat(system.file("germanios24h.txt", package = "WhatsR"), anonymize = TRUE,consent = "Test String not contained in any messages")
-  data_g_android_24_TRUE_mismatch <- parse_chat(system.file("germanandroid24h.txt", package = "WhatsR"), anonymize = TRUE,consent = "Test String not contained in any messages")
-  data_g_ios_ampm_TRUE_mismatch <- parse_chat(system.file("germaniosampm.txt", package = "WhatsR"), anonymize = TRUE,consent = "Test String not contained in any messages")
-  data_g_android_ampm_TRUE_mismatch <- parse_chat(system.file("germanandroidampm.txt", package = "WhatsR"), anonymize = TRUE,consent = "Test String not contained in any messages")
+  data_g_ios_24_TRUE_mismatch <- parse_chat(test_path("fixtures", "chats", "germanios24h.txt"), anonymize = TRUE,consent = "Test String not contained in any messages")
+  data_g_android_24_TRUE_mismatch <- parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt"), anonymize = TRUE,consent = "Test String not contained in any messages")
+  data_g_ios_ampm_TRUE_mismatch <- parse_chat(test_path("fixtures", "chats", "germaniosampm.txt"), anonymize = TRUE,consent = "Test String not contained in any messages")
+  data_g_android_ampm_TRUE_mismatch <- parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt"), anonymize = TRUE,consent = "Test String not contained in any messages")
 
 
   #TESTS
@@ -935,15 +921,15 @@ test_that("Anoynmization & Consent", {
 
 
   # all data types, anon = FALSE, consent = "Test String not contained in any messages"
-  data_e_ios_24_FALSE_mismatch <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), anonymize = FALSE,consent = "Test String not contained in any messages")
-  data_e_android_24_FALSE_mismatch <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"), anonymize = FALSE,consent = "Test String not contained in any messages")
-  data_e_ios_ampm_FALSE_mismatch <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"), anonymize = FALSE,consent = "Test String not contained in any messages")
-  data_e_android_ampm_FALSE_mismatch <- parse_chat(system.file("englishandroidampm.txt", package = "WhatsR"), anonymize = FALSE,consent = "Test String not contained in any messages")
+  data_e_ios_24_FALSE_mismatch <- parse_chat(test_path("fixtures", "chats", "englishios24h.txt"), anonymize = FALSE,consent = "Test String not contained in any messages")
+  data_e_android_24_FALSE_mismatch <- parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt"), anonymize = FALSE,consent = "Test String not contained in any messages")
+  data_e_ios_ampm_FALSE_mismatch <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = FALSE,consent = "Test String not contained in any messages")
+  data_e_android_ampm_FALSE_mismatch <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"), anonymize = FALSE,consent = "Test String not contained in any messages")
 
-  data_g_ios_24_FALSE_mismatch <- parse_chat(system.file("germanios24h.txt", package = "WhatsR"), anonymize = FALSE,consent = "Test String not contained in any messages")
-  data_g_android_24_FALSE_mismatch <- parse_chat(system.file("germanandroid24h.txt", package = "WhatsR"), anonymize = FALSE,consent = "Test String not contained in any messages")
-  data_g_ios_ampm_FALSE_mismatch <- parse_chat(system.file("germaniosampm.txt", package = "WhatsR"), anonymize = FALSE,consent = "Test String not contained in any messages")
-  data_g_android_ampm_FALSE_mismatch <- parse_chat(system.file("germanandroidampm.txt", package = "WhatsR"), anonymize = FALSE,consent = "Test String not contained in any messages")
+  data_g_ios_24_FALSE_mismatch <- parse_chat(test_path("fixtures", "chats", "germanios24h.txt"), anonymize = FALSE,consent = "Test String not contained in any messages")
+  data_g_android_24_FALSE_mismatch <- parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt"), anonymize = FALSE,consent = "Test String not contained in any messages")
+  data_g_ios_ampm_FALSE_mismatch <- parse_chat(test_path("fixtures", "chats", "germaniosampm.txt"), anonymize = FALSE,consent = "Test String not contained in any messages")
+  data_g_android_ampm_FALSE_mismatch <- parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt"), anonymize = FALSE,consent = "Test String not contained in any messages")
 
 
   #TESTS
@@ -1003,7 +989,7 @@ test_that("tailoring function", {
     tmp <- code
   }
 
-  data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"), anonymize = "add")
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = "add")
   attr(data, "parsedAt") <- NULL
 
   tailored_data1 <- tailor_chat(data,
@@ -1016,8 +1002,8 @@ test_that("tailoring function", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # saveRDS(tailored_data1,"TailoredData1.rds",version = 2)
 
-  test <- readRDS(system.file("TailoredData1.rds", package = "WhatsR"))
-  expect_identical(tailored_data1, reference_with_empty_mentions(test))
+  test <- readRDS(test_path("fixtures", "expected", "summaries", "TailoredData1.rds"))
+  expect_identical(tailored_data1, test)
 
   tailored_data2 <- tailor_chat(data,
     names = "Dave",
@@ -1029,8 +1015,8 @@ test_that("tailoring function", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # saveRDS(tailored_data2,"TailoredData2.rds",version = 2)
 
-  test <- readRDS(system.file("TailoredData2.rds", package = "WhatsR"))
-  expect_identical(tailored_data2, reference_with_empty_mentions(test))
+  test <- readRDS(test_path("fixtures", "expected", "summaries", "TailoredData2.rds"))
+  expect_identical(tailored_data2, test)
 
   tailored_data3 <- tailor_chat(data,
     names = "Dave",
@@ -1042,8 +1028,8 @@ test_that("tailoring function", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # saveRDS(tailored_data3,"TailoredData3.rds",version = 2)
 
-  test <- readRDS(system.file("TailoredData3.rds", package = "WhatsR"))
-  expect_identical(tailored_data3, reference_with_empty_mentions(test))
+  test <- readRDS(test_path("fixtures", "expected", "summaries", "TailoredData3.rds"))
+  expect_identical(tailored_data3, test)
 
   tailored_data4 <- tailor_chat(data,
     names = "all",
@@ -1055,8 +1041,8 @@ test_that("tailoring function", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # saveRDS(tailored_data4,"TailoredData4.rds",version = 2)
 
-  test <- readRDS(system.file("TailoredData4.rds", package = "WhatsR"))
-  expect_identical(tailored_data4, reference_with_empty_mentions(test))
+  test <- readRDS(test_path("fixtures", "expected", "summaries", "TailoredData4.rds"))
+  expect_identical(tailored_data4, test)
 })
 
 
@@ -1068,7 +1054,7 @@ test_that("tailoring function", {
 # See: https://github.com/REditorSupport/vscode-R/issues/293
 test_that("Plotting Emoji", {
   with_emoji_device({
-    data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+    data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
     test_emoji1 <- plot_emoji(data,
                               names = "all",
@@ -1083,7 +1069,7 @@ test_that("Plotting Emoji", {
     # generate and write file [Use this to recreate test files when parse_chat() changed]
     #saveRDS(test_emoji1,"test_emoji1.rds",version = 2)
 
-    test <- readRDS(system.file("test_emoji1.rds", package = "WhatsR"))
+    test <- readRDS(test_path("fixtures", "expected", "plots", "test_emoji1.rds"))
     expect_identical(test_emoji1, test)
 
     test_emoji2 <- plot_emoji(data,
@@ -1099,7 +1085,7 @@ test_that("Plotting Emoji", {
     # generate and write file [Use this to recreate test files when parse_chat() changed]
     #saveRDS(test_emoji2,"test_emoji2.rds",version = 2)
 
-    test <- readRDS(system.file("test_emoji2.rds", package = "WhatsR"))
+    test <- readRDS(test_path("fixtures", "expected", "plots", "test_emoji2.rds"))
     expect_identical(test_emoji2, test)
 
     test_emoji3 <- plot_emoji(data,
@@ -1116,7 +1102,7 @@ test_that("Plotting Emoji", {
     # generate and write file [Use this to recreate test files when parse_chat() changed]
     #saveRDS(test_emoji3,"test_emoji3.rds",version = 2)
 
-    test <- readRDS(system.file("test_emoji3.rds", package = "WhatsR"))
+    test <- readRDS(test_path("fixtures", "expected", "plots", "test_emoji3.rds"))
     expect_identical(test_emoji3, test)
 
     test_emoji4 <- plot_emoji(data,
@@ -1135,7 +1121,7 @@ test_that("Plotting Emoji", {
     # generate and write file [Use this to recreate test files when parse_chat() changed]
     #saveRDS(test_emoji4,"test_emoji4.rds",version = 2)
 
-    test <- readRDS(system.file("test_emoji4.rds", package = "WhatsR"))
+    test <- readRDS(test_path("fixtures", "expected", "plots", "test_emoji4.rds"))
     expect_identical(test_emoji4, test)
   })
 })
@@ -1155,7 +1141,7 @@ test_that("Plotting Links", {
     tmp <- code
   }
 
-  data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
   test_links1 <- plot_links(data,
     names = "all",
@@ -1173,7 +1159,7 @@ test_that("Plotting Links", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_links1,"test_links1.rds",version = 2)
 
-  test <- readRDS(system.file("test_links1.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_links1.rds"))
   expect_identical(test_links1, test)
 
 
@@ -1193,7 +1179,7 @@ test_that("Plotting Links", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_links2,"test_links2.rds",version = 2)
 
-  test <- readRDS(system.file("test_links2.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_links2.rds"))
   expect_identical(test_links2, test)
 
   test_links3 <- plot_links(data,
@@ -1212,7 +1198,7 @@ test_that("Plotting Links", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_links3,"test_links3.rds",version = 2)
 
-  test <- readRDS(system.file("test_links3.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_links3.rds"))
   expect_identical(test_links3, test)
 
 
@@ -1233,7 +1219,7 @@ test_that("Plotting Links", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_links4,"test_links4.rds",version = 2)
 
-  test <- readRDS(system.file("test_links4.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_links4.rds"))
   expect_identical(test_links4, test)
 
 })
@@ -1254,7 +1240,7 @@ test_that("Plotting Media", {
     tmp <- code
   }
 
-  data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
   test_media1 <- plot_media(data,
     names = "all",
@@ -1271,7 +1257,7 @@ test_that("Plotting Media", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_media1,"test_media1.rds",version = 2)
 
-  test <- readRDS(system.file("test_media1.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_media1.rds"))
   expect_identical(test_media1, test)
 
   test_media2 <- plot_media(data,
@@ -1305,7 +1291,7 @@ test_that("Plotting Media", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_media3,"test_media3.rds",version = 2)
 
-  test <- readRDS(system.file("test_media3.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_media3.rds"))
   expect_identical(test_media3, test)
 
   test_media4 <- plot_media(data,
@@ -1323,7 +1309,7 @@ test_that("Plotting Media", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_media4,"test_media4.rds",version = 2)
 
-  test <- readRDS(system.file("test_media4.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_media4.rds"))
   expect_identical(test_media4, test)
 })
 
@@ -1342,7 +1328,7 @@ test_that("Plotting Media", {
      tmp <- code
    }
 
-   data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
    test_location1  <- plot_locations(data,
                                      return_data = TRUE,
@@ -1355,7 +1341,7 @@ test_that("Plotting Media", {
    # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_location1,"test_location1.rds",version = 2)
 
-   test <- readRDS(system.file("test_location1.rds", package = "WhatsR"))
+   test <- readRDS(test_path("fixtures", "expected", "plots", "test_location1.rds"))
    expect_identical(test_location1[, names(test_location1) != "color", drop = FALSE],
                     test[, names(test) != "color", drop = FALSE])
 
@@ -1369,7 +1355,7 @@ test_that("Plotting Media", {
    # generate and write file [Use this to recreate test files when parse_chat() changed]
    #saveRDS(test_location2,"test_location2.rds",version = 2)
 
-   test <- readRDS(system.file("test_location2.rds", package = "WhatsR"))
+   test <- readRDS(test_path("fixtures", "expected", "plots", "test_location2.rds"))
    expect_identical(test_location2[, names(test_location2) != "color", drop = FALSE],
                     test[, names(test) != "color", drop = FALSE])
 
@@ -1385,7 +1371,7 @@ test_that("Plotting Media", {
    # generate and write file [Use this to recreate test files when parse_chat() changed]
    #saveRDS(test_location3,"test_location3.rds",version = 2)
 
-   test <- readRDS(system.file("test_location3.rds", package = "WhatsR"))
+   test <- readRDS(test_path("fixtures", "expected", "plots", "test_location3.rds"))
    expect_identical(test_location3[, names(test_location3) != "color", drop = FALSE],
                     test[, names(test) != "color", drop = FALSE])
 
@@ -1400,7 +1386,7 @@ test_that("Plotting Media", {
    # generate and write file [Use this to recreate test files when parse_chat() changed]
    #saveRDS(test_location4,"test_location4.rds",version = 2)
 
-   test <- readRDS(system.file("test_location4.rds", package = "WhatsR"))
+   test <- readRDS(test_path("fixtures", "expected", "plots", "test_location4.rds"))
    expect_identical(test_location4[, names(test_location4) != "color", drop = FALSE],
                     test[, names(test) != "color", drop = FALSE])
 
@@ -1427,7 +1413,7 @@ test_that("Plotting Messages", {
     tmp <- code
   }
 
-  data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
   test_messages1 <- plot_messages(data,
     names = "all",
@@ -1441,7 +1427,7 @@ test_that("Plotting Messages", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_messages1,"test_messages1.rds",version = 2)
 
-  test <- readRDS(system.file("test_messages1.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_messages1.rds"))
   expect_identical(test_messages1, test)
 
 
@@ -1457,7 +1443,7 @@ test_that("Plotting Messages", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_messages2,"test_messages2.rds",version = 2)
 
-  test <- readRDS(system.file("test_messages2.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_messages2.rds"))
   expect_identical(test_messages2, test)
 
   test_messages3 <- plot_messages(data,
@@ -1472,7 +1458,7 @@ test_that("Plotting Messages", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_messages3,"test_messages3.rds",version = 2)
 
-  test <- readRDS(system.file("test_messages3.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_messages3.rds"))
   expect_identical(test_messages3, test)
 
   test_messages4 <- plot_messages(data,
@@ -1487,7 +1473,7 @@ test_that("Plotting Messages", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_messages4,"test_messages4.rds",version = 2)
 
-  test <- readRDS(system.file("test_messages4.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_messages4.rds"))
   expect_identical(test_messages4, test)
 })
 
@@ -1508,7 +1494,7 @@ test_that("Plotting Replytimes", {
     tmp <- code
   }
 
-  data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
   test_replytimes1 <- plot_replytimes(data,
     names = "all",
@@ -1524,7 +1510,7 @@ test_that("Plotting Replytimes", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_replytimes1,"test_replytimes1.rds",version = 2)
 
-  test <- readRDS(system.file("test_replytimes1.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_replytimes1.rds"))
   expect_identical(test_replytimes1, test)
 
 
@@ -1542,7 +1528,7 @@ test_that("Plotting Replytimes", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_replytimes2,"test_replytimes2.rds",version = 2)
 
-  test <- readRDS(system.file("test_replytimes2.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_replytimes2.rds"))
   expect_identical(test_replytimes2, test)
 
 
@@ -1561,7 +1547,7 @@ test_that("Plotting Replytimes", {
   #saveRDS(test_replytimes3,"test_replytimes3.rds",version = 2)
 
 
-  test <- readRDS(system.file("test_replytimes3.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_replytimes3.rds"))
   # Legacy snapshots treated a group with one missing boundary interval as NA.
   # Retain the old assertions elsewhere and independently recompute those medians.
   old_missing <- is.na(test[["Median Reply time"]])
@@ -1591,7 +1577,7 @@ test_that("Plotting Replytimes", {
   #saveRDS(test_replytimes4,"test_replytimes4.rds",version = 2)
 
 
-  test <- readRDS(system.file("test_replytimes4.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_replytimes4.rds"))
   old_missing <- is.na(test[["Median Reply time"]])
   expect_identical(test_replytimes4[, names(test_replytimes4) != "Median Reply time", drop = FALSE],
                    test[, names(test) != "Median Reply time", drop = FALSE])
@@ -1622,7 +1608,7 @@ test_that("Plotting tokens", {
     tmp <- code
   }
 
-  data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
   attr(data, "parsedAt") <- NULL
 
   test_tokens1 <- plot_tokens(data,
@@ -1637,7 +1623,7 @@ test_that("Plotting tokens", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # saveRDS(test_tokens1,"test_tokens1.rds",version = 2)
 
-  test <- readRDS(system.file("test_tokens1.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_tokens1.rds"))
   # expect_identical(test_tokens1, test)
 
   test_tokens2 <- plot_tokens(data,
@@ -1652,7 +1638,7 @@ test_that("Plotting tokens", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # saveRDS(test_tokens2,"test_tokens2.rds",version = 2)
 
-  test <- readRDS(system.file("test_tokens2.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_tokens2.rds"))
   # expect_identical(test_tokens2, test)
 
 
@@ -1668,7 +1654,7 @@ test_that("Plotting tokens", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   # saveRDS(test_tokens3,"test_tokens3.rds",version = 2)
 
-  test <- readRDS(system.file("test_tokens3.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_tokens3.rds"))
   # expect_identical(test_tokens3, test)
 
 
@@ -1703,7 +1689,7 @@ test_that("Plotting tokens over time", {
     tmp <- code
   }
 
-  data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
   test_tot1 <- plot_tokens_over_time(data,
     names = "all",
@@ -1717,7 +1703,7 @@ test_that("Plotting tokens over time", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_tot1,"test_tot1.rds",version = 2)
 
-  test <- readRDS(system.file("test_tot1.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_tot1.rds"))
   expect_identical(test_tot1, test)
 
 
@@ -1733,7 +1719,7 @@ test_that("Plotting tokens over time", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_tot2,"test_tot2.rds",version = 2)
 
-  test <- readRDS(system.file("test_tot2.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_tot2.rds"))
   expect_identical(test_tot2, test)
 
 
@@ -1749,7 +1735,7 @@ test_that("Plotting tokens over time", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_tot3,"test_tot3.rds",version = 2)
 
-  test <- readRDS(system.file("test_tot3.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_tot3.rds"))
   expect_identical(test_tot3, test)
 
 
@@ -1765,7 +1751,7 @@ test_that("Plotting tokens over time", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_tot4,"test_tot4.rds",version = 2)
 
-  test <- readRDS(system.file("test_tot4.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_tot4.rds"))
   expect_identical(test_tot4, test)
 })
 
@@ -1785,7 +1771,7 @@ test_that("Plotting Smilies", {
     tmp <- code
   }
 
-  data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
   test_smilies1 <- plot_smilies(data,
     names = "all",
@@ -1801,7 +1787,7 @@ test_that("Plotting Smilies", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_smilies1,"test_smilies1.rds",version = 2)
 
-  test <- readRDS(system.file("test_smilies1.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_smilies1.rds"))
   expect_identical(test_smilies1, test)
 
 
@@ -1819,7 +1805,7 @@ test_that("Plotting Smilies", {
   # saveRDS(test_smilies2,"test_smilies2.rds",version = 2)
 
 
-  test <- readRDS(system.file("test_smilies2.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_smilies2.rds"))
   expect_identical(test_smilies2, test)
 
   # TODO: This fails only when running check from RStudio, not with devtools::test()
@@ -1837,7 +1823,7 @@ test_that("Plotting Smilies", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_smilies3,"test_smilies3.rds",version = 2)
 
-  # test <- readRDS(system.file("test_smilies3.rds", package = "WhatsR"))
+  # test <- readRDS(test_path("fixtures", "expected", "plots", "test_smilies3.rds"))
   # expect_identical(test_smilies3,test)
 
   test_smilies4 <- plot_smilies(data,
@@ -1854,7 +1840,7 @@ test_that("Plotting Smilies", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_smilies4,"test_smilies4.rds",version = 2)
 
-   test <- readRDS(system.file("test_smilies4.rds", package = "WhatsR"))
+   test <- readRDS(test_path("fixtures", "expected", "plots", "test_smilies4.rds"))
    expect_identical(test_smilies4, test)
 })
 
@@ -1874,7 +1860,7 @@ test_that("Plotting Wordcloud", {
     tmp <- code
   }
 
-  data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
 
   test_wc1 <- plot_wordcloud(data,
@@ -1893,7 +1879,7 @@ test_that("Plotting Wordcloud", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_wc1,"test_wc1.rds",version = 2)
 
-  test <- readRDS(system.file("test_wc1.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_wc1.rds"))
   expect_identical(test_wc1, test)
 
 
@@ -1914,7 +1900,7 @@ test_that("Plotting Wordcloud", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_wc2,"test_wc2.rds",version = 2)
 
-  test <- readRDS(system.file("test_wc2.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_wc2.rds"))
   expect_identical(test_wc2, test)
 
   test_wc3 <- plot_wordcloud(data,
@@ -1933,7 +1919,7 @@ test_that("Plotting Wordcloud", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_wc3,"test_wc3.rds",version = 2)
 
-  test <- readRDS(system.file("test_wc3.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_wc3.rds"))
   expect_identical(test_wc3, test)
 
 
@@ -1953,7 +1939,7 @@ test_that("Plotting Wordcloud", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_wc4,"test_wc4.rds",version = 2)
 
-   test <- readRDS(system.file("test_wc4.rds", package = "WhatsR"))
+   test <- readRDS(test_path("fixtures", "expected", "plots", "test_wc4.rds"))
    expect_identical(test_wc4, test)
 })
 
@@ -1973,7 +1959,7 @@ test_that("Plotting Network", {
     tmp <- code
   }
 
-  data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
 
   test_network1 <- plot_network(data,
     names = "all",
@@ -1988,7 +1974,7 @@ test_that("Plotting Network", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_network1,"test_network1.rds",version = 2)
 
-  test <- readRDS(system.file("test_network1.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_network1.rds"))
   expect_identical(test_network1[names(test)], test)
 
   test_network2 <- plot_network(data,
@@ -2004,7 +1990,7 @@ test_that("Plotting Network", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_network2,"test_network2.rds",version = 2)
 
-  test <- readRDS(system.file("test_network2.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_network2.rds"))
   expect_identical(test_network2[names(test)], test)
 
   test_network3 <- plot_network(data,
@@ -2020,7 +2006,7 @@ test_that("Plotting Network", {
   # generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_network3,"test_network3.rds",version = 2)
 
-  test <- readRDS(system.file("test_network3.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_network3.rds"))
   expect_identical(test_network3[names(test)], test)
 
   test_network4 <- plot_network(data,
@@ -2036,13 +2022,13 @@ test_that("Plotting Network", {
   #generate and write file [Use this to recreate test files when parse_chat() changed]
   #saveRDS(test_network4,"test_network4.rds",version = 2)
 
-  test <- readRDS(system.file("test_network4.rds", package = "WhatsR"))
+  test <- readRDS(test_path("fixtures", "expected", "plots", "test_network4.rds"))
   expect_identical(test_network4[names(test)], test)
 })
 
 
 test_that("lexical dispersion returns the selected messages", {
-  data <- parse_chat(system.file("englishiosampm.txt", package = "WhatsR"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
   messages <- data$Sender != "WhatsApp System Message"
 
   all_senders <- plot_lexical_dispersion(data, return_data = TRUE,

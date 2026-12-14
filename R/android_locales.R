@@ -49,17 +49,16 @@ android_quoted_headers <- function(stamps, payload) {
   i[which(foreign | isolated)]
 }
 
-android_timer_records <- function(body, sender, templates) {
-  templates <- normalize_export_text(templates)
-  peer <- grepl("{person}", templates, fixed = TRUE)
-  matched <- body %in% templates[!peer]
+android_timer_records <- function(body, sender, patterns) {
+  peer <- grepl("{person}", patterns, fixed = TRUE)
+  matched <- matches_notice_patterns(body, patterns[!peer])
   if (any(peer)) {
     # The repeated name in a peer timer notice is the attributed sender.
     # Compare names literally after normalizing writing-direction marks.
     author <- normalize_export_text(sender)
     rows <- which(!matched & !is.na(author) & nzchar(author) & stringi::stri_detect_fixed(body, author))
     named <- stringi::stri_replace_first_fixed(body[rows], author[rows], "{person}")
-    matched[rows] <- named %in% templates[peer]
+    matched[rows] <- matches_notice_patterns(named, patterns[peer])
   }
   matched
 }
@@ -127,11 +126,17 @@ android_timestamps <- function(stamps, profiles, date_order) {
     return(result)
   }
   preferred <- unique(profiles$DateOrder[nzchar(profiles$DateOrder)])
-  orders <- c("dmy", "mdy", "ymd")
+  orders <- c("dmy", "mdy")
   if (length(preferred) == 1L) orders <- unique(c(preferred, orders))
   if (any(date_values[, 1L] >= 1000L)) orders <- c("ymd", "dmy", "mdy")
   possible <- lapply(orders, parse_order)
   valid <- which(!vapply(possible, anyNA, logical(1L)))
+  # With a short first field, consider it a year only if the locale identifies
+  # year-first dates or neither day/month arrangement can describe the export.
+  if (!length(valid) && !"ymd" %in% orders) {
+    year_first <- parse_order("ymd")
+    if (!anyNA(year_first)) return(year_first)
+  }
   if (!length(valid)) stop("No single date order works for this export.", call. = FALSE)
   first <- valid[1L]
   if (!(length(preferred) == 1L && orders[first] == preferred) && length(valid) > 1L &&
@@ -145,7 +150,8 @@ android_timestamps <- function(stamps, profiles, date_order) {
   possible[[first]]
 }
 
-parse_android_localized <- function(chat, profiles, language, date_order, rpnl) {
+parse_android_localized <- function(chat, profiles, language, date_order, rpnl, classify = TRUE) {
+  chat <- sub("^\ufeff+", "", chat)
   # Normalize only structural characters for locating the headers. Replacements
   # have the same character width, so offsets also index the original chat.
   header_text <- stringi::stri_replace_all_regex(chat, "[\\p{Cf}]", " ")
@@ -159,97 +165,79 @@ parse_android_localized <- function(chat, profiles, language, date_order, rpnl) 
     sub("\\r?\\n\\z", "", body, perl = TRUE)
   }
   payload <- extract_payload(headers)
-  normalized <- normalize_export_text(payload)
-  examples <- utils::head(normalized, 12L)
-  one_to_one <- vapply(profiles$ObservedSystem, function(value) {
-    rules <- profile_pairs(value)
-    any(examples %in% normalize_export_text(rules[rules[, 1L] == "encryption", 2L]))
-  }, logical(1L))
-  group <- profile_opening_text(profiles$ObservedGroupSystem) %in% examples
-  # The encryption notice can be identical in both kinds of chat. The
-  # following group creation notice also helps distinguish shared locales.
-  created <- group
-  created[group] <- vapply(profiles$ObservedGroupSystem[group], function(value) {
-    rules <- profile_pairs(value)
-    any(examples %in% normalize_export_text(rules[rules[, 1L] == "create|whole", 2L]))
-  }, logical(1L))
-  available <- profiles
-  if (language != "auto") {
-    available <- locale_profile_matches(profiles, language)
-  } else {
-    opening <- if (any(created)) created else one_to_one | group
-    if (any(opening)) available <- profiles[opening, , drop = FALSE]
-  }
-  if (any(created)) {
-    available$ClockPatterns <- paste(available$GroupClockPatterns, available$ClockPatterns, sep = "\n")
-    # Prefer the actually observed group clock when it identifies a locale.
-    clock_evidence <- available$GroupClockPatterns
-  } else {
-    clock_evidence <- available$ClockPatterns
-  }
-  if (language == "auto") {
-    # Comparing numeric values would hide whether a profile uses native digits.
-    observed_zero <- stringi::stri_extract_first_regex(stamps[1L], "\\p{Nd}")
-    numeric_value <- as.integer(ascii_export_digits(observed_zero))
-    if (!is.na(numeric_value)) {
-      digits <- available$Zero == intToUtf8(utf8ToInt(observed_zero) - numeric_value)
-      if (any(digits)) {
-        available <- available[digits, , drop = FALSE]
-        clock_evidence <- clock_evidence[digits]
-      }
-    }
-    rows <- unique(c(utils::head(seq_along(stamps), 12L), utils::tail(seq_along(stamps), 12L)))
-    sigs <- unique(android_signature(stamps[rows]))
-    fits <- vapply(clock_evidence, function(value) {
-      patterns <- sub("\\|[0-9]+$", "", profile_pairs(value)[, 1L])
-      all(sigs %in% android_stamp_text(patterns))
-    }, logical(1L))
-    if (any(fits)) available <- available[fits, , drop = FALSE]
-    if (!any(opening) && !any(fits)) available <- profiles[FALSE, , drop = FALSE]
-  }
+  # Resolve the unambiguous quoted headers before examining locale evidence.
   continuation <- android_quoted_headers(stamps, payload)
-  if (nrow(available) && length(stamps) > 2L) {
-    signatures <- android_signature(stamps)
-    known <- profile_pairs(available$ClockPatterns)[, 1L]
-    known <- android_stamp_text(sub("\\|[0-9]+$", "", known))
-    unfamiliar <- which(!signatures %in% known)
-    interior <- unfamiliar[unfamiliar > 1L & unfamiliar < length(stamps)]
-    # Also handle foreign-format quotes without a blank line when both
-    # flanking records carry the same recognized timestamp.
-    foreign <- interior[stamps[interior - 1L] == stamps[interior + 1L] &
-                        signatures[interior - 1L] %in% known]
-    continuation <- union(continuation, foreign)
-  }
   if (length(continuation)) {
     headers <- headers[-continuation, , drop = FALSE]
     stamps <- stamps[-continuation]
     payload <- extract_payload(headers)
-    normalized <- normalize_export_text(payload)
+  }
+
+  available <- if (language == "auto") profiles else locale_profile_matches(profiles, language)
+  available$ClockPatterns <- paste(available$GroupClockPatterns, available$ClockPatterns, sep = "\n")
+  split_sender <- function(text) {
+    parts <- stringi::stri_split_regex(text, ":\\h|:\\z", n = 2L, simplify = NA)
+    if (ncol(parts) == 1L) parts <- cbind(parts, NA_character_)
+    parts
+  }
+  parts <- split_sender(payload)
+  normalized <- normalize_export_text(payload)
+  body <- normalize_export_text(parts[, 2L])
+  if (language == "auto") {
+    scores <- notice_locale_scores(available, normalized, body)
+    if (any(scores > 0L)) available <- available[scores == max(scores), , drop = FALSE]
+  }
+
+  # Clock signatures are independent of whether the export includes a group
+  # creation notice. Use the distinct layouts anywhere in the transcript.
+  signatures <- android_signature(stamps)
+  known_signatures <- lapply(strsplit(available$ClockPatterns, "\n", fixed = TRUE), function(patterns) {
+    patterns <- sub("\\t.*$", "", patterns)
+    android_stamp_text(sub("\\|[0-9]+$", "", patterns))
+  })
+  known <- unique(unlist(known_signatures, use.names = FALSE))
+  if (length(stamps) > 2L) {
+    unfamiliar <- which(!signatures %in% known)
+    interior <- unfamiliar[unfamiliar > 1L & unfamiliar < length(stamps)]
+    foreign <- interior[stamps[interior - 1L] == stamps[interior + 1L] &
+                        signatures[interior - 1L] %in% known]
+    if (length(foreign)) {
+      headers <- headers[-foreign, , drop = FALSE]
+      stamps <- stamps[-foreign]
+      signatures <- signatures[-foreign]
+      payload <- extract_payload(headers)
+      parts <- split_sender(payload)
+      normalized <- normalize_export_text(payload)
+      body <- normalize_export_text(parts[, 2L])
+    }
   }
   time_profiles <- available
-  if (!nrow(time_profiles)) {
-    time_profiles <- profiles
-    time_profiles$DateOrder <- ""
+  if (language == "auto") {
+    distinct <- unique(signatures)
+    fits <- vapply(known_signatures, function(clock) all(distinct %in% clock), logical(1L))
+    if (any(fits)) time_profiles <- available[fits, , drop = FALSE]
+    # The digit set can distinguish otherwise identical Android clock layouts.
+    observed <- unique(stringi::stri_extract_first_regex(stamps, "\\p{Nd}"))
+    zero <- utf8ToInt(paste0(observed, collapse = "")) - as.integer(ascii_export_digits(observed))
+    digit_match <- time_profiles$Zero %in% intToUtf8(zero[!is.na(zero)], multiple = TRUE)
+    if (any(digit_match)) time_profiles <- time_profiles[digit_match, , drop = FALSE]
   }
   DateTime <- android_timestamps(stamps, time_profiles, date_order)
-  parts <- stringi::stri_split_regex(payload, ":\\h", n = 2L, simplify = NA)
-  if (ncol(parts) == 1L) parts <- cbind(parts, NA_character_)
   Sender <- parts[, 1L]
   Message <- parts[, 2L]
-  body <- normalize_export_text(Message)
-  systems <- profile_pairs(available$ObservedSystem)
-  timer <- systems[, 1L] %in% c("timer_on", "timer_off")
-  whole_notice <- matches_notice_templates(
-    normalized, normalize_export_text(c(systems[!timer, 2L], group_notice_templates(available, "whole")[, 2L]))
-  )
-  system <- is.na(Message) | whole_notice |
-    body %in% normalize_export_text(c(systems[systems[, 1L] == "deleted", 2L],
-                                      group_notice_templates(available, "attributed")[, 2L])) |
-    android_timer_records(body, Sender, systems[timer, 2L])
+  Message[Message %in% ""] <- NA_character_
+  whole_notice <- matches_notice_patterns(normalized, notice_patterns(available, "whole")[, 2L])
+  attributed <- notice_patterns(available, "attributed")[, 2L]
+  sender_bound <- notice_patterns(available, "sender")[, 2L]
+  system <- is.na(parts[, 2L]) | whole_notice |
+    matches_notice_patterns(body, attributed) |
+    android_timer_records(body, Sender, sender_bound)
   SystemMessage <- rep(NA_character_, length(payload))
-  SystemMessage[system] <- ifelse(is.na(Message[system]) | whole_notice[system], payload[system], Message[system])
-  Sender[system] <- "WhatsApp System Message"
-  Message[system] <- NA_character_
+  SystemMessage[system] <- ifelse(is.na(parts[system, 2L]) | whole_notice[system], payload[system], Message[system])
+  if (classify) {
+    Sender[system] <- "WhatsApp System Message"
+    Message[system] <- NA_character_
+  }
   attachment_marks <- profile_lines(available$ObservedAttached)
   omissions <- normalize_export_text(profile_lines(available$ObservedOmitted))
   media_line <- sub("\\r?\\n[\\s\\S]*", "", Message, perl = TRUE)
@@ -268,15 +256,34 @@ parse_android_localized <- function(chat, profiles, language, date_order, rpnl) 
       rows <- which(candidates & is.na(Media))
       if (!length(rows)) break
       matches <- stringi::stri_match_first_regex(normalized_media[rows], pattern)
-      Media[rows] <- matches[, 2L]
+      matched <- which(!is.na(matches[, 2L]))
+      if (length(matched)) {
+        # The matched filename is a prefix of the original line. Find the
+        # start of the suffix using the same normalized text as the rule.
+        for (i in matched) {
+          line <- strip_export_direction_marks(media_line[rows[i]])
+          size <- nchar(matches[i, 2L])
+          # Match the normalized prefix without changing the original bytes.
+          end <- size
+          while (end < nchar(line) &&
+                 nchar(normalize_export_text(substr(line, 1L, end))) < size) {
+            end <- end + 1L
+          }
+          original <- substr(line, 1L, end)
+          Media[rows[i]] <- if (identical(normalize_export_text(original), matches[i, 2L])) {
+            original
+          } else matches[i, 2L]
+        }
+      }
     }
   }
   attachments <- !is.na(Media)
   flat[attachments] <- sub("^[^\\r\\n]*(?:\\r?\\n|\\z)", "", flat[attachments], perl = TRUE)
   # Android repeats the document label after the attachment marker.
-  document <- attachments & !is.na(flat) & normalize_export_text(flat) == Media
+  document <- attachments & !is.na(flat) & normalize_export_text(flat) == normalize_export_text(Media)
   flat[which(document)] <- NA_character_
-  omitted <- normalize_export_text(media_line) %in% omissions
+  omitted <- normalized_media %in% omissions |
+    matches_notice_patterns(normalized_media, profile_lines(available$ObservedOmittedPattern))
   Media[omitted] <- media_line[omitted]
   flat[omitted] <- sub("^[^\\r\\n]*(?:\\r?\\n|\\z)", "", flat[omitted], perl = TRUE)
   first_line <- normalize_export_text(media_line)
@@ -290,19 +297,31 @@ parse_android_localized <- function(chat, profiles, language, date_order, rpnl) 
   prefixes <- sub(paste0("(?i)", map_url, "\\z"), "", last_line, perl = TRUE)
   sent_location <- !is.na(coordinates) & prefixes %in% loc_prefix
   Location[sent_location] <- coordinates[sent_location]
-  live_location <- first_line %in% normalize_export_text(profile_lines(available$ObservedLiveLocation))
+  live_location <- first_line %in% normalize_export_text(profile_lines(available$ObservedLiveLocation)) |
+    matches_notice_patterns(first_line, profile_lines(available$ObservedLiveLocationPattern))
   Location[live_location] <- media_line[live_location]
+  location_patterns <- profile_lines(available$ObservedLocationPattern)
+  if (length(location_patterns)) {
+    foursquare <- stringi::stri_extract_first_regex(normalize_export_text(Message),
+                                                   paste(location_patterns, collapse = "|"))
+    use <- is.na(Location) & !is.na(foursquare)
+    Location[use] <- foursquare[use]
+    flat[use] <- NA_character_
+  }
   flat[sent_location] <- NA_character_
   flat[live_location] <- sub("^[^\\r\\n]*(?:\\r?\\n|\\z)", "", flat[live_location], perl = TRUE)
   replace_lf <- function(x) stringi::stri_replace_all_fixed(x, c("\r\n", "\n"), rpnl, vectorize_all = FALSE)
   result <- data.frame(DateTime, Sender, Message = replace_lf(Message), Media, Location,
                        SystemMessage = replace_lf(SystemMessage), stringsAsFactors = FALSE)
   attr(result, "flat_input") <- replace_lf(flat)
+  attr(result, "language") <- if (language != "auto") language else
+    if (nrow(time_profiles) == 1L) time_profiles$Locale else "auto"
   result
 }
 
 android_fixture_profile <- function(language, time_format, media_excluded, n_media, n_locations) {
   profiles <- android_profile_rows(whatsapp_language_table())
+  language <- switch(language, english = "en-US", german = "de-DE", language)
   profile <- locale_profile_matches(profiles, language)
   if (nrow(profile) != 1L) stop("Unknown Android fixture locale.", call. = FALSE)
   profile <- as.list(profile)

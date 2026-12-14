@@ -1,5 +1,5 @@
 #' @title Visualizing reply and mention networks in 'WhatsApp' chat logs
-#' @description Plots directed interactions between authors in chat logs.
+#' @description Shows a summary or an animated timeline of directed interactions between authors.
 #' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}}.
 #' @param names A vector of author names that the visualization will be restricted to. Non-listed authors will be removed.
 #' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
@@ -7,9 +7,16 @@
 #' @param return_data If TRUE, returns counts for each directed pair, with the
 #'   original names in \code{Sender} and \code{AnsweredTo}. The legacy
 #'   \code{Interaction} label may be shared by multiple pairs. Mention mode
-#'   returns \code{Sender}, \code{Mentioned}, and the tag count \code{n}. Default is FALSE.
-#' @param collapse_sessions Whether multiple subsequent messages by the same sender should be collapsed into one row. Default is FALSE.
-#' @param edgetype What type of content is displayed as an edge. Must be one of "TokCount","EmojiCount","SmilieCount","LocationCount","URLCount","MediaCount" or "n".
+#'   returns \code{Sender}, \code{Mentioned}, and the tag count \code{n}.
+#'   Timeline mode returns a list of steps, nodes, edges, and cumulative updates.
+#'   Default is FALSE.
+#' @param collapse_sessions In reply networks, treat consecutive messages by one sender as replies
+#'   to the sender of the preceding run. In timeline mode, each contribution
+#'   appears when it was sent. Default is FALSE.
+#' @param edgetype Edge metric. Summary mode accepts one of "n", "TokCount", "EmojiCount",
+#'   "SmilieCount", "LocationCount", "URLCount", or "MediaCount", and defaults to "n".
+#'   Timeline mode accepts one or more feature counts and defaults to all six.
+#'   The interaction count "n" is available in summary mode.
 #' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
 #' @param network_type "reply" counts consecutive replies. "mention" counts each
 #'   individual WhatsApp tag from its author to the tagged participant.
@@ -17,6 +24,10 @@
 #'   messages that contain tags. Mention networks require a chat with a
 #'   \code{Mentions} column and use \code{edgetype = "n"} and
 #'   \code{collapse_sessions = FALSE}.
+#' @param mode "summary" shows aggregated interactions for the selected period.
+#'   "timeline" animates cumulative reply activity.
+#' @param step Playback advances by "message" or by UTC "day". Day playback
+#'   includes quiet days. Applies in timeline mode.
 #' @importFrom data.table .I
 #' @importFrom data.table .N
 #' @importFrom data.table rleid
@@ -26,12 +37,15 @@
 #' @importFrom methods is
 #' @details Click a participant to highlight their direct interactions in both directions,
 #' or click an arrow to highlight that interaction and its endpoints. Click an empty
-#' part of the canvas to restore the full network.
+#' part of the canvas to restore the full network. Timeline edges show running
+#' totals and briefly highlight increases as playback advances.
 #' @export
-#' @return An interactive network, or a data frame of directed pairs when \code{return_data = TRUE}.
+#' @return An interactive network. With \code{return_data = TRUE}, summary mode
+#'   returns a data frame of directed pairs and timeline mode returns playback data.
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_network(data)
+#' plot_network(data, mode = "timeline", step = "day", edgetype = "TokCount")
 #'
 ### visualizing Distribution of reply times (only possible between multiple senders and recipients: n > 2)
 plot_network <- function(data,
@@ -42,8 +56,20 @@ plot_network <- function(data,
                          collapse_sessions = FALSE,
                          edgetype = "n",
                          exclude_sm = FALSE,
-                         network_type = c("reply", "mention")) {
+                         network_type = c("reply", "mention"),
+                         mode = c("summary", "timeline"),
+                         step = c("message", "day")) {
+  mode <- match.arg(mode)
   network_type <- match.arg(network_type)
+  if (mode == "timeline") {
+    if (network_type != "reply") {
+      stop('Timeline mode requires network_type = "reply".', call. = FALSE)
+    }
+    if (missing(edgetype)) edgetype <- base::names(network_timeline_metrics)
+    return(draw_network_timeline(data, names, starttime, endtime, match.arg(step),
+                                 collapse_sessions, edgetype, exclude_sm, return_data))
+  }
+  if (!missing(step)) stop('Use step with mode = "timeline".', call. = FALSE)
 
   # catching bad params
 
@@ -111,7 +137,9 @@ plot_network <- function(data,
   }
 
   # limiting data to time and namescope
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  if (exclude_sm) keep <- keep & !is_chat_system_message(data)
+  data <- data[keep, , drop = FALSE]
   if (nrow(data) == 0) stop("No messages available for network plotting after filtering.", call. = FALSE)
 
   period_label <- paste0(format(min(data$DateTime), "%Y-%m-%d %H:%M", tz = "UTC"),
@@ -281,55 +309,6 @@ network_reply_counts <- function(data, exclude_sm, collapse_sessions) {
 
   # collapsing messages into sessions
   if (collapse_sessions == TRUE) {
-    # finding start and end postions of streaks
-    streaks <- data.table(Tempframe$Sender)[, .(start = .I[1], end = .I[.N]), by = rleid(Tempframe$Sender)][, rleid := NULL][]
-
-    # we find start and endtimes of streaks
-    Starttime <- data$DateTime[streaks$start]
-    Endtime <- data$DateTime[streaks$end]
-
-    # creating new vector for time difference between sessions
-    SessionDiff <- vector()
-
-    # computing time differences for sessions
-    Sessionlength <- difftime(Endtime, Starttime, units = "mins")
-
-    # What we need now is a vector of sender names in the right order but without repetitions
-    # and to put int into a new dataframe
-    Sessionframe <- cbind.data.frame(
-      Sender = rle(as.character(Tempframe$Sender))$values,
-      Starttime = Starttime,
-      Endtime = Endtime,
-      MessageAmount = rle(as.character(Tempframe$Sender))$lengths,
-      Duration = Sessionlength
-    )
-
-    # creating new vector for computing the timediff since the last message of another person
-    Replytime <- vector()
-
-    for (i in 1:length(Sessionframe$Starttime)) {
-      if (i == 1) {
-        Replytime[i] <- NA
-      }
-
-      if (i != 1) {
-        Replytime[i] <- difftime(Sessionframe$Starttime[i], Sessionframe$Endtime[i - 1], units = "mins")
-      }
-    }
-
-    # putting it into the new dataframe:
-    Sessionframe <- cbind.data.frame(
-      Sessionframe,
-      Replytime
-    )
-
-    # We need to reverse the order first so we can interpret edges from A -> B as a response of A to B
-    # We take the Sessionframe as a basis because it excludes the WhatsApp System Messages already and
-    # accounts for sessions
-    Graphframe <- Sessionframe[seq(dim(Sessionframe)[1], 1), ]
-
-    # computing aggregate counts of tokens, smilies, emoji etc
-
     # source: https://www.r-bloggers.com/2020/06/detecting-streaks-in-r/
     get_streaks <- function(vec) {
       x <- data.frame(trials = vec)
@@ -355,16 +334,14 @@ network_reply_counts <- function(data, exclude_sm, collapse_sessions) {
     Sender <- streak_frame[streak_frame$start == TRUE, ]$trials
     AnsweredTo <- network_reply_targets(Tempframe$Sender, TRUE)[streak_frame$start]
     Timestamp <- Tempframe[streak_frame$start == TRUE, ]$DateTime
-    Replytime <- rev(Graphframe$Replytime)
-    MessageAmount <- rev(Graphframe$MessageAmount)
 
     # initializing empty strings
-    TokCount <- rep(NA, dim(Graphframe)[1])
-    SmilieCount <- rep(NA, dim(Graphframe)[1])
-    EmojiCount <- rep(NA, dim(Graphframe)[1])
-    LocationCount <- rep(NA, dim(Graphframe)[1])
-    MediaCount <- rep(NA, dim(Graphframe)[1])
-    URLCount <- rep(NA, dim(Graphframe)[1])
+    TokCount <- rep(NA, sum(streak_frame$start))
+    SmilieCount <- rep(NA, sum(streak_frame$start))
+    EmojiCount <- rep(NA, sum(streak_frame$start))
+    LocationCount <- rep(NA, sum(streak_frame$start))
+    MediaCount <- rep(NA, sum(streak_frame$start))
+    URLCount <- rep(NA, sum(streak_frame$start))
 
     # counting in for loop
     counter <- 1
@@ -429,9 +406,7 @@ network_reply_counts <- function(data, exclude_sm, collapse_sessions) {
       EmojiCount,
       LocationCount,
       MediaCount,
-      URLCount,
-      Replytime,
-      MessageAmount
+      URLCount
     )
 
   } else {
@@ -486,4 +461,111 @@ network_reply_targets <- function(sender, collapse_sessions) {
   if (!collapse_sessions) return(c(NA_character_, utils::head(sender, -1L)))
   runs <- rle(sender)
   rep(c(NA_character_, utils::head(runs$values, -1L)), runs$lengths)
+}
+
+network_timeline_metrics <- c(
+  TokCount = "Tokens", EmojiCount = "Emoji", SmilieCount = "Smileys",
+  LocationCount = "Locations", URLCount = "Links", MediaCount = "Media files"
+)
+
+draw_network_timeline <- function(data, names, starttime, endtime, step,
+                                  collapse_sessions, edgetype, exclude_sm, return_data) {
+  checkmate::assert_flag(collapse_sessions)
+  checkmate::assert_flag(return_data)
+  metric_labels <- network_timeline_metrics
+  if (!is.character(edgetype) || !length(edgetype) || any(!edgetype %in% base::names(metric_labels))) {
+    stop("'edgetype' must select one or more supported edge types.", call. = FALSE)
+  }
+  edgetype <- unique(edgetype)
+  selected <- filter_chat_rows(data, names, starttime, endtime, exclude_sm)
+  selected <- selected[!is.na(selected$Sender), , drop = FALSE]
+  if (!nrow(selected)) stop("No messages available for the activity network.", call. = FALSE)
+  selected <- selected[order(selected$DateTime, seq_len(nrow(selected))), , drop = FALSE]
+
+  if (step == "day") {
+    days <- as.Date(selected$DateTime, tz = "UTC")
+    step_id <- as.integer(days - days[1L]) + 1L
+    times <- as.POSIXct(seq(days[1L], utils::tail(days, 1L), by = "day"), tz = "UTC")
+  } else {
+    step_id <- seq_len(nrow(selected))
+    times <- selected$DateTime
+  }
+
+  senders <- as.character(selected$Sender)
+  participants <- unique(senders)
+  node_id <- match(senders, participants)
+  previous_id <- match(network_reply_targets(senders, collapse_sessions), participants)
+  palette <- stats::setNames(grDevices::hcl.colors(length(metric_labels), "Dark 3"),
+                             base::names(metric_labels))
+
+  # Build only positive updates. The first sender (or first run) has no recipient.
+  features <- c(EmojiCount = "Emoji", SmilieCount = "Smilies", LocationCount = "Location",
+                URLCount = "URL", MediaCount = "Media")
+  entries <- lapply(edgetype, function(metric) {
+    column <- if (metric == "TokCount") selected$TokCount else selected[[features[[metric]]]]
+    counts <- if (is.null(column)) numeric(nrow(selected)) else if (metric == "TokCount") {
+      column
+    } else {
+      vapply(column, function(x) sum(!is.na(unlist(x))), integer(1))
+    }
+    keep <- !is.na(previous_id) & is.finite(counts) & counts > 0
+    data.frame(Step = step_id[keep], from = node_id[keep], to = previous_id[keep],
+               Feature = rep(metric, sum(keep)), Increase = counts[keep])
+  })
+  entries <- do.call(rbind, entries)
+  grouped <- if (nrow(entries)) {
+    stats::aggregate(Increase ~ Step + from + to + Feature, entries, sum)
+  } else entries
+  edges <- unique(grouped[c("from", "to", "Feature")])
+  edges$id <- seq_len(nrow(edges))
+  edge_key <- function(x) paste(x$from, x$to, x$Feature, sep = ":")
+  grouped$Edge <- match(edge_key(grouped), edge_key(edges))
+  grouped <- grouped[order(grouped$Step, grouped$Edge), , drop = FALSE]
+  grouped$Total <- if (nrow(grouped)) stats::ave(grouped$Increase, grouped$Edge, FUN = cumsum) else numeric()
+  # Use the same reference for every edge, including across feature types.
+  edges$maximum <- rep(max(grouped$Total, 0), nrow(edges))
+  edges$label <- unname(metric_labels[edges$Feature])
+  edges$color <- unname(palette[edges$Feature])
+  edges$curve <- match(edges$Feature, base::names(metric_labels))
+  edges$roundness <- numeric(nrow(edges))
+  if (nrow(edges)) {
+    pair <- interaction(edges$from, edges$to, drop = TRUE)
+    edges$roundness <- stats::ave(edges$curve, pair, FUN = function(curves) {
+      if (length(curves) == 1L) return(0.16)
+      seq(0.08, 0.8, length.out = length(curves))[rank(curves)]
+    })
+  }
+
+  radius <- if (length(participants) <= 1L) 0 else max(145, 21 * length(participants))
+  angle <- if (length(participants) == 2L) c(pi, 0) else
+    2 * pi * (seq_along(participants) - 1) / length(participants) - pi / 2
+  sender_levels <- sort(participants)
+  sender_colors <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"),
+                                   sender_levels)
+  nodes <- data.frame(color = unname(sender_colors[participants]), id = seq_along(participants), label = participants,
+                      first = step_id[match(participants, senders)],
+                      x = radius * cos(angle), y = radius * sin(angle))
+  steps <- data.frame(Step = seq_along(times), DateTime = times)
+  updates <- grouped[c("Step", "Edge", "Increase", "Total")]
+  if (return_data) return(list(steps = steps, nodes = nodes, edges = edges, updates = updates))
+
+  labels <- format(times, if (step == "day") "%Y-%m-%d UTC" else "%Y-%m-%d %H:%M:%S UTC",
+                   tz = "UTC")
+  shown_types <- intersect(edgetype, edges$Feature)
+  visNetwork::visNetwork(nodes[nodes$first == 1L, c("id", "label", "x", "y", "color")],
+                        edges[FALSE, c("id", "from", "to")], width = "100%", height = "700px",
+                        main = list(text = "Reply activity over time",
+                          style = paste("font: 700 1.15rem system-ui, sans-serif;",
+                                        "color: #263238; text-align: left;"))) |>
+    visNetwork::visNodes(chosen = FALSE, font = list(color = "#263238", face = "sans-serif")) |>
+    visNetwork::visEdges(chosen = FALSE) |>
+    visNetwork::visPhysics(enabled = FALSE) |>
+    visNetwork::visInteraction(hover = TRUE, selectConnectedEdges = FALSE,
+                               hoverConnectedEdges = FALSE) |>
+    htmlwidgets::onRender(paste(readLines(system.file("js", "activity-network.js",
+      package = "WhatsR"), warn = FALSE), collapse = "\n"),
+      data = list(nodes = nodes, edges = edges, updates = updates, labels = labels,
+                  radius = radius,
+                  legend = data.frame(label = unname(metric_labels[shown_types]),
+                                      color = unname(palette[shown_types]))))
 }

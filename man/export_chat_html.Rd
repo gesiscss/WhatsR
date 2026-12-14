@@ -51,6 +51,6 @@ any browser. Attachments are represented by the export text or retained
 metadata. The attachment files themselves are outside the transcript.
 }
 \examples{
-chat <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"))
+chat <- parse_chat(system.file("extdata", "examples", "englishandroid24h.txt", package = "WhatsR"))
 export_chat_html(chat, tempfile(fileext = ".html"))
 }

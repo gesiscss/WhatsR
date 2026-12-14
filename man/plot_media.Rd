@@ -52,7 +52,7 @@ Plots and/or the subset data frame based on author names, datetime and media (ty
 Creates summary data frames or visualizations of sent media files or file types
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 plot_media(data, plot = "heatmap")
 
 }

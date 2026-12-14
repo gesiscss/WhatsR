@@ -22,7 +22,7 @@
 #' @export
 #' @return Plots for Replytimes or Reactiontimes of authors. Input will be ordered by TimeOrder column.
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #' plot_replytimes(data)
 
 ############## Looking at response times between messages
@@ -104,7 +104,9 @@ plot_replytimes <- function(data,
   }
 
   # limiting data to time and namescope
-  data <- data[is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime, ]
+  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  if (exclude_sm) keep <- keep & !is_chat_system_message(data)
+  data <- data[keep, , drop = FALSE]
   if (nrow(data) == 0) stop("No messages available for reply-time plotting after filtering.", call. = FALSE)
   time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
                        format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")

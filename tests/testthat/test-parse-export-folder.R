@@ -2,7 +2,7 @@ test_that("a folder resolves its real transcript alongside attachments", {
   folder <- tempfile()
   dir.create(folder)
   on.exit(unlink(folder, recursive = TRUE))
-  utils::unzip(test_path("fixtures", "ios-device-records.zip"), files = "107.txt", exdir = folder)
+  utils::unzip(test_path("fixtures", "chats", "ios-device-records.zip"), files = "107.txt", exdir = folder)
   transcript <- file.path(folder, "_chat.txt")
   expect_true(file.rename(file.path(folder, "107.txt"), transcript))
   writeLines("Attachment without a chat header", file.path(folder, "notes.txt"))
@@ -16,7 +16,7 @@ test_that("a folder resolves its real transcript alongside attachments", {
   }
   check_same_chat()
 
-  android <- system.file("englishandroid24h.txt", package = "WhatsR", mustWork = TRUE)
+  android <- system.file("extdata", "examples", "englishandroid24h.txt", package = "WhatsR", mustWork = TRUE)
   expect_true(file.copy(android, folder))
   expect_error(parse_chat(folder), "Multiple possible exports")
   unlink(transcript)
@@ -33,7 +33,7 @@ test_that("archive-only export folders use the normal ZIP reader", {
   on.exit(unlink(root, recursive = TRUE))
   folder <- file.path(root, "export")
   dir.create(folder)
-  utils::unzip(test_path("fixtures", "ios-device-records.zip"), files = "107.txt", exdir = root)
+  utils::unzip(test_path("fixtures", "chats", "ios-device-records.zip"), files = "107.txt", exdir = root)
   archive <- file.path(folder, "original.zip")
   expect_equal(utils::zip(archive, file.path(root, "107.txt"), flags = "-jq"), 0L)
   writeLines("Export metadata", file.path(folder, "settings.txt"))

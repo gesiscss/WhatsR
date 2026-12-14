@@ -9,11 +9,11 @@
 #' @param emoji_vec A vector of emoji that the visualizations and data will be restricted to.
 #' @param plot The type of plot that should be returned. Options are "heatmap", "cumsum", "bar" and "splitbar".
 #' @param emoji_size Maximum glyph size for the "bar" and "splitbar" plots in millimetres. Glyphs shrink to fit the available space. Default is 10.
-#' @param font_family Character string for indicating font family used to plot_emoji. Fonts might need to be installed manually, see \code{\link[extrafont]{font_import}}.
+#' @param font_family Character string for indicating font family used to plot_emoji. Select a font installed on the current system.
 #' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
 #' @param max_categories Compatibility alias for top. Supply at most one of these arguments.
 #' @param top Positive whole number of categories to show in the splitbar, ranked by total occurrences across selected senders. The default, NULL, adds no cap. Cannot be combined with min_occur greater than 1. The returned counts include all categories when top is used.
-#' @import ggplot2 ragg
+#' @import ggplot2
 #' @importFrom dplyr group_by
 #' @importFrom dplyr summarise
 #' @importFrom dplyr %>%
@@ -23,7 +23,7 @@
 #' @return Plots and/or the subset data frame based on author names, datetime and emoji occurrence
 #' @examples
 #' # importing data
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 #'
 #' # opening AGG graphics device from the ragg package (replace tempfile with filepath)
 #' ragg::agg_png(tempfile(), width = 800, height = 600, res = 150)
@@ -90,7 +90,7 @@ plot_emoji <- function(data,
   options(dplyr.summarise.inform = FALSE)
 
   # importing Emoji dictionary
-  Dictionary <- read.csv(system.file("EmojiDictionary.csv", package = "WhatsR"))
+  Dictionary <- read.csv(system.file("extdata", "parser", "EmojiDictionary.csv", package = "WhatsR"))
 
   # dedpulicating dictionary
   Dictionary <- Dictionary[Dictionary$status != "minimally-qualified" & Dictionary$status != "unqualified" ,]

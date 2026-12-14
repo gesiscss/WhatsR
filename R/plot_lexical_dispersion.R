@@ -23,8 +23,8 @@
 #' @export
 #' @return Lexical Dispersion plots for specified keywords
 #' @examples
-#' data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
-#' plot_lexical_dispersion(data, keywords = c("auch"))
+#' data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
+#' plot_lexical_dispersion(data, keywords = c("notebook", "library"))
 
 plot_lexical_dispersion <- function(data,
                                     names = "all",

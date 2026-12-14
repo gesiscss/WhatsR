@@ -1,5 +1,5 @@
 test_that("a native Android group quote stays with its author", {
-  chat <- parse_chat(test_path("fixtures", "group-android-de.txt"), anonymize = FALSE,
+  chat <- parse_chat(test_path("fixtures", "chats", "group-android-de.txt"), anonymize = FALSE,
                      rpnl = "\n")
   expect_equal(nrow(chat), 12L)
   expect_identical(which(!is.na(chat$SystemMessage)), c(1:5, 7L, 9L))
@@ -11,7 +11,7 @@ test_that("a native Android group quote stays with its author", {
 })
 
 test_that("a native iPhone group export classifies attributed and fallback notices", {
-  chat <- parse_chat(test_path("fixtures", "group-ios-ur.txt"), date_order = "dmy",
+  chat <- parse_chat(test_path("fixtures", "chats", "group-ios-ur.txt"), date_order = "dmy",
                      anonymize = "add", rpnl = "\n")
   notices <- c(1:7, 10:12)
   expect_identical(which(!is.na(chat$SystemMessage)), notices)

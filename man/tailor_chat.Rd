@@ -33,6 +33,6 @@ including \code{TimeOrder} and \code{DisplayOrder}. Use
 Excluding parts of the chat by senders or timestamps
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
-tailor_chat(data, names = c("Mallory", "Alice"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
+head(tailor_chat(data, names = "Sierra Tajon")[c("DateTime", "Sender", "TokCount")])
 }

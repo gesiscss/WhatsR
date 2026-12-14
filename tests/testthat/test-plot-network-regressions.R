@@ -1,5 +1,5 @@
 test_that("network renders interactions with the available summary columns", {
-  chat <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+  chat <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
   expect_s3_class(plot_network(chat, exclude_sm = TRUE), "visNetwork")
 })
 
@@ -111,13 +111,13 @@ test_that("network uses a larger canvas and repulsive layout", {
 test_that("network click handler highlights nodes and edges and clears selection", {
   node <- Sys.which("node")
   skip_if(!nzchar(node), "Node.js is needed to execute the widget's click handler.")
-  chat <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+  chat <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
   widget <- plot_network(chat, exclude_sm = TRUE)
   hook <- widget$jsHooks$render[[1L]]$code
   script <- tempfile(fileext = ".js")
   log <- tempfile()
   on.exit(unlink(c(script, log)))
-  fixture <- readLines(test_path("fixtures", "network-focus.js"))
+  fixture <- readLines(test_path("fixtures", "widgets", "network-focus.js"))
   writeLines(c(paste0("const render = (", hook, ");"), fixture), script)
 
   status <- system2(node, shQuote(script), stdout = log, stderr = log)
@@ -136,7 +136,7 @@ test_that("plot_network preserves a caller's global counter", {
   })
   assign("counter", "caller value", envir = .GlobalEnv)
 
-  chat <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+  chat <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
   for (collapse in c(FALSE, TRUE)) {
     plot_network(chat, collapse_sessions = collapse, exclude_sm = TRUE)
     expect_identical(get("counter", envir = .GlobalEnv, inherits = FALSE), "caller value")

@@ -48,6 +48,6 @@ Plots for distribution of smilies in 'WhatsApp' chats
 Plots the smilies used in 'WhatsApp' chat logs by sender
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 plot_smilies(data)
 }

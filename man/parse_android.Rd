@@ -20,7 +20,7 @@ parse_android(
 )
 }
 \arguments{
-\item{chatlog}{'WhatsApp' chat preprocessed by \code{\link[WhatsR]{parse_chat}}}
+\item{chatlog}{A UTF-8 string containing an Android transcript. The default uses the same export rules as \code{\link[WhatsR]{parse_chat}}.}
 
 \item{newline_indicator}{character string defining character for newline indicators. Default is a Unicode newline.}
 

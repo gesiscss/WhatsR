@@ -8,17 +8,20 @@
 #'   top-level .txt transcript, or a single .zip if no transcript is found.
 #'   If several files qualify, pass the desired file path.
 #' @param os Operating system of the phone the chat was exported from. Default "auto" tries to automatically detect the OS. Also supports "android" or "ios".
-#' @param language Export language. The default, "auto", uses the transcript to identify
+#' @param language Export language. The default, "auto", uses messages throughout the transcript to identify
 #'   WhatsApp language markers. Both platforms accept locale tags such as "fr-FR"
 #'   or "ja-JP", recorded system language names, "german", and "english". The
 #'   localized one-to-one and group notice and attachment rules come from real exports.
-#'   Several iPhone language settings can produce identical text. In that case
+#'   Several language settings can produce identical text. In that case
 #'   the language attribute remains "auto" unless a language was supplied.
 #' @param anonymize TRUE results in the vector of sender names being anonymized and columns containing personal identifiable information to be deleted or restricted, FALSE displays the actual names and all content, "add" adds
 #' anonymized columns to the full info columns. With TRUE, URL contains only bare
 #' domain names. With "add", URL_anon contains only bare domain names and URL
 #' retains the original links. Links without a domain are recorded as NA in the
 #' anonymized column. Do not blindly trust this and always double check.
+#' @details Export timestamps usually contain the phone's local clock time without
+#'   a time zone. WhatsR stores these clock readings in UTC without converting
+#'   them from the phone's time zone.
 #' @param consent String containing a consent message. Only chatters who posted this exact message are retained. WhatsApp System Messages are retained and do not count as consent. If no rows remain,
 #'   returns a data frame with zero rows. Default is NA, which keeps all messages.
 #' @param emoji_dictionary Dictionary for emoji matching. Can use a version included in this package when set to "internal" or
@@ -34,7 +37,6 @@
 #'   default to day/month/year. The iPhone system language alone cannot distinguish
 #'   December 6 from June 12. Supply "mdy", "dmy", or "ymd" when the order is known.
 #'   An explicit order must be valid for every timestamp.
-#' @importFrom readr parse_character
 #' @importFrom qdapRegex rm_url rm_between ex_emoticon rm_non_words
 #' @importFrom stats na.omit
 #' @importFrom tokenizers tokenize_words
@@ -50,9 +52,10 @@
 #'   anonymized columns.
 #'
 #' @examples
-#' data <- parse_chat(system.file("englishandroid24h.txt", package = "WhatsR"))
-#' # For a known US export, interpret 1/2/18 as January 2.
-#' data <- parse_chat(system.file("englishios24h.txt", package = "WhatsR"), date_order = "mdy")
+#' data <- parse_chat(system.file("extdata", "examples", "englishandroid24h.txt", package = "WhatsR"))
+#' # The bundled iPhone export uses month/day/year.
+#' iphone <- system.file("extdata", "examples", "englishios24h.txt", package = "WhatsR")
+#' data <- parse_chat(iphone, date_order = "mdy")
 #' @export
 
 parse_chat <- function(path,
@@ -126,13 +129,6 @@ parse_chat <- function(path,
   # printing info
   if (verbose) {cat("Imported raw chat file \U2713 \n")}
 
-  # Regex that detects 24h/ampm, american date format, european date format and all combinations for ios and android
-  # This is the new version, also accounting for German AM/PM translations [See github history for older verisons]
-  TimeRegex_android <- android_message_boundary
-  TimeRegex_ios <- ios_message_boundary
-
-
-
   ### reducing RawChat to workable size for language and os detection (if necessary) ####
   if (nchar(RawChat) > 10000) {
 
@@ -161,268 +157,20 @@ parse_chat <- function(path,
     }
     if (verbose) cat("Automatically detected export platform:", os, "\n")
   }
-  TimeRegex <- if (os == "ios") TimeRegex_ios else TimeRegex_android
-
-  # loading language indicators
-  WAStrings <- whatsapp_language_table()
-
-  profiles <- android_profile_rows(WAStrings)
-  original_language <- language
-  explicit_profile <- !language %in% c("auto", "english", "german")
-  ios_profiles <- ios_profile_rows(WAStrings)
-  platform_profiles <- if (os == "ios") ios_profiles else profiles
-  if (explicit_profile && !nrow(locale_profile_matches(platform_profiles, language))) {
-    stop("Unknown export language. Use \"auto\", \"english\", \"german\", or a documented locale for the selected platform.", call. = FALSE)
-  }
-  has_modern_opening <- FALSE
-  if (os == "android" && !explicit_profile) {
-    rules <- profile_pairs(profiles$ObservedSystem)
-    opening <- c(normalize_export_text(rules[rules[, 1L] == "encryption", 2L]),
-                 profile_opening_text(profiles$ObservedGroupSystem))
-    initial_lines <- stringi::stri_split_fixed(normalize_export_text(excerpt), "\n", n = 5L)[[1L]]
-    initial_lines <- sub("^.*? - ", "", initial_lines, perl = TRUE)
-    has_modern_opening <- any(initial_lines %in% opening)
-  }
-  localized_android <- os == "android" && (explicit_profile || has_modern_opening ||
-    (language == "auto" && !stringi::stri_detect_regex(excerpt, android_timestamp_pattern)))
-  localized_ios <- os == "ios" && (explicit_profile || !ios_legacy_opening(excerpt))
-  if (localized_android) {
-    original_language <- switch(original_language, german = "de-DE", english = "auto", original_language)
-    language <- "english"
+  profiles <- if (os == "ios") ios_profile_rows(whatsapp_language_table()) else
+    android_profile_rows(whatsapp_language_table())
+  if (language != "auto" && !nrow(locale_profile_matches(profiles, language))) {
+    stop("Unknown export language. Use \"auto\", \"english\", \"german\", or a documented locale for the selected platform.",
+         call. = FALSE)
   }
 
-  # trying to auto-detect language
-  if (!localized_ios && language == "auto") {
-
-    # checking presence of indicator strings
-    german_a <- sum(!is.na(unlist(stri_extract_all(excerpt, regex = gsub("$", "", gsub("^", "", WAStrings[1,c(3:18,21:28,33:51)], fixed = TRUE), fixed = TRUE)[c(3:18,21:28,33:51)]))))
-    german_i <- sum(!is.na(unlist(stri_extract_all(excerpt, regex = gsub("$", "", gsub("^", "", WAStrings[2, ], fixed = TRUE), fixed = TRUE)[3:51]))))
-    english_a <- sum(!is.na(unlist(stri_extract_all(excerpt, regex = gsub("$", "", gsub("^", "", WAStrings[3,c(3:18,21:28,33:51)], fixed = TRUE), fixed = TRUE)[c(3:18,21:28,33:51)]))))
-    english_i <- sum(!is.na(unlist(stri_extract_all(excerpt, regex = gsub("$", "", gsub("^", "", WAStrings[4, ], fixed = TRUE), fixed = TRUE)[3:51]))))
-
-    # Best guess about language based on presence of indicator strings
-    scores <- if (os == "android") c(german_a, english_a) else c(german_i, english_i)
-    offsets <- if (os == "android") c(1L, 3L) else c(2L, 4L)
-    guess <- WAStrings[offsets[which.max(scores)], 1L]
-
-    # setting auto-detected language
-    language <- unlist(stri_extract_all(guess, fixed = c("german", "english")))
-    language <- language[!is.na(language)]
-
-    # printing info
-    if (verbose) {cat(paste0("Auto-detected language setting of exporting phone: ", language, " \U2713 \n"))}
+  ParsedChat <- if (os == "ios") {
+    parse_ios_localized(RawChat, profiles, language, date_order, rpnl)
+  } else {
+    parse_android_localized(RawChat, profiles, language, date_order, rpnl)
   }
-
-  # selecting indicators based on language
-  indicator_language <- if (localized_ios) "english" else language
-  Indicators <- WAStrings[WAStrings$Settings == paste0(indicator_language, os), ]
-
-  # assigning indicator strings for message bodies
-  ExtractAttached <- Indicators$ExtractAttached
-  DeleteAttached <- Indicators$DeleteAttached
-  OmittanceIndicator <- Indicators$OmittanceIndicator
-  SentLocation <- Indicators$SentLocation
-  LiveLocation <- Indicators$LiveLocation
-  MissedCallVoice <- Indicators$MissedCallVoice
-  MissedCallVideo <- Indicators$MissedCallVideo
-
-  # assigning indicator strings without sender info
-  StartMessage <- Indicators$StartMessage
-  StartMessageGroup <- Indicators$StartMessageGroup
-  GroupCreateSelf <- Indicators$GroupCreateSelf # Can contain PII
-  GroupCreateOther <- Indicators$GroupCreateOther # Can contain PII
-  GroupRenameSelf <- Indicators$GroupRenameSelf # Can contain PII
-  GroupPicChange <- Indicators$GroupPicChange
-  GroupRenameOther <- Indicators$GroupRenameOther # Can contain PII
-  UserRemoveSelf <- Indicators$UserRemoveSelf # Can contain PII
-  UserAddSelf <- Indicators$UserAddSelf # Can contain PII
-  UserRemoveOther <- Indicators$UserRemoveOther # Can contain PII
-  UserAddOther <- Indicators$UserAddOther # Can contain PII
-  GroupPicChangeOther <- Indicators$GroupPicChangeOther # Can contain PII
-  UserNumberChangeKnown <- Indicators$UserNumberChangeKnown # Can contain PII
-  UserNumberChangeUnknown <- Indicators$UserNumberChangeUnknown # Can contain PII
-  DeletedMessage <- Indicators$DeletedMessage
-  UserLeft <- Indicators$UserLeft # Can contain PII
-  SafetyNumberChange <- Indicators$SafetyNumberChange # Can contain PII
-  GroupCallStarted <- Indicators$GroupCallStarted # Can contain PII
-  GroupVideoCallStarted <- Indicators$GroupVideoCallStarted # Can contain PII
-  VoiceCallTaken <- Indicators$VoiceCallTaken
-  VideoCallTaken <- Indicators$VideoCallTaken
-  VoiceCallNoResponse <- Indicators$VoiceCallNoResponse
-  VideoCallNoResponse <- Indicators$VideoCallNoResponse
-  NewContactCreation <- Indicators$NewContactCreation
-  FoursquareLoc <- Indicators$FoursquareLoc
-  SelfDelMessageDuration <- Indicators$SelfDelMessageDuration
-  VideoNote <- Indicators$VideoNote
-  ContactBlocked <- Indicators$ContactBlocked
-  ContactUnblocked <- Indicators$ContactUnblocked
-  MetaAIChatDisclaimer <- Indicators$MetaAIChatDisclaimer
-  MetaAIInfo <- Indicators$MetaAIInfo
-  SelfDelMsgActivateSelf <- Indicators$SelfDelMsgActivateSelf
-  SelfDelMsgDeactivateSelf <- Indicators$SelfDelMsgDeactivateSelf
-  GroupPicDelete <- Indicators$GroupPicDelete
-  AdminJoinApprovalActivate <- Indicators$AdminJoinApprovalActivate
-  GroupDescDelete <- Indicators$GroupDescDelete
-  GroupMultiadd <- Indicators$GroupMultiadd
-  ExtendedChatProtection <- Indicators$ExtendedChatProtection
-  ExtendedChatProtectionOff <- Indicators$ExtendedChatProtectionOff
-  GroupNameChangeOnCreate <- Indicators$GroupNameChangeOnCreate
-  AdminNow <- Indicators$AdminNow
-  NoAdminNow <- Indicators$NoAdminNow
-
-  # print info
-  if (verbose && !localized_ios) {cat(paste("Imported matching strings for: ", paste(language, os, sep = " "), " \U2713 \n", sep = ""))}
-
-  if (!localized_ios) {
-    ReplacedSpecialCharactersChat <- parse_character(RawChat)
-    ReplacedSpecialCharactersChat <- gsub("[\u200e\uFEFF]", "", ReplacedSpecialCharactersChat)
-  }
-
-  if (localized_ios) {
-    ParsedChat <- parse_ios_localized(RawChat, ios_profiles, original_language, date_order, rpnl)
-    language <- attr(ParsedChat, "language")
-    ParsedChat$FlatInput <- attr(ParsedChat, "flat_input")
-  } else if (localized_android) {
-    ParsedChat <- parse_android_localized(ReplacedSpecialCharactersChat, profiles,
-                                          original_language, date_order, rpnl)
-    ParsedChat$FlatInput <- attr(ParsedChat, "flat_input")
-  } else if (os == "android") {
-
-    # Parsing the message according to android text structure
-    ParsedChat <- parse_android(ReplacedSpecialCharactersChat,
-      newline_indicator = "\n",
-      newline_replace = rpnl,
-      media_omitted = OmittanceIndicator,
-      media_indicator = ExtractAttached,
-      sent_location = SentLocation,
-      live_location = LiveLocation,
-      datetime_indicator = TimeRegex,
-      media_replace = OmittanceIndicator,
-      foursquare_loc = FoursquareLoc,
-      date_order = date_order
-    )
-
-    # printing info
-    if (verbose) {cat("Parsed chat according to Android document structure \U2713 \n")}
-  } else if (os == "ios") {
-
-    # Parsing the message according to android text structure
-    ParsedChat <- parse_ios(ReplacedSpecialCharactersChat,
-      newline_indicator = "\n",
-      newline_replace = "",
-      media_omitted = OmittanceIndicator,
-      media_indicator = DeleteAttached,
-      sent_location = SentLocation,
-      live_location = LiveLocation,
-      datetime_indicator = TimeRegex,
-      media_replace = OmittanceIndicator,
-      foursquare_loc = FoursquareLoc,
-      date_order = date_order
-    )
-
-    # printing info
-    if (verbose) {cat("Parsed chat according to iOS document structure \U2713 \n")}
-  }
-
-  # Setting WhatsApp system messages indicator RegExes
-  # INFO: If any if these weirdly doesn't match a seemingly identical string,
-  # check for non-breaking spaces and invisible characters using charToRaw() on the
-  # original string!
-  WAStrings <- c(
-    StartMessage,
-    StartMessageGroup,
-    GroupCreateSelf,
-    GroupCreateOther,
-    GroupRenameSelf,
-    GroupPicChange,
-    GroupRenameOther,
-    UserRemoveSelf,
-    UserAddSelf,
-    UserLeft,
-    UserRemoveOther,
-    UserAddOther,
-    GroupPicChangeOther,
-    UserNumberChangeKnown,
-    UserNumberChangeUnknown,
-    DeletedMessage,
-    SafetyNumberChange,
-    GroupCallStarted,
-    GroupVideoCallStarted,
-    VoiceCallTaken,
-    VideoCallTaken,
-    VoiceCallNoResponse,
-    VideoCallNoResponse,
-    NewContactCreation,
-    SelfDelMessageDuration,
-    ContactBlocked,
-    ContactUnblocked,
-    MetaAIChatDisclaimer,
-    MetaAIInfo,
-    SelfDelMsgActivateSelf,
-    GroupPicDelete,
-    AdminJoinApprovalActivate,
-    GroupDescDelete,
-    GroupMultiadd,
-    SelfDelMsgDeactivateSelf,
-    ExtendedChatProtection,
-    ExtendedChatProtectionOff,
-    GroupNameChangeOnCreate,
-    AdminNow,
-    NoAdminNow
-  )
-
-  if (!localized_android && !localized_ios) {
-    if (os == "ios") WAStrings <- c(WAStrings, MissedCallVoice, MissedCallVideo)
-    ParsedChat$SystemMessage <- rep(NA_character_, nrow(ParsedChat))
-
-    # checking whether a WhatsApp message was parsed into the sender column
-    WAMessagePresent <- unlist(stri_extract_all_regex(str = ParsedChat$Sender, pattern = paste(WAStrings, collapse = "|")))
-    ParsedChat$SystemMessage[!is.na(WAMessagePresent)] <- WAMessagePresent[!is.na(WAMessagePresent)]
-    ParsedChat$Sender[!is.na(WAMessagePresent)] <- "WhatsApp System Message"
-
-    # checking Whatsapp System Messages that are erroneously attributed to a chat participant:
-    WAMessagePresent <- unlist(stri_extract_all_regex(str = ParsedChat$Message, pattern = paste(WAStrings, collapse = "|")))
-    if (os == "android") {
-      # A cropped export can omit the opening notice that selects the localized reader.
-      timer_profiles <- if (original_language == "auto") profiles else
-        profiles[startsWith(profiles$Locale, if (original_language == "german") "de-" else "en-"), , drop = FALSE]
-      rules <- profile_pairs(timer_profiles$ObservedSystem)
-      timers <- rules[, 1L] %in% c("timer_on", "timer_off")
-      observed <- android_timer_records(normalize_export_text(ParsedChat$Message),
-                                        ParsedChat$Sender, rules[timers, 2L])
-      WAMessagePresent[observed] <- ParsedChat$Message[observed]
-    }
-    ParsedChat$SystemMessage[!is.na(WAMessagePresent)] <- WAMessagePresent[!is.na(WAMessagePresent)]
-    ParsedChat$Sender[!is.na(WAMessagePresent)] <- "WhatsApp System Message"
-    ParsedChat$Message[!is.na(WAMessagePresent)] <- NA
-
-    # number change detection
-    NumberChangePresent <- unlist(stri_extract_all_regex(str = ParsedChat$Message, pattern = UserNumberChangeUnknown))
-    ParsedChat$SystemMessage[is.na(ParsedChat$SystemMessage)] <- NumberChangePresent[is.na(ParsedChat$SystemMessage)]
-    ParsedChat$Sender[!is.na(NumberChangePresent)] <- "WhatsApp System Message"
-    ParsedChat$Message[!is.na(NumberChangePresent)] <- NA
-
-
-  }
-
-  # printing info
-  if (verbose) {cat("Differentiated WhatsApp System Messages from User generated content \U2713 \n")}
-
-  # fixing parsing of messages with self-deleting photos:
-  # selecting rows with no content where the senders contain a ":"
-  ParsedChat[grepl(":", ParsedChat$Sender) &
-    is.na(ParsedChat$Message) &
-    is.na(ParsedChat$SystemMessage) &
-    is.na(ParsedChat$Media) &
-    is.na(ParsedChat$Location), ]$Sender <- gsub(
-    ":",
-    "",
-    ParsedChat[grepl(":", ParsedChat$Sender) &
-      is.na(ParsedChat$Message) &
-      is.na(ParsedChat$SystemMessage) &
-      is.na(ParsedChat$Media) &
-      is.na(ParsedChat$Location), ]$Sender
-  )
+  language <- attr(ParsedChat, "language")
+  ParsedChat$FlatInput <- attr(ParsedChat, "flat_input")
 
   if (!is.na(consent)) {
     is_system <- ParsedChat$Sender %in% "WhatsApp System Message" | !is.na(ParsedChat$SystemMessage)
@@ -438,13 +186,13 @@ parse_chat <- function(path,
   # and one containing the message without stopwords, emoji, linebreaks, URLs and punctuation
 
   # extracting links
-  if (localized_ios) {
+  if (os == "ios") {
     # iPhone puts some translated media markers directly against the caption.
     # Locations still expose the shared link in the raw URL column.
     link_text <- ifelse(is.na(ParsedChat$Location), ParsedChat$FlatInput, ParsedChat$Message)
     URL <- rm_url(link_text, pattern = ios_url, extract = TRUE)
   } else {
-    URL <- rm_url(ParsedChat$Message, extract = TRUE)
+    URL <- rm_url(ParsedChat$Message, pattern = ios_url, extract = TRUE)
   }
 
   # printing info
@@ -456,7 +204,7 @@ parse_chat <- function(path,
   if (emoji_dictionary == "internal") {
 
     # using internal emoji dictionary that comes with the package
-    EmojiDictionary <- read.csv(system.file("EmojiDictionary.csv", package = "WhatsR"),
+    EmojiDictionary <- read.csv(system.file("extdata", "parser", "EmojiDictionary.csv", package = "WhatsR"),
                                 header = TRUE,
                                 stringsAsFactors = FALSE,
                                 strip.white = FALSE,
@@ -491,9 +239,23 @@ parse_chat <- function(path,
 
   # isolating emoji to get a better and faster matching than methods using stringr, stringi, rm_default or mgsub
   # (sped up using idea from: https://github.com/JBGruber/rwhatsapp/blob/master/R/emoji_lookup.R)
-  MessageNumber <- 1:length(ParsedChat$Message)
-  emoji_text <- if (localized_ios) ParsedChat$FlatInput else ParsedChat$Message
+  MessageNumber <- seq_along(ParsedChat$Message)
+  emoji_text <- if (os == "ios") ParsedChat$FlatInput else ParsedChat$Message
   CharSplit <- stri_split_boundaries(emoji_text, type = "character")
+
+  # Some app-specific sequences, such as the Olympic Rings, contain several
+  # grapheme clusters. Match those sequences before the normal boundaries.
+  glyphs <- unique(EmojiDictionary$R.native)
+  multi_cluster <- glyphs[which(stringi::stri_count_boundaries(glyphs, type = "character") > 1L)]
+  if (length(multi_cluster)) {
+    sequences <- multi_cluster[order(nchar(multi_cluster), decreasing = TRUE)]
+    patterns <- vapply(sequences, function(glyph) {
+      paste0(sprintf("\\x{%X}", utf8ToInt(enc2utf8(glyph))), collapse = "")
+    }, character(1L))
+    pattern <- paste(patterns, collapse = "|")
+    rows <- which(stringi::stri_detect_regex(emoji_text, pattern))
+    CharSplit[rows] <- stringi::stri_extract_all_regex(emoji_text[rows], paste0(pattern, "|\\X"))
+  }
 
   # creating split data frame
   SplitFrame <- data.frame(
@@ -527,29 +289,8 @@ parse_chat <- function(path,
   ### Creating a 'flattened' message for text mining
  # removing emoji, newlines & media indicators
 
-  # removing newline and omittance indicators
-  if (localized_ios) {
-    Flat <- ParsedChat$FlatInput
-  } else if (localized_android) {
-    Flat <- rm_between(ParsedChat$FlatInput, " start_newlin", "e ", replacement = "")
-  } else {
-    Flat <- rm_between(ParsedChat$Message, " start_newlin", "e ", replacement = "")
-    Flat <- stri_replace_all(Flat, regex = OmittanceIndicator, replacement = "")
-  }
-
-  # printing info
-  if (verbose) {cat("Removed emoji, newlines and media file indicators from flat text column \U2713 \n")}
-
-  # deleting the file attachments from flattened message
-  # FIXME: https://github.com/gesiscss/WhatsR/issues/21
-  if (os == "android" && !localized_android) {
-    Flat <- gsub(paste0("(.)*?", substring(DeleteAttached, 4, nchar(DeleteAttached) - 1), "($|\\s)"), "", Flat, perl = TRUE)
-  } else if (os == "ios" && !localized_ios) {
-    Flat <- gsub(x = Flat, pattern = ExtractAttached, replacement = "", perl = T)
-  }
-
-  # printing info
-  if (verbose) {cat("Deleted filenames from flat text column \U2713 \n")}
+  Flat <- if (os == "ios") ParsedChat$FlatInput else
+    rm_between(ParsedChat$FlatInput, " start_newlin", "e ", replacement = "")
 
   ### Smilies
 
@@ -565,13 +306,11 @@ parse_chat <- function(path,
   } else if (smilie_dictionary == "wikipedia") {
 
     # package version
-    smilies <- read.csv(system.file("SmileyDictionary.csv", package = "WhatsR"),
-      stringsAsFactors = F
-
-    )
+    smilies <- read.csv(system.file("extdata", "parser", "SmileyDictionary.csv", package = "WhatsR"),
+      stringsAsFactors = FALSE
+    )$smiley
 
     # deleting whitespace from smilies column
-    smilies <- smilies[, 2]
     smilies <- trimws(smilies)
 
     # Splitting smilies column
@@ -582,17 +321,8 @@ parse_chat <- function(path,
     if (verbose) {cat("Extracted smilies using custom build dictionary \U2713 \n")}
   }
 
-  # The localized iPhone reader has already separated captions and metadata.
-  if (!localized_ios) {
-    for (indicator in c(SentLocation, FoursquareLoc, LiveLocation, MissedCallVoice,
-                        VoiceCallTaken, VoiceCallNoResponse, MissedCallVideo, VideoCallTaken,
-                        VideoCallNoResponse, VideoNote, DeletedMessage)) {
-      Flat <- gsub(indicator, NA_character_, Flat, perl = TRUE)
-    }
-  }
-
   # deleting URLs from flattened messages
-  Flat <- if (localized_ios) rm_url(Flat, pattern = ios_url) else rm_url(Flat)
+  Flat <- rm_url(Flat, pattern = ios_url)
   Flat[Flat == "" | Flat == "NULL"] <- NA
 
   # printing info
@@ -684,16 +414,6 @@ parse_chat <- function(path,
       # create Anon Lookup table
       AnonLookupTable <- cbind.data.frame(Sender = unique(DF$Sender[DF$Sender != "WhatsApp System Message"]), Anon = Anons, stringsAsFactors = FALSE)
 
-      # TODO: Currently, we simply delete system messages for anonymization. They could be anonymized using
-      # RegEx but this would require very rigorous testing and constant adaptation for little benefit. The commented out
-      # code below would remove all user names/numbers from the system messages but only:
-      # - if the name appears in the senders column (not the case if people do not send a message in the chat!)
-      # - the user names. Group names etc. might still contain PII!
-
-      # Replacing names in SystemMessages column
-      # DF$SystemMessage <- mgsub(DF$SystemMessage, AnonLookupTable$Sender, AnonLookupTable$Anon, recycle = FALSE)
-      # DF$SystemMessage <- gsub("\\+Person", "Person", DF$SystemMessage, perl = TRUE)
-
       # factorizing Sender column and anonymizing it
       DF$Sender <- factor(DF$Sender, levels = unique(DF$Sender))
       levels(DF$Sender)[levels(DF$Sender) != "WhatsApp System Message"] <- AnonLookupTable$Anon
@@ -708,15 +428,13 @@ parse_chat <- function(path,
       if (verbose) {cat("Deleted all columns containing message content for anonymization. \U2713 \n")}
 
       # Reduce media column to file types
-      media_anon <- strsplit(DF$Media,".",fixed = TRUE)
-      file_extensions <- sapply(media_anon,tail,1)
-      DF$Media <- if (localized_android || localized_ios) private_media_type(DF$Media) else file_extensions
+      DF$Media <- private_media_type(DF$Media)
 
       # print info
       if (verbose) {cat("Reduced filenames (if contained) to file extensions for anonymization \U2713 \n")}
 
       # anonymizing live locations
-      DF$Location[!is.na(DF$Location) & DF$Location != gsub("$","",gsub("^","",LiveLocation, fixed = TRUE),fixed = TRUE)] <- "Location shared"
+      DF$Location[!is.na(DF$Location) & grepl("https?://", DF$Location, ignore.case = TRUE)] <- "Location shared"
 
       # print info
       if (verbose) {cat("Replaced shared locations with placeholders \U2713 \n")}
@@ -756,16 +474,6 @@ parse_chat <- function(path,
     # create Anon Lookup table
     AnonLookupTable <- cbind.data.frame(Sender = unique(DF$Sender[DF$Sender != "WhatsApp System Message"]), Anon = Anons, stringsAsFactors = FALSE)
 
-    # TODO: Currently, we simply delete system messages for anonymization. They could be anonymized using
-    # RegEx but this would require very rigorous testing and constant adaptation for little benefit. The commented out
-    # code below would remove all user names/numbers from the system messages but only:
-    # - if the name appears in the senders column (not the case if people do not send a message in the chat!)
-    # - the user names. Group names etc. might still contain PII!
-
-    # Replacing names in SystemMessages column
-    # DF$SystemMessage <- mgsub(DF$SystemMessage, AnonLookupTable$Sender, AnonLookupTable$Anon, recycle = FALSE)
-    # DF$SystemMessage <- gsub("\\+Person", "Person", DF$SystemMessage, perl = TRUE)
-
     # factorizing Sender column and anonymizing it
     DF$Sender_anon <- factor(DF$Sender, levels = unique(DF$Sender))
     levels(DF$Sender_anon)[levels(DF$Sender_anon) != "WhatsApp System Message"] <- AnonLookupTable$Anon
@@ -774,16 +482,14 @@ parse_chat <- function(path,
     if (verbose) {cat("Anonymized names of chat participants and deleted personable identifiable information \U2713 \n")}
 
     # Reduce media column to file types
-    media_anon <- strsplit(DF$Media,".",fixed = TRUE)
-    file_extensions <- sapply(media_anon,tail,1)
-    DF$Media_anon <- if (localized_android || localized_ios) private_media_type(DF$Media) else file_extensions
+    DF$Media_anon <- private_media_type(DF$Media)
 
     # print info
     if (verbose) {cat("Reduced filenames (if contained) to file extensions for anonymization \U2713 \n")}
 
     # Anonymizing live locations
     DF$Location_anon <- DF$Location
-    DF$Location_anon[!is.na(DF$Location) & DF$Location != gsub("$","",gsub("^","",LiveLocation, fixed = TRUE),fixed = TRUE)] <- "Location shared"
+    DF$Location_anon[!is.na(DF$Location) & grepl("https?://", DF$Location, ignore.case = TRUE)] <- "Location shared"
 
     # print info
     if (verbose) {cat("Replaced shared locations with placeholders \U2713 \n")}

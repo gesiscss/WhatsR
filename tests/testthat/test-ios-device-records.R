@@ -1,7 +1,7 @@
 test_that("real iPhone records parse and format across all captured settings", {
   dest <- tempfile()
   on.exit(unlink(dest, recursive = TRUE))
-  utils::unzip(test_path("fixtures", "ios-device-records.zip"), exdir = dest)
+  utils::unzip(test_path("fixtures", "chats", "ios-device-records.zip"), exdir = dest)
   index <- read.delim(file.path(dest, "index.tsv"))
   expect_equal(length(unique(index$locale)), 60L)
   expect_setequal(unique(index$date_format), names(ios_date_formats))
@@ -40,7 +40,7 @@ test_that("create_chatlog emits complete localized iPhone notices and real media
   dir.create(dest)
   on.exit(unlink(dest, recursive = TRUE))
   samples <- file.path(dest, "samples")
-  utils::unzip(test_path("fixtures", "ios-device-records.zip"), exdir = samples)
+  utils::unzip(test_path("fixtures", "chats", "ios-device-records.zip"), exdir = samples)
   index <- read.delim(file.path(samples, "index.tsv"))
   for (locale in c("zh-Hans", "ar-SA", "vi-VN", "bn-BD")) {
     for (excluded in c(FALSE, TRUE)) {
@@ -59,8 +59,10 @@ test_that("create_chatlog emits complete localized iPhone notices and real media
       expect_equal(sum(marked), 10L)
       profile <- ios_fixture_profile(locale, real$time_format, excluded, NULL)
       body <- sub("^[^]]*\\] [^:]+: ?", "", built)
-      for (template in profile$system[, 2L]) {
-        expect_true(any(matches_notice_templates(body, template)), info = locale)
+      patterns <- profile_pairs(profile$ObservedSystemPattern)[, 2L]
+      normalized <- normalize_export_text(body)
+      for (pattern in patterns) {
+        expect_true(any(matches_notice_patterns(normalized, pattern)), info = locale)
       }
       if (!excluded) {
         marker <- sub("[0-9]{8}-STICKER-[^<>]*?\\.webp", "{file}", marker)

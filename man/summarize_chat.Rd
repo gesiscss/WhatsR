@@ -32,6 +32,6 @@ A list of class \code{whatsr_chat_summary}, with a compact console
 Creates a list of basic information about a single 'WhatsApp' chat log
 }
 \examples{
-data <- readRDS(system.file("ParsedWhatsAppChat.rds", package = "WhatsR"))
+data <- readRDS(system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR"))
 summarize_chat(data)
 }

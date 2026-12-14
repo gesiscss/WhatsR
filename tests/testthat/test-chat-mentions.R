@@ -1,7 +1,7 @@
 # Native records from the December 2026 group exports, with names replaced.
 test_that("native Android and iPhone mentions map to the corresponding senders", {
   for (os in c("android", "ios")) {
-    path <- test_path("fixtures", paste0("mentions-", os, ".txt"))
+    path <- test_path("fixtures", "chats", paste0("mentions-", os, ".txt"))
     raw <- parse_chat(path, anonymize = FALSE, date_order = "mdy")
     both <- parse_chat(path, anonymize = "add", date_order = "mdy")
     private <- parse_chat(path, anonymize = TRUE, date_order = "mdy")
@@ -25,7 +25,7 @@ test_that("native Android and iPhone mentions map to the corresponding senders",
 })
 
 test_that("unresolved names are retained only in the raw mention column", {
-  path <- test_path("fixtures", "mentions-android.txt")
+  path <- test_path("fixtures", "chats", "mentions-android.txt")
   lines <- readLines(path, encoding = "UTF-8")
   excerpt <- tempfile(fileext = ".txt")
   on.exit(unlink(excerpt))
@@ -37,7 +37,7 @@ test_that("unresolved names are retained only in the raw mention column", {
 })
 
 test_that("mention networks count repeated tags and respect endpoint and time filters", {
-  path <- test_path("fixtures", "mentions-android.txt")
+  path <- test_path("fixtures", "chats", "mentions-android.txt")
   chat <- parse_chat(path, anonymize = TRUE, date_order = "mdy")
   chat <- rbind(chat, chat[2L, ])
   mara <- as.character(chat$Sender[2L])

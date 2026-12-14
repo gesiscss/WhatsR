@@ -7,11 +7,13 @@
 #' @param launch If TRUE, run the app on localhost and open it in a browser.
 #'   If FALSE, return the Shiny app object.
 #' @details The app includes summary statistics, configurable WhatsR plots,
-#'   interactive reply networks and a searchable, paginated record table.
-#'   Filters apply across tabs. Reply plots use the selected records.
+#'   an adaptive activity history, chart previews, and a searchable message table.
+#'   Date, sender, and WhatsApp System Messages filters apply across tabs. Each chart
+#'   has display controls for the shared selection.
 #'   Word clouds, keyword dispersion and maps require raw data. Anonymized
 #'   views retain timestamps and aggregate features. The app runs locally by
-#'   default. Map tiles in the raw location view are loaded from a map provider.
+#'   default. The raw location view uses the optional leaflet package and loads map
+#'   tiles from a map provider.
 #'   Install the optional shiny package to use this function.
 #' @return Invisibly returns the result of \code{shiny::runApp()} when the app
 #'   stops, or a Shiny app object when \code{launch = FALSE}.
@@ -24,34 +26,47 @@ explore_chat <- function(data, view = c("auto", "anonymous", "raw"), launch = TR
       !inherits(data$DateTime, "POSIXct")) {
     stop("'data' must be a data frame returned by parse_chat().", call. = FALSE)
   }
-  has_raw <- "Message" %in% names(data)
-  combined <- has_raw && all(paste0(c("Sender", "URL", "Media", "Location"), "_anon") %in% names(data))
-  views <- if (combined) c("anonymous", "raw") else if (has_raw) "raw" else "anonymous"
+  views <- chat_explorer_views(data)
   if (view == "auto") view <- views[1L]
   if (!view %in% views) stop("The requested view is unavailable in this parsed chat.", call. = FALSE)
   if (!requireNamespace("shiny", quietly = TRUE)) {
     stop('Install the optional shiny package with install.packages("shiny") to use explore_chat().', call. = FALSE)
   }
 
-  valid_days <- as.Date(data$DateTime[!is.na(data$DateTime)], tz = "UTC")
-  days <- if (length(valid_days)) range(valid_days) else rep(Sys.Date(), 2L)
+  days <- chat_explorer_days(data)
   ui <- chat_explorer_ui(days, views, view)
   app <- shiny::shinyApp(ui, chat_explorer_server(data, view))
   if (!launch) return(app)
   invisible(shiny::runApp(app, host = "127.0.0.1", launch.browser = TRUE))
 }
 
+chat_explorer_views <- function(data) {
+  raw <- "Message" %in% names(data)
+  combined <- raw && all(paste0(c("Sender", "URL", "Media", "Location"), "_anon") %in% names(data))
+  if (combined) c("anonymous", "raw") else if (raw) "raw" else "anonymous"
+}
+
+chat_explorer_days <- function(data) {
+  valid_days <- as.Date(data$DateTime[!is.na(data$DateTime)], tz = "UTC")
+  if (length(valid_days)) range(valid_days) else rep(Sys.Date(), 2L)
+}
+
+chat_explorer_number <- function(value) {
+  format(value, big.mark = ",", scientific = FALSE, trim = TRUE)
+}
+
 chat_explorer_view <- function(data, view) {
-  system <- is_chat_system_message(data)
   columns <- c("DisplayOrder", "DateTime", "Sender", "TokCount", "Emoji", "EmojiDescriptions",
-               "Smilies", "URL", "Media", "Location")
-  if (view == "raw") columns <- c(columns, "Message", "SystemMessage", "Flat", "TokVec")
-  if (view == "anonymous" && "Sender_anon" %in% names(data)) {
-    for (field in c("Sender", "URL", "Media", "Location")) {
-      data[[field]] <- data[[paste0(field, "_anon")]]
+               "Smilies", "URL", "Media", "Location", "Mentions")
+  if (view == "raw") {
+    columns <- c(columns, "Sender_anon", "Message", "SystemMessage", "Flat", "TokVec")
+  } else {
+    system <- is_chat_system_message(data)
+    if ("Sender_anon" %in% names(data)) {
+      for (field in c("Sender", "URL", "Media", "Location", "Mentions")) {
+        data[[field]] <- data[[paste0(field, "_anon")]]
+      }
     }
-  }
-  if (view == "anonymous") {
     data$Sender <- as.character(data$Sender)
     data$Sender[system] <- "WhatsApp System Message"
     data$URL <- I(lapply(data$URL, anonymize_url_domains))
@@ -60,81 +75,69 @@ chat_explorer_view <- function(data, view) {
   data[, intersect(columns, names(data)), drop = FALSE]
 }
 
-chat_explorer_plots <- function() {
-  count_styles <- c("Frequency" = "bar", "Compare by sender" = "splitbar",
-                    "Cumulative" = "cumsum", "Weekday \u00d7 hour" = "heatmap")
-  list(
-    "Messages" = list(fun = plot_messages, styles = c("Cumulative" = "cumsum",
-      "By sender" = "bar", "Weekday \u00d7 hour" = "heatmap", "Share of messages" = "pie")),
-    "Tokens over time" = list(fun = plot_tokens_over_time, styles = c("Cumulative" = "cumsum",
-      "Per message" = "alltime", "By year" = "year", "By month of year" = "month",
-      "By weekday" = "day", "By hour" = "hour", "Weekday \u00d7 hour" = "heatmap")),
-    "Message length" = list(fun = plot_tokens, styles = c("Box plot" = "box",
-      "Violin" = "violin", "Total by sender" = "bar", "Cumulative" = "cumsum")),
-    "Emoji" = list(fun = plot_emoji, styles = count_styles, count = TRUE),
-    "Smileys" = list(fun = plot_smilies, styles = count_styles, count = TRUE),
-    "Links" = list(fun = plot_links, styles = count_styles, count = TRUE),
-    "Media" = list(fun = plot_media, styles = count_styles, count = TRUE),
-    "Reply times" = list(fun = plot_replytimes, styles = c("Box plot" = "box", "Heatmap" = "heatmap")),
-    "Reply network" = list(fun = plot_network, widget = "network"),
-    "Activity network" = list(fun = plot_activity_network, widget = "network"),
-    "Word cloud" = list(fun = plot_wordcloud, raw = TRUE),
-    "Keyword dispersion" = list(fun = plot_lexical_dispersion, raw = TRUE),
-    "Locations" = list(fun = plot_locations, raw = TRUE, widget = "map")
-  )
-}
-
 chat_explorer_ui <- function(days, views, view) {
   t <- shiny::tags
   folder <- system.file("shiny", package = "WhatsR", mustWork = TRUE)
+  logo <- file.path(folder, "WhatsR_sticker.png")
+  logo_src <- paste0("data:image/png;base64,",
+                     jsonlite::base64_enc(readBin(logo, "raw", n = file.info(logo)$size)))
   shiny::fluidPage(
-    title = "WhatsR Chat explorer",
+    title = "WhatsR Chat Explorer",
     t$head(t$style(shiny::HTML(paste(readLines(file.path(folder, "explore.css")), collapse = "\n"))),
            t$script(shiny::HTML(paste(readLines(file.path(folder, "explore.js")), collapse = "\n")))),
     t$header(class = "mast", t$div(class = "mast-inner",
-      t$div(class = "wordmark", t$span(class = "chat-mark", "aria-hidden" = "true"),
-            t$strong("WhatsR"), t$span(class = "mast-divider"), "Chat explorer"),
-      if (length(views) > 1L) shiny::selectInput("view", "Data view",
-        c("Anonymized" = "anonymous", "Raw" = "raw"), selected = view)
+      t$div(class = "wordmark",
+        t$img(src = logo_src, alt = "WhatsR logo", width = 43, height = 50),
+        t$div(t$strong("WhatsR"), t$span("Chat Explorer"))),
+      if (length(views) > 1L) shiny::radioButtons("view", "Data view",
+        c("Anonymized" = "anonymous", "Raw" = "raw"), selected = view, inline = TRUE)
       else t$span(class = "single-view", if (view == "raw") "Raw view" else "Anonymized view"))),
-    t$main(class = "chat-layout",
+    t$main(class = "chat-layout", id = "workspace",
       shiny::tabsetPanel(id = "section",
         header = shiny::tagList(
-          t$div(class = "page-heading", shiny::uiOutput("heading"), shiny::textOutput("scope")),
-          t$details(class = "filters", id = "filters",
-            t$summary(shiny::icon("sliders"), shiny::textOutput("filter_label", inline = TRUE)),
+          t$div(class = "page-heading",
+            shiny::conditionalPanel("input.section !== 'plots' && input.section !== 'dataset'",
+                                    t$h1("Conversation overview")),
+            shiny::conditionalPanel("input.section === 'plots'", t$h1("Visualizations")),
+            shiny::conditionalPanel("input.section === 'dataset'", t$h1("Messages")),
+            shiny::textOutput("scope")),
+          t$section(class = "filters", id = "filters", `aria-labelledby` = "filters-title",
+            t$div(class = "filters-head", t$h2(id = "filters-title", shiny::icon("sliders"), "Filters"),
+              shiny::textOutput("filter_label", inline = TRUE),
+              shiny::actionButton("reset_filters", "Reset filters")),
             t$div(class = "filter-fields",
               shiny::dateRangeInput("days", "Date range (UTC)", start = days[1L], end = days[2L],
                                     min = days[1L], max = days[2L], separator = "to"),
               shiny::selectizeInput("senders", "Senders", choices = NULL, multiple = TRUE,
-                                    options = list(placeholder = "All senders")),
-              shiny::checkboxInput("hide_system", "Hide WhatsApp System Messages"),
-              shiny::actionButton("reset_filters", "Reset filters")))),
-        shiny::tabPanel("Overview", value = "overview", icon = shiny::icon("table-columns"),
+                options = list(placeholder = "All senders")),
+              shiny::checkboxInput("hide_system", "Hide WhatsApp System Messages")))),
+        shiny::tabPanel("Explore", value = "overview", icon = shiny::icon("table-columns"),
           t$div(class = "overview-grid",
             t$section(class = "activity-panel",
-              t$div(class = "panel-head", t$h2("Activity by hour"),
-                shiny::radioButtons("rhythm_unit", "Activity measure", c("Records", "Tokens"),
+              t$div(class = "panel-head", t$h2("Chat history"),
+                shiny::radioButtons("history_measure", "Activity measure", c("Messages", "Tokens"),
                                     inline = TRUE)),
-              shiny::uiOutput("rhythm")),
+              shiny::uiOutput("history")),
             t$section(class = "people-panel",
               t$h2("Participant activity"), shiny::uiOutput("participants"))),
-          t$section(class = "feature-section", t$h2("Message features"), shiny::uiOutput("stats"))),
+          t$section(class = "catalog", t$h2("Charts"), shiny::uiOutput("previews"))),
         shiny::tabPanel("Visualizations", value = "plots", icon = shiny::icon("chart-line"),
           t$div(class = "plot-workbench",
-            t$aside(class = "plot-tools", shiny::selectInput("chart", "Visualization", choices = NULL),
+            t$aside(class = "plot-tools", shiny::selectInput("chart", "Chart", choices = NULL),
               shiny::uiOutput("plot_controls")),
-            t$div(class = "plot-stage", shiny::uiOutput("plot_area"),
-              t$button(type = "button", class = "expand-plot", hidden = NA,
-                       shiny::icon("expand"), t$span("Expand chart"))))),
-        shiny::tabPanel("Dataset", value = "dataset", icon = shiny::icon("table"),
+            t$div(class = "plot-stage",
+              t$div(class = "plot-toolbar", shiny::uiOutput("chart_heading"),
+                t$button(type = "button", class = "expand-plot", hidden = NA,
+                         shiny::icon("expand"), t$span("Expand chart"))),
+              shiny::uiOutput("plot_area")))),
+        shiny::tabPanel("Data", value = "dataset", icon = shiny::icon("table"),
           t$section(class = "data-panel",
             t$div(class = "table-tools",
-              shiny::textInput("search", "Search records", placeholder = "Search displayed columns"),
+              shiny::textInput("search", "Search messages", placeholder = "Search displayed columns"),
               shiny::selectInput("columns", "Columns", c("Reading view", "All fields")),
               shiny::selectInput("table_order", "Sort", c("Oldest first", "Newest first", "Sender")),
-              shiny::selectInput("page_size", "Rows per page", c(15, 30, 60), selected = 15)),
-            t$div(class = "chat-scroll", tabindex = "0", role = "region", `aria-label` = "Chat records",
+              shiny::selectInput("page_size", "Messages per page", c(15, 30, 60), selected = 15)),
+            t$div(class = "chat-scroll", tabindex = "0", role = "region", `aria-label` = "Messages",
                   shiny::tableOutput("records")),
             t$div(class = "chat-pages", shiny::textOutput("page_info", inline = TRUE),
               shiny::actionButton("previous", "Previous"), shiny::actionButton("next_page", "Next")))))))
@@ -142,38 +145,72 @@ chat_explorer_ui <- function(days, views, view) {
 
 chat_explorer_server <- function(data, initial_view) {
   plots <- chat_explorer_plots()
+  views <- chat_explorer_views(data)
+  days <- chat_explorer_days(data)
   function(input, output, session) {
     view <- shiny::reactive(if (is.null(input$view)) initial_view else input$view)
     displayed <- shiny::reactive(chat_explorer_view(data, view()))
+    current_days <- shiny::reactive({
+      if (length(input$days) == 2L && !anyNA(input$days)) sort(as.Date(input$days)) else days
+    })
+    senders <- shiny::reactiveVal(character())
+    active <- shiny::reactiveVal(list(name = "Messages", revision = 0L, preset = list()))
+    previous_view <- shiny::reactiveVal(initial_view)
+
+    change_chart <- function(name, preset = list()) {
+      revision <- shiny::isolate(active()$revision) + 1L
+      active(list(name = name, revision = revision, preset = preset))
+    }
+    set_senders <- function(values) {
+      values <- intersect(values, displayed()$Sender)
+      senders(values)
+      shiny::updateSelectizeInput(session, "senders", selected = values)
+    }
 
     shiny::observeEvent(view(), {
+      values <- senders()
+      if (previous_view() != view() && length(values) && length(views) == 2L) {
+        aliases <- as.character(data$Sender_anon)
+        aliases[is_chat_system_message(data)] <- "WhatsApp System Message"
+        values <- if (view() == "raw") data$Sender[aliases %in% values] else aliases[data$Sender %in% values]
+      }
       choices <- sort(unique(as.character(displayed()$Sender)))
-      shiny::updateSelectizeInput(session, "senders", choices = choices, selected = character(), server = TRUE)
-      available <- names(plots)[!vapply(plots, function(x) isTRUE(x$raw) && view() != "raw", logical(1L))]
-      families <- list("Conversation" = c("Messages", "Tokens over time", "Message length", "Reply times"),
-                       "Message features" = c("Emoji", "Smileys", "Links", "Media", "Locations"),
-                       "Networks" = c("Reply network", "Activity network"),
-                       "Language" = c("Word cloud", "Keyword dispersion"))
-      families <- lapply(families, intersect, y = available)
-      shiny::updateSelectInput(session, "chart", choices = families[lengths(families) > 0L],
-        selected = if (isTRUE(input$chart %in% available)) input$chart else "Messages")
-    })
+      values <- intersect(values, choices)
+      senders(values)
+      previous_view(view())
+      shiny::updateSelectizeInput(session, "senders", choices = choices, selected = values, server = TRUE)
+      menu <- chat_explorer_chart_choices(plots, view())
+      name <- active()$name
+      if (!name %in% unlist(menu, use.names = FALSE)) {
+        name <- "Messages"
+        change_chart(name)
+      }
+      shiny::updateSelectInput(session, "chart", choices = menu, selected = name)
+    }, priority = 10L)
+    shiny::observeEvent(input$senders, {
+      senders(intersect(input$senders, displayed()$Sender))
+    }, ignoreNULL = FALSE)
     shiny::observeEvent(input$reset_filters, {
-      days <- as.Date(data$DateTime[!is.na(data$DateTime)], tz = "UTC")
-      if (length(days)) shiny::updateDateRangeInput(session, "days", start = min(days), end = max(days))
-      shiny::updateSelectizeInput(session, "senders", selected = character())
+      shiny::updateDateRangeInput(session, "days", start = days[1L], end = days[2L])
       shiny::updateCheckboxInput(session, "hide_system", value = FALSE)
+      set_senders(character())
+    })
+    shiny::observeEvent(input$focus_sender, {
+      if (input$focus_sender %in% displayed()$Sender) set_senders(input$focus_sender)
+    })
+    shiny::observeEvent(input$chart, {
+      spec <- plots[[input$chart]]
+      if (!is.null(spec) && (!isTRUE(spec$raw) || view() == "raw") && input$chart != active()$name) {
+        change_chart(input$chart)
+      }
     })
 
     selected <- shiny::reactive({
       d <- displayed()
-      keep <- !is.na(d$DateTime)
-      if (length(input$days) == 2L && !anyNA(input$days)) {
-        day <- as.Date(d$DateTime, tz = "UTC")
-        keep <- keep & !is.na(day) & day >= input$days[1L] & day <= input$days[2L]
-      }
-      senders <- intersect(input$senders, d$Sender)
-      if (length(senders)) keep <- keep & d$Sender %in% senders
+      period <- current_days()
+      dates <- as.Date(d$DateTime, tz = "UTC")
+      keep <- !is.na(dates) & dates >= period[1L] & dates <= period[2L]
+      if (length(senders())) keep <- keep & d$Sender %in% senders()
       if (isTRUE(input$hide_system)) keep <- keep & !is_chat_system_message(d)
       d <- d[keep, , drop = FALSE]
       d$Sender <- droplevels(factor(d$Sender))
@@ -181,227 +218,60 @@ chat_explorer_server <- function(data, initial_view) {
       d
     })
 
-    output$scope <- shiny::renderText({
-      d <- selected()
-      period <- if (nrow(d)) paste(format(range(d$DateTime), "%d %b %Y", tz = "UTC"), collapse = " \u2013 ")
-      paste(c(if (view() == "raw") "Raw view" else "Anonymized view",
-              paste0(format(nrow(d), big.mark = ","), " of ", format(nrow(data), big.mark = ","), " records"),
-              if (length(period)) paste(period, "UTC")), collapse = "  \u00b7  ")
-    })
-    output$heading <- shiny::renderUI({
-      title <- switch(if (length(input$section)) input$section else "overview",
-        plots = "Visualizations", dataset = "Conversation records", "Conversation overview")
-      shiny::tags$h1(title)
-    })
-    output$filter_label <- shiny::renderText({
-      dates <- as.Date(data$DateTime[!is.na(data$DateTime)], tz = "UTC")
-      changed <- length(input$days) == 2L && length(dates) && !anyNA(input$days) &&
-        any(input$days != range(dates))
-      count <- sum(changed, length(input$senders) > 0L, isTRUE(input$hide_system))
-      if (count) sprintf("Filters (%d active)", count) else "Filters"
-    })
-    shiny::observeEvent(input$focus_sender, {
-      if (input$focus_sender %in% displayed()$Sender) {
-        shiny::updateSelectizeInput(session, "senders", selected = input$focus_sender)
-      }
+    preview_words <- shiny::reactive({
+      if (view() == "raw") chat_explorer_preview_words(selected()) else NULL
     })
     shiny::observeEvent(input$open_plot, {
-      spec <- plots[[input$open_plot]]
-      shiny::req(!is.null(spec), !isTRUE(spec$raw) || view() == "raw")
-      shiny::updateSelectInput(session, "chart", selected = input$open_plot)
+      request <- input$open_plot
+      name <- request$chart
+      shiny::req(is.character(name), length(name) == 1L, name %in% names(plots))
+      spec <- plots[[name]]
+      target_view <- view()
+      if (isTRUE(spec$raw) && target_view != "raw") {
+        shiny::req("raw" %in% views, isTRUE(request$raw))
+        target_view <- "raw"
+        shiny::updateRadioButtons(session, "view", selected = "raw")
+      }
+      preset <- spec$preview
+      if (isTRUE(request$history) && name %in% c("Messages", "Tokens over time")) {
+        preset$plot <- "cumsum"
+      }
+      if (name == "Network" && isTRUE(request$network_mode %in% c("reply", "mention", "timeline"))) {
+        preset$network_mode <- request$network_mode
+      }
+      if (name == "Keyword dispersion" && view() == "raw") {
+        preset$keywords <- paste(utils::head(names(preview_words()$counts), 2L), collapse = ", ")
+      }
+      change_chart(name, preset)
+      shiny::updateSelectInput(session, "chart", choices = chat_explorer_chart_choices(plots, target_view),
+                               selected = name)
       shiny::updateTabsetPanel(session, "section", selected = "plots")
-    })
-    summary_counts <- shiny::reactive(summarize_chat(selected()))
-    output$rhythm <- shiny::renderUI({
-      t <- shiny::tags
-      d <- selected()
-      shiny::validate(shiny::need(nrow(d) > 0L, "No records match these filters."))
-      tokens <- identical(input$rhythm_unit, "Tokens")
-      hour <- as.POSIXlt(d$DateTime, tz = "UTC")$hour
-      values <- if (tokens) d$TokCount else rep(1L, nrow(d))
-      counts <- as.numeric(tapply(values, factor(hour, levels = 0:23), sum, na.rm = TRUE))
-      counts[is.na(counts)] <- 0
-      unit <- if (tokens) "tokens" else "records"
-      other <- if (tokens) paste(nrow(d), "records") else paste(sum(d$TokCount, na.rm = TRUE), "tokens")
-      active_days <- length(unique(as.Date(d$DateTime, tz = "UTC")))
-      peak <- max(counts)
-      shiny::tagList(
-        t$div(class = "rhythm-total", format(sum(counts), big.mark = ","), t$span(unit)),
-        t$p(class = "rhythm-meta", sprintf("%s across %d active %s", other, active_days,
-                                           if (active_days == 1L) "day" else "days")),
-        t$div(class = "hour-bars", role = "group", `aria-label` = "Hourly activity in UTC",
-          lapply(0:23, function(h) {
-            value <- counts[h + 1L]
-            label <- sprintf("%02d:00 UTC \u00b7 %s %s", h, value, unit)
-            t$div(class = "hour", tabindex = if (h == 0L) "0" else "-1", `aria-label` = label, `data-tip` = label,
-              t$span(class = if (value && value == peak) "bar peak" else "bar",
-                style = sprintf("height:%.3f%%", 100 * value / max(peak, 1))))
-          })),
-        t$div(class = "hour-ticks", lapply(c("00:00", "06:00", "12:00", "18:00"), t$span)),
-        t$div(class = "rhythm-footer", t$span("Hour of day (UTC)"),
-          t$button(type = "button", class = "chart-link",
-            `data-plot` = if (tokens) "Tokens over time" else "Messages",
-            "Explore chart", shiny::icon("arrow-right"))))
-    })
-    output$stats <- shiny::renderUI({
-      t <- shiny::tags
-      fields <- c("Emoji", "Smilies", "Links", "Media", "Location", "SystemMessages")
-      labels <- c("Emoji", "Smileys", "Links", "Media", "Locations", "WhatsApp System Messages")
-      icons <- c("face-smile", "comment", "link", "image", "location-dot", "circle-info")
-      values <- unlist(summary_counts()[paste0("NumberOf", fields)])
-      t$div(class = "feature-grid", lapply(seq_along(fields), function(i) {
-        target <- labels[i]
-        clickable <- target %in% names(plots) && (!isTRUE(plots[[target]]$raw) || view() == "raw")
-        content <- shiny::tagList(t$span(class = "feature-icon", shiny::icon(icons[i])),
-          t$strong(format(values[i], big.mark = ",")), t$span(class = "feature-label", labels[i]))
-        if (clickable) t$button(type = "button", class = "feature", `data-plot` = target,
-          `aria-label` = paste("Explore", target, values[i]), content, shiny::icon("arrow-right"))
-        else t$div(class = "feature", content)
-      }))
-    })
-    output$participants <- shiny::renderUI({
-      t <- shiny::tags
-      d <- selected()
-      d <- d[!is_chat_system_message(d) & !is.na(d$Sender), , drop = FALSE]
-      shiny::validate(shiny::need(nrow(d) > 0L, "No participant activity for these filters."))
-      groups <- split(d$TokCount, d$Sender, drop = TRUE)
-      messages <- lengths(groups)
-      ranked <- order(-messages, names(groups))
-      shiny::tagList(t$p(class = "people-summary",
-        sprintf("%d %s \u00b7 %s messages", length(groups), if (length(groups) == 1) "sender" else "senders",
-                format(nrow(d), big.mark = ","))),
-        t$div(class = "people-list", lapply(ranked, function(i) {
-          sender <- names(groups)[i]
-          share <- 100 * messages[i] / nrow(d)
-          t$button(type = "button", class = "person", `data-sender` = sender,
-            title = paste("Filter to", sender), `aria-label` = paste("Filter to", sender),
-            t$span(class = "person-line", t$strong(sender), t$b(messages[i])),
-            t$span(class = "track", t$span(style = sprintf("width:%.3f%%", share))),
-            t$span(class = "person-line small", t$span(sprintf("%.0f%% of messages", share)),
-                   t$span(paste(sum(groups[[i]], na.rm = TRUE), "tokens"))))
-        })))
+      session$sendCustomMessage("whatsr-focus-chart", "plots")
     })
 
-    chat_explorer_plot_outputs(input, output, selected, view, plots)
+    output$scope <- shiny::renderText({
+      period <- paste(format(current_days(), "%d %b %Y"), collapse = " \u2013 ")
+      paste0(chat_explorer_number(nrow(selected())), " of ", chat_explorer_number(nrow(data)),
+             " messages \u00b7 ", period, " UTC")
+    })
+    output$filter_label <- shiny::renderText({
+      count <- sum(any(current_days() != days), length(senders()) > 0L, isTRUE(input$hide_system))
+      if (count) sprintf("%d active", count) else ""
+    })
+    output$history <- shiny::renderUI({
+      measure <- if (identical(input$history_measure, "Tokens")) "Tokens" else "Messages"
+      chart <- if (measure == "Tokens") "Tokens over time" else "Messages"
+      shiny::tagList(chat_explorer_history(selected(), current_days(), measure),
+                     chat_explorer_chart_link(chart, history = TRUE))
+    })
+    output$participants <- shiny::renderUI(chat_explorer_participants(selected()))
+    output$previews <- shiny::renderUI({
+      chat_explorer_previews(selected(), current_days(), view(), views, plots, preview_words())
+    })
+
+    chat_explorer_plot_outputs(input, output, session, selected, displayed, view, active, plots)
     chat_explorer_table_outputs(input, output, selected)
   }
-}
-
-chat_explorer_plot_outputs <- function(input, output, selected, view, plots) {
-  chart <- shiny::reactive({
-    spec <- plots[[if (length(input$chart)) input$chart else "Messages"]]
-    shiny::req(!isTRUE(spec$raw) || view() == "raw")
-    spec
-  })
-  output$plot_controls <- shiny::renderUI({
-    spec <- chart()
-    shiny::tagList(
-      if (length(spec$styles)) shiny::radioButtons("style", "Chart style", spec$styles, inline = TRUE),
-      if (isTRUE(spec$count)) shiny::conditionalPanel("input.style === 'splitbar'",
-        shiny::sliderInput("top", "Top categories", 1, 50, 20)),
-      if (identical(input$chart, "Reply times")) shiny::selectInput("reply_type", "Measure",
-        c("Reply time" = "replytime", "Reaction time" = "reactiontime")),
-      if (identical(spec$widget, "network") || identical(input$chart, "Reply times"))
-        shiny::checkboxInput("collapse", "Combine consecutive messages by sender"),
-      if (identical(spec$widget, "network")) {
-        features <- c("Tokens" = "TokCount", "Emoji" = "EmojiCount", "Smileys" = "SmilieCount",
-                      "Links" = "URLCount", "Media" = "MediaCount", "Locations" = "LocationCount")
-        if (identical(input$chart, "Activity network"))
-          shiny::tagList(shiny::selectInput("step", "Playback step", c("Day" = "day", "Message" = "message")),
-            shiny::selectizeInput("edges", "Edge features", features, selected = "TokCount", multiple = TRUE))
-        else shiny::selectInput("edge", "Edge width", c("Replies" = "n", features))
-      },
-      if (identical(input$chart, "Word cloud")) shiny::tagList(
-        shiny::checkboxInput("word_split", "Compare by sender"),
-        shiny::numericInput("word_min", "Minimum word frequency", 2, min = 1, step = 1),
-        shiny::selectInput("stop_words", "Remove common words", c("Off", "English", "German"))),
-      if (identical(input$chart, "Keyword dispersion")) shiny::tagList(
-        shiny::textInput("keywords", "Keywords (comma-separated)"),
-        shiny::selectInput("keyword_axis", "Horizontal axis", c("Time" = "time", "Position" = "position"))),
-      if (identical(input$chart, "Links") && view() == "raw")
-        shiny::checkboxInput("domains", "Group links by domain", value = TRUE),
-      if (identical(input$chart, "Locations")) shiny::sliderInput("zoom", "Map zoom", 1, 18, 5)
-    )
-  })
-  output$plot_area <- shiny::renderUI({
-    widget <- chart()$widget
-    if (identical(widget, "network")) visNetwork::visNetworkOutput("network", height = "585px")
-    else if (identical(widget, "map")) leaflet::leafletOutput("map", height = "585px")
-    else shiny::imageOutput("plot_image", height = "auto")
-  })
-
-  visual <- shiny::reactive({
-    spec <- chart()
-    d <- selected()
-    shiny::validate(shiny::need(nrow(d) > 0L, "No records match these filters."))
-    period <- range(d$DateTime, na.rm = TRUE) + c(-1, 1)
-    args <- list(data = d, starttime = format(period[1L], "%Y-%m-%d %H:%M:%S", tz = "UTC"),
-                 endtime = format(period[2L], "%Y-%m-%d %H:%M:%S", tz = "UTC"))
-    if (length(spec$styles)) {
-      args$plot <- if (isTRUE(input$style %in% spec$styles)) input$style else unname(spec$styles[1L])
-    }
-    if (isTRUE(spec$count) && identical(args$plot, "splitbar")) {
-      args$top <- if (is.null(input$top)) 20L else as.integer(input$top)
-    }
-    if (identical(input$chart, "Media")) {
-      shiny::validate(shiny::need(any(!is.na(media_plot_extensions(unlist(d$Media)))),
-        "No file types are available. Exports without media can record omitted attachments in the dataset."))
-    }
-    fields <- switch(if (length(input$chart)) input$chart else "Messages",
-      "Reply times" = list(type = if (is.null(input$reply_type)) "replytime" else input$reply_type,
-                           aggregate_sessions = isTRUE(input$collapse)),
-      "Reply network" = list(edgetype = if (is.null(input$edge)) "n" else input$edge,
-                             collapse_sessions = isTRUE(input$collapse)),
-      "Activity network" = {
-        shiny::validate(shiny::need(length(input$edges) > 0L, "Choose at least one edge feature."))
-        list(edgetype = input$edges, step = if (is.null(input$step)) "day" else input$step,
-             collapse_sessions = isTRUE(input$collapse))
-      },
-      "Word cloud" = {
-        stop <- if (is.null(input$stop_words)) "off" else tolower(input$stop_words)
-        shiny::validate(shiny::need(isTRUE(input$word_min >= 1), "Enter a minimum frequency of at least one."))
-        list(comparison = isTRUE(input$word_split), remove_stops = stop != "off",
-             stop = if (stop == "off") "english" else stop, min_occur = input$word_min)
-      },
-      "Keyword dispersion" = {
-        keywords <- trimws(strsplit(if (is.null(input$keywords)) "" else input$keywords, ",", fixed = TRUE)[[1L]])
-        keywords <- unique(keywords[nzchar(keywords)])
-        shiny::validate(shiny::need(length(keywords) > 0L, "Enter at least one keyword."))
-        list(keywords = keywords, x_axis = if (is.null(input$keyword_axis)) "time" else input$keyword_axis)
-      },
-      "Links" = list(use_domains = view() != "raw" || !identical(input$domains, FALSE)),
-      "Locations" = list(mapzoom = if (is.null(input$zoom)) 5 else input$zoom))
-    result <- tryCatch(do.call(spec$fun, c(args, fields)), error = identity)
-    if (inherits(result, "error")) shiny::validate(conditionMessage(result))
-    shiny::validate(shiny::need(!is.null(result), "No data for this visualization in the current selection."))
-    result
-  })
-
-  output$plot_image <- shiny::renderImage({
-    shiny::req(is.null(chart()$widget))
-    path <- tempfile(fileext = ".png")
-    width <- shiny::getDefaultReactiveDomain()$clientData$output_plot_image_width
-    if (is.null(width) || !is.finite(width) || width < 100) width <- 850
-    width <- min(width, 1800)
-    ragg::agg_png(path, width = width, height = 565, res = 96, scaling = 1)
-    device <- grDevices::dev.cur()
-    completed <- FALSE
-    on.exit({
-      grDevices::dev.off(device)
-      if (!completed) unlink(path)
-    }, add = TRUE)
-    print(visual())
-    completed <- TRUE
-    list(src = path, contentType = "image/png", width = width, alt = input$chart)
-  }, deleteFile = TRUE)
-  output$network <- visNetwork::renderVisNetwork({
-    shiny::req(identical(chart()$widget, "network"))
-    visual()
-  })
-  output$map <- leaflet::renderLeaflet({
-    shiny::req(identical(chart()$widget, "map"))
-    visual()
-  })
 }
 
 chat_explorer_table_outputs <- function(input, output, selected) {
@@ -409,13 +279,15 @@ chat_explorer_table_outputs <- function(input, output, selected) {
   display_fields <- shiny::reactive({
     d <- selected()
     columns <- c("DisplayOrder", "DateTime", "Sender", "Message", "SystemMessage",
-                 "TokCount", "Emoji", "Smilies", "URL", "Media", "Location")
+                 "TokCount", "Emoji", "Smilies", "URL", "Media", "Location", "Mentions")
     shown <- d[, intersect(columns, names(d)), drop = FALSE]
     shown$DateTime <- format(shown$DateTime, "%Y-%m-%d %H:%M:%S", tz = "UTC")
     if (!identical(input$columns, "All fields")) {
       if ("Message" %in% names(shown)) {
-        sys <- !is.na(shown$SystemMessage)
-        shown$Message[sys] <- shown$SystemMessage[sys]
+        if ("SystemMessage" %in% names(shown)) {
+          sys <- !is.na(shown$SystemMessage)
+          shown$Message[sys] <- shown$SystemMessage[sys]
+        }
         shown <- shown[, intersect(c("DisplayOrder", "DateTime", "Sender", "Message", "TokCount"), names(shown)), drop = FALSE]
       } else {
         shown <- shown[, intersect(c("DisplayOrder", "DateTime", "Sender", "TokCount", "Emoji", "Media"), names(shown)), drop = FALSE]
@@ -441,7 +313,7 @@ chat_explorer_table_outputs <- function(input, output, selected) {
     sort_by <- if (identical(input$table_order, "Sender")) order(shown$Sender, shown$DateTime) else
       order(shown$DateTime, decreasing = identical(input$table_order, "Newest first"))
     shown <- shown[sort_by, , drop = FALSE]
-    labels <- c(DisplayOrder = "Record", DateTime = "Time (UTC)", SystemMessage = "System message",
+    labels <- c(DisplayOrder = "Message #", DateTime = "Time (UTC)", SystemMessage = "WhatsApp System Message",
                 TokCount = "Tokens", Smilies = "Smileys")
     relabel <- intersect(names(labels), names(shown))
     names(shown)[match(relabel, names(shown))] <- labels[relabel]
@@ -450,18 +322,19 @@ chat_explorer_table_outputs <- function(input, output, selected) {
   page <- shiny::reactiveVal(1L)
   size <- shiny::reactive(if (is.null(input$page_size)) 15L else as.integer(input$page_size))
   pages <- shiny::reactive(max(1L, ceiling(nrow(records()) / size())))
-  shiny::observeEvent(list(records(), size()), page(1L))
+  shiny::observeEvent(list(selected(), input$search, input$columns, input$table_order, size()), page(1L))
   shiny::observeEvent(input$previous, page(max(1L, page() - 1L)))
   shiny::observeEvent(input$next_page, page(min(pages(), page() + 1L)))
   session <- shiny::getDefaultReactiveDomain()
   shiny::observe({
+    shiny::req(identical(input$section, "dataset"))
     session$sendCustomMessage("whatsr-page-buttons", list(first = page() <= 1L, last = page() >= pages()))
   })
   output$page_info <- shiny::renderText(paste0("Page ", page(), " of ", pages(),
-                                              " \u00b7 ", nrow(records()), " records"))
+                                              " \u00b7 ", chat_explorer_number(nrow(records())), " messages"))
   output$records <- shiny::renderTable({
     result <- records()
-    shiny::validate(shiny::need(nrow(result) > 0L, "No records match this search and selection."))
+    shiny::validate(shiny::need(nrow(result) > 0L, "No messages match this search and selection."))
     first <- (page() - 1L) * size() + 1L
     first <- min(first, nrow(result))
     result[seq.int(first, min(nrow(result), first + size() - 1L)), , drop = FALSE]

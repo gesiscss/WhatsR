@@ -3,16 +3,15 @@
 #' @description Creates a .txt file in the working directory that has the same structure as chat logs exported from 'WhatsApp'. Messages have a timestamp, sender name and message body
 #' containing lorem ipsum, emoji, links, smilies, location, omitted media files, linebreaks, self-deleting photos, and WhatsApp System Messages. Timestamps are formatted according to specified phone operating system and
 #' time format settings. WhatsApp System Messages are formatted according to specified phone operating system and language.
-#' @param n_messages Total number of generated messages, including the system
-#'   notice fixtures. The minimum depends on the requested user-message
-#'   features and consent posts. The generator reserves all fixture rows before
-#'   allocating those features.
+#' @param n_messages Total number of generated messages. Every chat includes
+#'   the system notices for its locale and dedicated multilingual and formatting
+#'   examples. The minimum also accounts for requested message features and
+#'   consent posts.
 #' @param n_chatters Number of distinct chatters with at least one generated user message.
 #' @param n_emoji Number of user messages to which emoji are added.
 #' @param n_diff_emoji Size of the emoji pool used to generate emoji messages. Can be 0 when no emoji messages are requested.
 #' @param n_links Number of user messages to which links are added.
-#' @param n_locations Number of location messages in localized fixtures. Historical fixture sets
-#'   include a location notice even when this argument is zero.
+#' @param n_locations Number of location messages.
 #' @param n_smilies Number of user messages to which smilies are added.
 #' @param n_diff_smilies Size of the smiley pool used to generate smiley messages. Can be 0 when no smiley messages are requested.
 #' @param n_media Number of user messages with an attachment or an omitted-media indicator.
@@ -23,8 +22,7 @@
 #' @param enddate Latest possible date for messages. Format is 'dd.mm.yyyy'. Timestamps for messages are created automatically between startdate and enddate. Input is interpreted as UTC
 #' @param language Export language. Use a locale tag such as "fr-FR" or "ja-JP", or a
 #'   recorded system language name, for fixtures based on real Android or
-#'   iPhone exports. Lowercase "english" and "german" select the historical
-#'   fixture sets unless `chat_type = "group"` or an iPhone date format is supplied.
+#'   iPhone exports. "english" and "german" select the en-US and de-DE profiles.
 #' @param time_format Clock format, "ampm" or "24h". Localized fixtures require an observed
 #'   clock layout. The Bengali and Urdu iPhone exports used "ampm" under both
 #'   phone clock settings.
@@ -43,8 +41,8 @@
 #'   DF04 (19/08/2026), DF05 (19.08.2026), DF06 (19-08-2026), DF07 (2026/8/19),
 #'   DF08 (2026.08.19), and DF09 (2026-08-19).
 #' @param chat_type Use "group" for modern group exports with system notices
-#'   observed for the requested platform and locale. NULL preserves the
-#'   default fixture set for the selected language. Group examples use the
+#'   observed for the requested platform and locale. NULL uses the one-to-one
+#'   notice templates. Group examples use the
 #'   exporting phone's point of view and default to three chatters.
 #' @export
 #' @importFrom checkmate assert_choice assert_flag assert_int assert_string
@@ -101,18 +99,15 @@ create_chatlog <- function(n_messages = 250,
   if (!is.null(chat_type)) assert_choice(chat_type, "group")
   group <- identical(chat_type, "group")
   if (group && n_chatters < 3L) stop("Group fixtures require at least three chatters.", call. = FALSE)
-  if (group && os == "android") language <- switch(language, english = "en-US", german = "de-DE", language)
-  localized <- group || !language %in% c("german", "english") || !is.null(date_format)
   if (!is.null(date_format)) {
     if (os != "ios") stop("'date_format' is an iPhone setting.", call. = FALSE)
     assert_choice(date_format, names(ios_date_formats))
   }
-  profile <- if (localized && os == "ios") {
+  profile <- if (os == "ios") {
     ios_fixture_profile(language, time_format, media_excluded, date_format)
-  } else if (localized) {
+  } else {
     android_fixture_profile(language, time_format, media_excluded, n_media, n_locations)
-  } else NULL
-
+  }
 
   if (length(consent) != 1L ||
       !(is.character(consent) || identical(consent, NA)) ||
@@ -149,36 +144,35 @@ create_chatlog <- function(n_messages = 250,
     stop("'chatname' points to a directory that does not exist within the output path.", call. = FALSE)
   }
 
-  # Indices in the prepared templates after the attachment regex is removed.
-  # Keep the existing fixture order and include the group-opening notice last.
-  system_template_slots <- c(3L, 5:49, 2L)
-  if (localized) {
-    system_templates <- profile$system
-    if (group) {
-      rules <- profile_pairs(profile$ObservedGroupSystem)
-      if (!nrow(rules)) stop("No observed group notices for this locale.", call. = FALSE)
-      template_style <- sub("^.*[|]", "", rules[, 1L])
-      rules[, 1L] <- sub("[|].*$", "", rules[, 1L])
-      system_templates <- rules
-    }
-    opening <- which(system_templates[, 1L] == "encryption")
-    if (!length(opening)) stop("No observed encryption notice for this locale.", call. = FALSE)
-    system_templates <- system_templates[c(opening, setdiff(seq_len(nrow(system_templates)), opening)), , drop = FALSE]
-    system_template_slots <- seq_len(nrow(system_templates) - 1L)
-  }
-  location_count <- if (localized) n_locations else max(n_locations - 1L, 0L)
-  fixture_count <- 1L + length(system_template_slots)
+  system_templates <- if (group) profile_pairs(profile$ObservedGroupSystem) else profile$system
+  if (!nrow(system_templates)) stop("No observed notices for this locale.", call. = FALSE)
+  template_style <- sub("^[^|]+[|]", "", system_templates[, 1L])
+  system_templates[, 1L] <- sub("[|].*$", "", system_templates[, 1L])
+  opening <- which(system_templates[, 1L] == "encryption")
+  if (!length(opening)) stop("No observed encryption notice for this locale.", call. = FALSE)
+  lead <- c(opening, setdiff(seq_len(nrow(system_templates)), opening))
+  system_templates <- system_templates[lead, , drop = FALSE]
+  template_style <- template_style[lead]
+  fixture_count <- nrow(system_templates)
+  example_messages <- utils::read.csv(
+    system.file("extdata", "generator", "ExampleMessages.csv", package = "WhatsR",
+                mustWork = TRUE),
+    fileEncoding = "UTF-8", colClasses = "character"
+  )$Message
+  # Keep a sample that equals the requested consent text distinct from a consent post.
+  same_as_consent <- example_messages %in% consent
+  example_messages[same_as_consent] <- paste0(example_messages[same_as_consent], " ")
   consent_count <- if (is.na(consent)) 0L else n_consent
-  ordinary_slots <- location_count + n_sdp + n_media +
+  ordinary_slots <- n_locations + n_sdp + n_media +
                     n_links + n_emoji + n_smilies + n_deleted + consent_count
   # Retain the existing buffer for small chats and enforce the full allocation.
   buffered_minimum <- 100 + n_locations + n_sdp + n_media + n_deleted +
                       max(n_links, n_emoji, n_smilies)
-  min_messages <- max(buffered_minimum, fixture_count + ordinary_slots,
+  min_messages <- max(buffered_minimum, fixture_count + length(example_messages) + ordinary_slots,
                       fixture_count + n_deleted + n_chatters)
 
   if (n_messages < min_messages) {
-    stop(sprintf("'n_messages' must be at least %s to fit the system fixtures and requested features.",
+    stop(sprintf("'n_messages' must be at least %s to fit the fixtures and requested features.",
                  ceiling(min_messages)), call. = FALSE)
   }
 
@@ -186,12 +180,12 @@ create_chatlog <- function(n_messages = 250,
   #### Importing data ####
 
   # Importing smilie dictionary
-  smilies <- read.csv(system.file("SmileyDictionary.csv", package = "WhatsR"),
-    stringsAsFactors = F
-  )[, 2]
+  smilies <- read.csv(system.file("extdata", "parser", "SmileyDictionary.csv", package = "WhatsR"),
+    stringsAsFactors = FALSE
+  )$smiley
 
   # Importing emoji dictionary
-  EmojiDictionary <- read.csv(system.file("EmojiDictionary.csv", package = "WhatsR"),
+  EmojiDictionary <- read.csv(system.file("extdata", "parser", "EmojiDictionary.csv", package = "WhatsR"),
     header = TRUE,
     stringsAsFactors = FALSE,
     strip.white = FALSE,
@@ -206,33 +200,16 @@ create_chatlog <- function(n_messages = 250,
   emoji <- EmojiDictionary$R.native[sample.int(nrow(EmojiDictionary), n_diff_emoji)]
 
 
-  # Importing list of system messages
-  WAStrings <- whatsapp_language_table()
-
   # Importing names for simulated chat
-  ExampleNames <- read.csv(system.file("ExampleNames.csv", package = "WhatsR"),
+  ExampleNames <- read.csv(system.file("extdata", "generator", "ExampleNames.csv", package = "WhatsR"),
     stringsAsFactors = F,
     fileEncoding = "UTF-8"
   )
 
-  # subsetting WAstrings
-  if (language == "english") {
-    if (os == "android") {
-      WAStrings <- WAStrings[3, 2:51]
-    } else {
-      WAStrings <- WAStrings[4, 2:51]
-    }
-  } else {
-    if (os == "android") {
-      WAStrings <- WAStrings[1, 2:51]
-    } else {
-      WAStrings <- WAStrings[2, 2:51]
-    }
-  }
-
   # importing list of example links
-  Links <- read.csv(system.file("ExampleLinks.csv", package = "WhatsR"),
-    stringsAsFactors = F
+  Links <- read.csv(system.file("extdata", "generator", "ExampleLinks.csv", package = "WhatsR"),
+    stringsAsFactors = FALSE,
+    fileEncoding = "UTF-8"
   )
 
 
@@ -243,66 +220,14 @@ create_chatlog <- function(n_messages = 250,
 
   #### Formatting Timestamps ####
 
-  if (localized) {
-    if (os == "ios") {
-      file_times <- strftime(ts, "%Y-%m-%d-%H-%M-%S", tz = "UTC")
-      ts <- format_ios_fixture_times(ts, profile, time_format)
-    } else {
-      if (group) {
-        fixture_clock <- android_group_fixture_clock(ts, profile)
-        ts <- format_android_fixture_times(fixture_clock$time, profile, fixture_clock$period)
-      } else {
-        ts <- format_android_fixture_times(ts, profile)
-      }
-    }
-  } else if (language == "german") {
-    if (os == "android") {
-      if (time_format == "24h") {
-        # German, Android, 24h
-        ts <- strftime(ts, format = "%d.%m.%y, %H:%M - ", tz = "UTC")
-      } else {
-        # German, Android, AMPM
-        ts <- strftime(ts, format = "%d.%m.%y, %I:%M %p - ", tz = "UTC")
-
-        # Fixing german translations for German, Android, AMPM
-        ts <- {
-          m <- gregexpr("AM|PM", ts)
-          regmatches(ts, m) <- lapply(regmatches(ts, m), function(x)
-            sapply(x, function(y)
-              sample(if (y == "AM") c("morgens", "vorm.", "nachts")
-                     else           c("nachm.", "abends", "mittags"), 1)
-            )
-          )
-          ts
-        }
-      }
-    } else {
-      if (time_format == "24h") {
-        # German, IOS,  24h
-        ts <- strftime(ts, format = "[%d.%m.%y, %H:%M:%S] ", tz = "UTC")
-      } else {
-        # German, IOS, AMPM
-        ts <- strftime(ts, format = "[%m/%d/%y, %I:%M:%S %p] ", tz = "UTC")
-      }
-    }
+  if (os == "ios") {
+    file_times <- strftime(ts, "%Y-%m-%d-%H-%M-%S", tz = "UTC")
+    ts <- format_ios_fixture_times(ts, profile, time_format)
+  } else if (group) {
+    fixture_clock <- android_group_fixture_clock(ts, profile)
+    ts <- format_android_fixture_times(fixture_clock$time, profile, fixture_clock$period)
   } else {
-    if (os == "android") {
-      if (time_format == "24h") {
-        # English, Android, 24h
-        ts <- strftime(ts, format = "%m/%d/%y, %H:%M - ", tz = "UTC")
-      } else {
-        # English, Android, AMPM
-        ts <- strftime(ts, format = "%m/%d/%y, %I:%M %p - ", tz = "UTC")
-      }
-    } else {
-      if (time_format == "24h") {
-        # English, IOS, 24h
-        ts <- strftime(ts, format = "[%m/%d/%y, %H:%M:%S] ", tz = "UTC")
-      } else {
-        # English, IOS, AMPM
-        ts <- strftime(ts, format = "[%m/%d/%y, %I:%M:%S %p] ", tz = "UTC")
-      }
-    }
+    ts <- format_android_fixture_times(ts, profile)
   }
 
   #### Creating names ####
@@ -317,7 +242,7 @@ create_chatlog <- function(n_messages = 250,
   Messages <- rep(NA, n_messages)
 
   # importing lorem words
-  Lorem <- readRDS(system.file("LoremWords.rds", package = "WhatsR"))
+  Lorem <- readRDS(system.file("extdata", "generator", "LoremWords.rds", package = "WhatsR"))
 
   # Creating lorem ipsum WhatsApp messages
   for (i in seq_along(ts)) {
@@ -337,17 +262,16 @@ create_chatlog <- function(n_messages = 250,
       sent <- paste(words, collapse = " ")
 
       # capitalizing first letter
-      letters <- strsplit(sent, "")[[1]]
-      sent <- paste(c(toupper(letters[1]), letters[2:length(letters)]), collapse = "")
+      sent <- paste0(toupper(substr(sent, 1L, 1L)), substring(sent, 2L))
 
       # Adding End of sentence mark
-      mark <- sample(c(".", "!", "?", "?!", "??", " "), 1)
+      mark <- sample(c(".", "!", "?", "?!", "??", ""), 1)
 
       # pasting together
       sentences[j] <- paste(sent, mark, collapse = "", sep = "")
     }
 
-    Messages[i] <- paste(sentences, sep = " ", collapse = "")
+    Messages[i] <- paste(sentences, collapse = " ")
 
   }
 
@@ -372,10 +296,8 @@ create_chatlog <- function(n_messages = 250,
 
   #### Adding System messages
 
-  # sample messages to replace with WhatsApp system messages
-  # Ensuring that system messages are within the first 200 messages
-  # so that they are picked up reliably by the excerpt in parse_chat()
-  sm_rows <- sample(seq.int(2L, min(n_messages, 200L)), length(system_template_slots))
+  # Distribute notices throughout the generated transcript.
+  sm_rows <- sample(seq.int(2L, n_messages), fixture_count - 1L)
 
   if (group) {
     # The export begins with encryption and creation before ordinary
@@ -386,410 +308,44 @@ create_chatlog <- function(n_messages = 250,
     opening_slots <- stats::na.omit(c(first_creation, first_addition))
     sm_rows <- replace(sm_rows, opening_slots, seq_along(opening_slots) + 1L)
     remaining <- setdiff(seq_along(sm_rows), opening_slots)
-    available_slots <- seq.int(length(opening_slots) + 2L, min(n_messages, 200L))
+    available_slots <- seq.int(length(opening_slots) + 2L, n_messages)
     sm_rows[remaining] <- available_slots[sample.int(length(available_slots), length(remaining))]
   }
 
-  if (localized) {
-    fixtures <- system_templates[, 2L]
-    chatters <- sub(": $", "", chatter_names)
-    if (group) {
-      notice_rows <- c(1L, sm_rows)
-      authors <- sub(": $", "", Names[notice_rows])
-      others <- vapply(authors, function(author) utils::head(setdiff(chatters, author), 2L), character(2L))
-      fixtures <- stringi::stri_replace_all_fixed(fixtures, "{actor}", authors)
-      fixtures <- stringi::stri_replace_all_fixed(fixtures, "{person}", others[1L, ])
-      fixtures <- stringi::stri_replace_all_fixed(fixtures, "{other}", others[2L, ])
-      fixtures <- stringi::stri_replace_all_fixed(
-        fixtures, c("{group}", "{group_alt}", "{event}"),
-        c("WhatsR Fixture Group", "WhatsR Fixture Group 2", "Fixture event"),
-        vectorize_all = FALSE
-      )
-    } else {
-      fixtures <- stringi::stri_replace_all_fixed(fixtures, c("{person}", "{event}"),
-                                                  c(chatters[2L], "Fixture event"), vectorize_all = FALSE)
-    }
-    if (!group && os == "android") {
-      peer_timer <- system_templates[, 1L] %in% c("timer_on", "timer_off") &
-        grepl("{person}", system_templates[, 2L], fixed = TRUE)
-      authors <- sub(": $", "", Names[c(1L, sm_rows)[peer_timer]])
-      fixtures[peer_timer] <- stringi::stri_replace_first_fixed(
-        system_templates[peer_timer, 2L], "{person}", authors
-      )
-    }
-    Messages[c(1L, sm_rows)] <- fixtures
+  fixtures <- system_templates[, 2L]
+  chatters <- sub(": $", "", chatter_names)
+  if (group) {
+    notice_rows <- c(1L, sm_rows)
+    authors <- sub(": $", "", Names[notice_rows])
+    others <- vapply(authors, function(author) utils::head(setdiff(chatters, author), 2L), character(2L))
+    fixtures <- stringi::stri_replace_all_fixed(fixtures, "{actor}", authors)
+    fixtures <- stringi::stri_replace_all_fixed(fixtures, "{person}", others[1L, ])
+    fixtures <- stringi::stri_replace_all_fixed(fixtures, "{other}", others[2L, ])
+    fixtures <- stringi::stri_replace_all_fixed(
+      fixtures, c("{group}", "{group_alt}", "{event}"),
+      c("WhatsR Fixture Group", "WhatsR Fixture Group 2", "Fixture event"),
+      vectorize_all = FALSE
+    )
+  } else {
+    fixtures <- stringi::stri_replace_all_fixed(fixtures, c("{person}", "{event}"),
+                                                c(chatters[2L], "Fixture event"), vectorize_all = FALSE)
   }
-
-  # transpose WAStrings for easier handling
-  if (!localized) WAStrings <- t(WAStrings)
-
-  # Create system messages from RegExes built to detect them and insert them
-  # according to specified language and operating system
-
-  if (!localized && language == "german") {
-
-    if (os == "android") {
-
-      # GERMAN, Android
-
-      # replacing regex strings
-      WAStrings <- gsub("$", "", WAStrings, fixed = TRUE)
-      WAStrings <- gsub("^", "", WAStrings, fixed = TRUE)
-      WAStrings <- gsub("(.)*?", "Bob", WAStrings, fixed = TRUE)
-      WAStrings <- gsub("\\", "", WAStrings, fixed = TRUE)
-
-      # deleting/replacing unnecessary parts
-      WAStrings[6] <- "Standort: https://maps.google.com/?q=-37.46874211,-23.82071615"
-      WAStrings <- WAStrings[-c(4)]
-      WAStrings[20] <- "+ 49 000 000 hat zu 004900000000 gewechselt."
-      WAStrings[3] <- "2 Kontakte.vcf (Datei angeh\u0061\u0308ngt)"
-
-      # selecting multi-option system messages
-      WAStrings[1] <- gsub("(","",WAStrings[1],fixed = TRUE)
-      WAStrings[1] <- gsub(")","",WAStrings[1],fixed = TRUE)
-      WAStrings[1] <- sample(unlist(strsplit(WAStrings[1],"|",fixed = TRUE)),1)
-      if (WAStrings[1] == "Nachrichten und Anrufe sind Ende-zu-Ende-verschl\u00FCsselt. Nur Personen in diesem Chat k\u00F6nnen sie lesen, anh\u00F6ren oder teilen. Mehru00A0erfahren") {WAStrings[1] <- "Nachrichten und Anrufe sind Ende-zu-Ende-verschl\u00FCsselt. Nur Personen in diesem Chat k\u00F6nnen sie lesen, anh\u00F6ren oder teilen. Mehr\u00A0erfahren"}
-      Messages[1] <- WAStrings[1]
-
-      WAStrings[2] <- gsub("(","",WAStrings[2],fixed = TRUE)
-      WAStrings[2] <- gsub(")","",WAStrings[2],fixed = TRUE)
-      WAStrings[2] <- sample(unlist(strsplit(WAStrings[2],"|",fixed = TRUE)),1)
-
-      WAStrings[21] <- gsub("(","",WAStrings[21],fixed = TRUE)
-      WAStrings[21] <- gsub(")","",WAStrings[21],fixed = TRUE)
-      WAStrings[21] <- sample(unlist(strsplit(WAStrings[21],"|",fixed = TRUE)),1)
-
-      WAStrings[c(4)] <- sample(c("<Medien ausgeschlossen>","<Videonachricht weggelassen>"),1)
-
-      WAStrings[7] <- gsub("(","",WAStrings[7],fixed = TRUE)
-      WAStrings[7] <- gsub(")","",WAStrings[7],fixed = TRUE)
-      WAStrings[7] <- gsub("\".*?\"","Bockwurst",WAStrings[7],fixed = TRUE)
-      WAStrings[7] <- sample(unlist(strsplit(WAStrings[7],"|", fixed = TRUE)),1)
-
-      WAStrings[9] <- gsub("?s*","",WAStrings[9],fixed = TRUE)
-      WAStrings[9] <- gsub("(.+?)","\u201EBockwurst\u201C",WAStrings[9],fixed = TRUE)
-      WAStrings[9] <- gsub('["\u201E\u201C\u201D](.*?)["\u201E\u201C\u201D]', "\u201EBockwurst\u201C", WAStrings[9], fixed = TRUE)
-
-      WAStrings[11] <- gsub("?s*","",WAStrings[11],fixed = TRUE)
-
-      WAStrings[31] <- gsub(".*","Bob",WAStrings[31],fixed = TRUE)
-
-      WAStrings[32] <- gsub(".*:?","Beschriebender Text",WAStrings[32],fixed = TRUE)
-      WAStrings[32] <- gsub(".*","123456",WAStrings[32],fixed = TRUE)
-
-      WAStrings[33] <-  gsub(".+?","7 Tage",WAStrings[33],fixed = TRUE)
-      WAStrings[33] <-  gsub("(?:","",WAStrings[33],fixed = TRUE)
-      WAStrings[33] <-  gsub(")?","",WAStrings[33],fixed = TRUE)
-
-      WAStrings[37] <-  gsub("s+"," ",WAStrings[37],fixed = TRUE)
-      WAStrings[37] <-  gsub("start_newline","\n",WAStrings[37],fixed = TRUE)
-
-      WAStrings[38] <-  gsub("s+"," ",WAStrings[38],fixed = TRUE)
-      WAStrings[38] <-  gsub("start_newline","\n",WAStrings[38],fixed = TRUE)
-
-      WAStrings[43] <-  gsub("(?:","",WAStrings[43],fixed = TRUE)
-      WAStrings[43] <-  gsub(")?","",WAStrings[43],fixed = TRUE)
-
-      WAStrings[44] <- gsub(".*?","Bob",WAStrings[44],fixed = TRUE)
-
-      WAStrings[45] <- gsub(".*","Bob",WAStrings[45],fixed = TRUE)
-
-      WAStrings[46] <- gsub(".*?","Bob",WAStrings[46],fixed = TRUE)
-      WAStrings[46] <- gsub("\u201E.*?\u201C","\u201EGruppennamne\u201C",WAStrings[46],fixed = TRUE)
-
-      WAStrings[49] <- gsub(".*","Bob",WAStrings[49],fixed = TRUE)
-
-
-    } else {
-
-      # GERMAN, IOS
-
-      # replacing regex strings
-      WAStrings <- gsub("$", "", WAStrings, fixed = TRUE)
-      WAStrings <- gsub("^", "", WAStrings, fixed = TRUE)
-      WAStrings <- gsub("(.)*?", "Bob", WAStrings, fixed = TRUE)
-      WAStrings <- gsub("\\.", ".", WAStrings, fixed = TRUE)
-
-      # deleting/replacing unnecessary parts
-      WAStrings[6] <- "Standort: https://maps.google.com/?q=-37.46874211,-23.82071615"
-      WAStrings[3] <- "<Anhang: 3 Filename.vcf>"
-      WAStrings[21] <- "+ 49 000 000 hat zu 004900000000 gewechselt."
-      WAStrings <- WAStrings[-c(4)]
-
-      # selecting multi-option system messages
-      WAStrings[1] <- gsub("(","",WAStrings[1],fixed = TRUE)
-      WAStrings[1] <- gsub(")","",WAStrings[1],fixed = TRUE)
-      WAStrings[1] <- sample(unlist(strsplit(WAStrings[1],"|",fixed = TRUE)),1)
-      Messages[1] <- WAStrings[1]
-
-      WAStrings[2] <- gsub("(","",WAStrings[2],fixed = TRUE)
-      WAStrings[2] <- gsub(")","",WAStrings[2],fixed = TRUE)
-      WAStrings[2] <- sample(unlist(strsplit(WAStrings[2],"|",fixed = TRUE)),1)
-
-      WAStrings[c(4)] <- sample(c(paste(c("Bild","Audio","Video","Videonachricht","GIF","Sticker"),"weggelassen"),"Kontaktkarte ausgelassen"),1)
-
-      WAStrings[7] <- gsub("(","",WAStrings[7],fixed = TRUE)
-      WAStrings[7] <- gsub(")","",WAStrings[7],fixed = TRUE)
-      WAStrings[7] <- gsub(".*?","Gruppenname",WAStrings[7],fixed = TRUE)
-      WAStrings[7] <- sample(unlist(strsplit(WAStrings[7],"|", fixed = TRUE)),1)
-
-      WAStrings[9] <- gsub("?\\s*","",WAStrings[9],fixed = TRUE)
-      WAStrings[9] <- gsub("(.+?)",' "Bockwurst" ',WAStrings[9],fixed = TRUE)
-      WAStrings[9] <- gsub("(.+?)","Bob",WAStrings[9],fixed = TRUE)
-      WAStrings[9] <- gsub(" \u201EBockwurst\u201C .","\u201EBockwurst\u201C.",WAStrings[9],fixed = TRUE)
-
-      WAStrings[11] <- gsub("?\\s*","",WAStrings[11],fixed = TRUE)
-
-      WAStrings[21] <- gsub("(","",WAStrings[21],fixed = TRUE)
-      WAStrings[21] <- gsub(")","",WAStrings[21],fixed = TRUE)
-      WAStrings[21] <- sample(unlist(strsplit(WAStrings[21],"|",fixed = TRUE)),1)
-
-      WAStrings[22] <- gsub("(","",WAStrings[22],fixed = TRUE)
-      WAStrings[22] <- gsub(")","",WAStrings[22],fixed = TRUE)
-      WAStrings[22] <- sample(unlist(strsplit(WAStrings[22],"|",fixed = TRUE)),1)
-
-      WAStrings[27] <- paste0("Sprachanruf. ", sample(1:9999, 1, replace = TRUE), ".", sample(c("Sek", "Min", "Std"), 1, replace = TRUE), ".")
-
-      WAStrings[28] <- paste0("Videoanruf. ", sample(1:9999, 1, replace = TRUE), ".", sample(c("Sek", "Min", "Std"), 1, replace = TRUE), ".")
-
-      WAStrings[29] <- gsub("\\s"," ",WAStrings[29],fixed = TRUE)
-
-      WAStrings[30] <- gsub("\\s"," ",WAStrings[30],fixed = TRUE)
-
-      WAStrings[31] <- gsub(".*", "Bob", WAStrings[31] , fixed = TRUE)
-
-      WAStrings[32] <- gsub(".*:","Beschriebender Text:",WAStrings[32],fixed = TRUE)
-      WAStrings[32] <- gsub(".*","123456",WAStrings[32],fixed = TRUE)
-
-      WAStrings[33] <-  gsub("\\s+"," ",WAStrings[33],fixed = TRUE)
-      WAStrings[33] <-  gsub("\\s*"," ",WAStrings[33],fixed = TRUE)
-      WAStrings[33] <-  gsub(" .+ "," 7 Tage ",WAStrings[33],fixed = TRUE)
-      WAStrings[33] <-  gsub(".+ ","Bob ",WAStrings[33],fixed = TRUE)
-      WAStrings[33] <-  gsub("(?:","",WAStrings[33],fixed = TRUE)
-      WAStrings[33] <-  gsub(")?","",WAStrings[33],fixed = TRUE)
-
-      WAStrings[37] <- "Meta\u00A0AI ist ein optionaler Dienst von Meta, der KI-Modelle verwendet, um Antworten bereitzustellen. Teile keine Informationen, insbesondere nicht zu sensiblen Themen, \u00FCber Dritte oder dich selbst, von denen du nicht m\u00F6chtest, dass die KI sie speichert und verwendet. Meta teilt Informationen mit ausgew\u00E4hlten Partnern, damit Meta\u00A0AI relevante Antworten liefern kann. Deine Interaktionen mit KIs werden nicht verwendet, um die KI bei Meta zu verbessern. Erfahre mehr \u00FCber die Meta-Datenschutzrichtlinie und deine Rechte.\n\nDeine Nutzung von WhatsApp unterliegt der Datenschutzrichtlinie von WhatsApp. Durch die Nutzung von Meta\u00A0AI stimmst du den KI-Nutzungsbedingungen von Meta zu. *Nutzungsbedingungen und Richtlinien ansehen*"
-
-      WAStrings[38] <- "Nur Nachrichten, die @Meta AI erw\u00E4hnen oder die Personen mit Meta AI teilen, k\u00F6nnen von Meta gelesen werden. Meta kann keine anderen Nachrichten in diesem Chat lesen, da deine pers\u00F6nlichen Nachrichten Ende-zu-Ende-verschl\u00FCsselt bleiben.\n\nNachrichten werden von einer KI generiert. Einige k\u00F6nnen falsch oder unangemessen sein."
-
-      WAStrings[39] <-  gsub(" .*? "," 7 Tage ",WAStrings[39],fixed = TRUE)
-      WAStrings[39] <-  gsub(".*? ","Bob ",WAStrings[39],fixed = TRUE)
-      WAStrings[39] <-  gsub("(?:","",WAStrings[39],fixed = TRUE)
-      WAStrings[39] <-  gsub(")?","",WAStrings[39],fixed = TRUE)
-
-      WAStrings[40] <- gsub(".*?","Bob",WAStrings[40],fixed = TRUE)
-      WAStrings[40] <-  gsub("(?:","",WAStrings[40],fixed = TRUE)
-      WAStrings[40] <-  gsub(")?","",WAStrings[40],fixed = TRUE)
-
-      WAStrings[41] <- gsub(".+?","Bob",WAStrings[41],fixed = TRUE)
-
-      WAStrings[42] <- gsub(".*?","Bob",WAStrings[42],fixed = TRUE)
-
-      WAStrings[43] <-  gsub("(?:","",WAStrings[43],fixed = TRUE)
-      WAStrings[43] <-  gsub(")?","",WAStrings[43],fixed = TRUE)
-      WAStrings[43] <-  gsub(".*?","Bob",WAStrings[43],fixed = TRUE)
-      WAStrings[43] <-  gsub("\\*","*",WAStrings[43],fixed = TRUE)
-
-      WAStrings[44] <- gsub(".*?","Bob",WAStrings[44],fixed = TRUE)
-
-      WAStrings[45] <- gsub(".*","Bob",WAStrings[45],fixed = TRUE)
-
-      WAStrings[46] <- gsub(".*?","Bob",WAStrings[46],fixed = TRUE)
-      WAStrings[46] <- gsub("\u201E.*?\u201C","\u201EGruppennamne\u201C",WAStrings[46],fixed = TRUE)
-
-      WAStrings[49] <- gsub(".*","Bob",WAStrings[49],fixed = TRUE)
-
-    }
-
-  } else if (!localized && language == "english") {
-
-    if (os == "android") {
-
-      # ENGLISH, ANDROID
-
-      # replacing regex strings
-      WAStrings <- gsub("$", "", WAStrings, fixed = TRUE)
-      WAStrings <- gsub("^", "", WAStrings, fixed = TRUE)
-      WAStrings <- gsub("(.)*?", "Bob", WAStrings, fixed = TRUE)
-      WAStrings <- gsub("\\", "", WAStrings, fixed = TRUE)
-
-      # deleting/replacing unnecessary parts
-      WAStrings[6] <- "location: https://maps.google.com/?q=-37.46874211,-23.82071615"
-      WAStrings <- WAStrings[-c(4)]
-      WAStrings[3] <- "3 Filename.vcf (file attached)"
-      WAStrings[20] <- "+ 49 000 000 changed to 004900000000."
-
-      # selecting multi-option system messages
-      WAStrings[1] <- gsub("(","",WAStrings[1],fixed = TRUE)
-      WAStrings[1] <- gsub(")","",WAStrings[1],fixed = TRUE)
-      WAStrings[1] <- sample(unlist(strsplit(WAStrings[1],"|",fixed = TRUE)),1)
-      Messages[1] <- WAStrings[1]
-
-      WAStrings[2] <- gsub("(","",WAStrings[2],fixed = TRUE)
-      WAStrings[2] <- gsub(")","",WAStrings[2],fixed = TRUE)
-      WAStrings[2] <- sample(unlist(strsplit(WAStrings[2],"|",fixed = TRUE)),1)
-
-      WAStrings[21] <- gsub("(","",WAStrings[21],fixed = TRUE)
-      WAStrings[21] <- gsub(")","",WAStrings[21],fixed = TRUE)
-      WAStrings[21] <- sample(unlist(strsplit(WAStrings[21],"|",fixed = TRUE)),1)
-
-      WAStrings[c(4)] <- sample(c("<Media omitted>","<Video message omitted>"),1)
-
-      WAStrings[7] <- gsub(".*?","Bockwurst",WAStrings[7],fixed = TRUE)
-      WAStrings[7] <- sample(unlist(strsplit(WAStrings[7],"|", fixed = TRUE)),1)
-
-      # TODO: Fix this so it's properly replaced
-      WAStrings[9] <- gsub("?s*","",WAStrings[9],fixed = TRUE)
-      WAStrings[9] <- gsub(" (.+?) "," \u201EBockwurst\u201C ",WAStrings[9],fixed = TRUE)
-      WAStrings[9] <- gsub("[\"\\u201E\\u201C\\u201D](.*?)[\"\\u201E\\u201C\\u201D]","\u201EBockwurst\u201C",WAStrings[9],fixed = TRUE)
-      WAStrings[9] <- gsub("(.+?) ","Bob ",WAStrings[9], fixed = TRUE)
-      WAStrings[9] <- gsub(paste0('["', "\u201E\u201C\u201D", '](.*?)["', "\u201E\u201C\u201D", ']'),"\u201EBockwurst\u201C", WAStrings[9], fixed=TRUE)
-
-      WAStrings[11] <- gsub("?s*","",WAStrings[11],fixed = TRUE)
-
-      WAStrings[31] <- gsub(".*","Bob",WAStrings[31],fixed = TRUE)
-
-      WAStrings[32] <- gsub(".*:?","Descriptive Text:",WAStrings[32],fixed = TRUE)
-      WAStrings[32] <- gsub(".*","123456",WAStrings[32],fixed = TRUE)
-
-      WAStrings[33] <-  gsub(".*?","7 days",WAStrings[33],fixed = TRUE)
-      WAStrings[33] <-  gsub("(?:","",WAStrings[33],fixed = TRUE)
-      WAStrings[33] <-  gsub(")?","",WAStrings[33],fixed = TRUE)
-
-      WAStrings[37] <-  gsub("start_newline","\n",WAStrings[37],fixed = TRUE)
-
-      WAStrings[38] <-  gsub("start_newline","\n",WAStrings[38],fixed = TRUE)
-
-      WAStrings[39] <-  gsub("(?:","",WAStrings[39],fixed = TRUE)
-      WAStrings[39] <-  gsub(")?","",WAStrings[39],fixed = TRUE)
-
-      WAStrings[40] <-  gsub("(?:","",WAStrings[40],fixed = TRUE)
-      WAStrings[40] <-  gsub(")?","",WAStrings[40],fixed = TRUE)
-
-      WAStrings[43] <-  gsub("(?:","",WAStrings[43],fixed = TRUE)
-      WAStrings[43] <-  gsub(")?","",WAStrings[43],fixed = TRUE)
-
-      WAStrings[44] <- gsub(".*?","Bob",WAStrings[44],fixed = TRUE)
-
-      WAStrings[45] <- gsub(".*?","Bob",WAStrings[45],fixed = TRUE)
-
-      WAStrings[49] <- gsub(".*?","Bob",WAStrings[49],fixed = TRUE)
-
-
-    } else {
-
-      # ENGLISH, IOS
-
-      # replacing regex strings
-      WAStrings <- gsub("$", "", WAStrings, fixed = TRUE)
-      WAStrings <- gsub("^", "", WAStrings, fixed = TRUE)
-      WAStrings <- gsub("(.)*?", "Bob", WAStrings, fixed = TRUE)
-      WAStrings <- gsub("\\.", ".", WAStrings, fixed = TRUE)
-
-      # deleting/replacing unnecessary parts
-      WAStrings[6] <- "Location: https://maps.google.com/?q=-37.46874211,-23.82071615"
-      WAStrings[3] <- "<attached: 3 Filename.vcf>"
-      WAStrings[21] <- "+ 49 000 000 changed to 004900000000."
-      WAStrings <- WAStrings[-c(4)]
-
-      # selecting multi-option system messages
-      WAStrings[1] <- gsub("(","",WAStrings[1],fixed = TRUE)
-      WAStrings[1] <- gsub(")","",WAStrings[1],fixed = TRUE)
-      WAStrings[1] <- sample(unlist(strsplit(WAStrings[1],"|",fixed = TRUE)),1)
-      WAStrings[1] <- gsub("?","",WAStrings[1],fixed = TRUE)
-      WAStrings[1] <- gsub(":","",WAStrings[1],fixed = TRUE)
-      Messages[1] <- WAStrings[1]
-
-      WAStrings[2] <- gsub("(","",WAStrings[2],fixed = TRUE)
-      WAStrings[2] <- gsub(")","",WAStrings[2],fixed = TRUE)
-      WAStrings[2] <- sample(unlist(strsplit(WAStrings[2],"|",fixed = TRUE)),1)
-
-      WAStrings[c(4)] <- sample(c(paste(c("image","audio","video","video message","GIF","sticker"),"omitted"),"Contact card omitted"),1)
-
-      WAStrings[7] <- gsub("(","",WAStrings[7],fixed = TRUE)
-      WAStrings[7] <- gsub(")","",WAStrings[7],fixed = TRUE)
-      WAStrings[7] <- gsub(".*?","Gruppenname",WAStrings[7],fixed = TRUE)
-      WAStrings[7] <- sample(unlist(strsplit(WAStrings[7],"|", fixed = TRUE)),1)
-
-
-      WAStrings[9] <- gsub("?s*","",WAStrings[9],fixed = TRUE)
-      WAStrings[9] <- gsub("(.+?)",'Bob',WAStrings[9],fixed = TRUE)
-      WAStrings[9] <- gsub("(.*?)"," \u201EBockwurst\u201C ",WAStrings[9],fixed = TRUE)
-      WAStrings[9] <- gsub("  \u201EBockwurst\u201C ."," \u201EBockwurst\u201C.",WAStrings[9],fixed = TRUE)
-
-      WAStrings[11] <- gsub("?\\s*","",WAStrings[11],fixed = TRUE)
-
-      WAStrings[21] <- gsub("(","",WAStrings[21],fixed = TRUE)
-      WAStrings[21] <- gsub(")","",WAStrings[21],fixed = TRUE)
-      WAStrings[21] <- sample(unlist(strsplit(WAStrings[21],"|",fixed = TRUE)),1)
-
-      WAStrings[27] <- paste0("Voice call. ", sample(1:9999, 1, replace = TRUE), " ", sample(c("sec", "min", "hrs"), 1, replace = TRUE), ".")
-
-      WAStrings[28] <- paste0("Video call. ", sample(1:9999, 1, replace = TRUE), " ", sample(c("sec", "min", "hrs"), 1, replace = TRUE), ".")
-
-      WAStrings[29] <- gsub("\\s"," ",WAStrings[29], fixed = TRUE)
-
-      WAStrings[30] <- gsub("\\s"," ",WAStrings[30],fixed = TRUE)
-
-      WAStrings[31] <- gsub(".*", "Bob", WAStrings[31] , fixed = TRUE)
-
-      WAStrings[32] <- gsub(".*:","Descriptive text:",WAStrings[32],fixed = TRUE)
-      WAStrings[32] <- gsub(".*","123456",WAStrings[32],fixed = TRUE)
-
-      WAStrings[33] <-  gsub(" .*? "," 7 days ",WAStrings[33],fixed = TRUE)
-      WAStrings[33] <-  gsub(".*? ","Bob ",WAStrings[33],fixed = TRUE)
-      WAStrings[33] <-  gsub("(?:","",WAStrings[33],fixed = TRUE)
-      WAStrings[33] <-  gsub(")?","",WAStrings[33],fixed = TRUE)
-
-      WAStrings[37] <-  gsub("\\s+"," ",WAStrings[37],fixed = TRUE)
-      # The English iOS fixture contains the original paragraph break.
-      WAStrings[37] <- sub("(?: start_newline start_newline |\\h*)",
-                           " start_newline start_newline ", WAStrings[37], fixed = TRUE)
-      WAStrings[37] <-  gsub("start_newline","\n",WAStrings[37],fixed = TRUE)
-
-      WAStrings[38] <- "Only messages that mention or people share with @Meta AI can be read by Meta. Meta can\u2019t read any other messages in this chat, as your personal messages remain end-to-end encrypted.Messages are generated by AI. Some may be inaccurate or inappropriate."
-
-
-      WAStrings[39] <-  gsub(" .*? "," 7 days ",WAStrings[39],fixed = TRUE)
-      WAStrings[39] <-  gsub(".*? ","Bob ",WAStrings[39],fixed = TRUE)
-      WAStrings[39] <-  gsub("(?:","",WAStrings[39],fixed = TRUE)
-      WAStrings[39] <-  gsub(")?","",WAStrings[39],fixed = TRUE)
-
-      WAStrings[40] <- gsub(".*?","Bob",WAStrings[40],fixed = TRUE)
-      WAStrings[40] <-  gsub("(?:","",WAStrings[40],fixed = TRUE)
-      WAStrings[40] <-  gsub(")?","",WAStrings[40],fixed = TRUE)
-
-      WAStrings[41] <- gsub(".*?","Bob",WAStrings[41],fixed = TRUE)
-
-      WAStrings[42] <- gsub(".*?","Bob",WAStrings[42],fixed = TRUE)
-
-      WAStrings[43] <-  gsub("(?:","",WAStrings[43],fixed = TRUE)
-      WAStrings[43] <-  gsub(")?","",WAStrings[43],fixed = TRUE)
-      WAStrings[43] <-  gsub(".*?","Bob",WAStrings[43],fixed = TRUE)
-
-      WAStrings[44] <- gsub(".*?","Bob",WAStrings[44],fixed = TRUE)
-
-      WAStrings[45] <- gsub(".*?","Bob",WAStrings[45],fixed = TRUE)
-
-      WAStrings[49] <- gsub(".*?","Bob",WAStrings[49],fixed = TRUE)
-
-    }
+  if (!group && os == "android") {
+    peer_timer <- system_templates[, 1L] %in% c("timer_on", "timer_off") &
+      grepl("{person}", system_templates[, 2L], fixed = TRUE)
+    authors <- sub(": $", "", Names[c(1L, sm_rows)[peer_timer]])
+    fixtures[peer_timer] <- stringi::stri_replace_first_fixed(
+      system_templates[peer_timer, 2L], "{person}", authors
+    )
   }
-
-  if (!localized && language == "german") {
-    WAStrings[7] <- sub('Gruppe Bockwurst', 'Gruppe "Bockwurst"', WAStrings[7], fixed = TRUE)
-    WAStrings[c(13, 15)] <- sub("\\.\\?$", ".", WAStrings[c(13, 15)])
-    WAStrings[c(47, 48)] <- gsub("\\*", "*", WAStrings[c(47, 48)], fixed = TRUE)
-  }
-  if (!localized && language == "english" && os == "ios") {
-    WAStrings[27:28] <- sub("\\.$", "", WAStrings[27:28])
-    WAStrings[37] <- gsub("\\*", "*", WAStrings[37], fixed = TRUE)
-  }
-  if (!localized) Messages[sm_rows] <- WAStrings[system_template_slots]
+  Messages[c(1L, sm_rows)] <- fixtures
 
   # creating a list of messages that are free for adding stuff to
   all_messages <- 2:n_messages
   free_messages <- all_messages[!all_messages %in% sm_rows]
+  example_rows <- utils::head(free_messages, length(example_messages))
+  Messages[example_rows] <- example_messages
+  free_messages <- free_messages[!free_messages %in% example_rows]
   sample_rows <- function(rows, size) rows[sample.int(length(rows), size)]
 
   #### Adding Locations
@@ -801,28 +357,8 @@ create_chatlog <- function(n_messages = 250,
                      sep = ""
   )
 
-  # creating location links
-  if (localized) {
-    locations <- paste0(profile$location[1L], "https://maps.google.com/?q=", locations)
-  } else if (os == "android") {
-
-    if (language == "english") {
-      locations <- paste("location: https://maps.google.com/?q=", locations, sep = "")
-    } else {
-      locations <- paste("Standort: https://maps.google.com/?q=", locations, sep = "")
-    }
-
-  } else {
-
-    if (language == "english") {
-      locations <- paste("Location: https://maps.google.com/?q=", locations, sep = "")
-    } else {
-      locations <- paste("Standort: https://maps.google.com/?q=", locations, sep = "")
-    }
-  }
-
-  # sampling messages to add locations to
-  location_rows <- sample_rows(free_messages, location_count)
+  locations <- paste0(profile$location[1L], "https://maps.google.com/?q=", locations)
+  location_rows <- sample_rows(free_messages, n_locations)
 
   # adding locations to messages
   for (i in location_rows) {
@@ -851,90 +387,20 @@ create_chatlog <- function(n_messages = 250,
   # sample messages to replace with indicator for self-deleting photo
   media_rows <- sample_rows(free_messages, n_media)
 
-  if (localized) {
-    if (length(media_rows)) {
-      media <- sample(profile$media, length(media_rows), replace = TRUE)
-      if (!media_excluded) {
-        if (os == "ios") {
-          extensions <- c(PHOTO = "jpg", VIDEO = "mp4", AUDIO = "opus", STICKER = "webp")
-          kind <- sample(names(extensions), length(media_rows), replace = TRUE)
-          files <- sprintf("%08d-%s-%s.%s", media_rows, kind, file_times[media_rows], extensions[kind])
-        } else {
-          extensions <- sample(c("jpg", "mp4", "opus", "pdf"), length(media_rows), replace = TRUE)
-          files <- paste0("WhatsR-fixture-", seq_along(media_rows), ".", extensions)
-        }
-        media <- stringi::stri_replace_first_fixed(media, "{file}", files)
-      }
-      Messages[media_rows] <- media
-    }
-  } else if (media_excluded == TRUE) {
-
-    if (os == "android") {
-
-      if (language == "english") {
-
-        # replacing free messages with omittance indicator
-        for (i in media_rows) {
-          Messages[i] <-  sample(c("<Media omitted>","<Video message omitted>"),1)
-        }
-
+  if (length(media_rows)) {
+    media <- sample(profile$media, length(media_rows), replace = TRUE)
+    if (!media_excluded) {
+      if (os == "ios") {
+        extensions <- c(PHOTO = "jpg", VIDEO = "mp4", AUDIO = "opus", STICKER = "webp")
+        kind <- sample(names(extensions), length(media_rows), replace = TRUE)
+        files <- sprintf("%08d-%s-%s.%s", media_rows, kind, file_times[media_rows], extensions[kind])
       } else {
-
-        # replacing free messages with omittance indicator
-        for (i in media_rows) {
-          Messages[i] <-  sample(c("<Medien ausgeschlossen>","<Videonachricht weggelassen>"),1)
-        }
-
+        extensions <- sample(c("jpg", "mp4", "opus", "pdf"), length(media_rows), replace = TRUE)
+        files <- paste0("WhatsR-fixture-", seq_along(media_rows), ".", extensions)
       }
-
-    } else {
-
-      if (language == "english") {
-
-        # replacing free messages with omittance indicator
-        for (i in media_rows) {
-          Messages[i] <-  sample(c(paste(c("image","audio","video","video message","GIF","sticker"),"omitted"),"contact card omitted"),1)
-        }
-
-      } else {
-
-        # replacing free messages with omittance indicator
-        for (i in media_rows) {
-          Messages[i] <-  sample(c(paste(c("Bild","Audio","Video","Videonachricht","GIF","Sticker"),"weggelassen"),"Kontaktkarte ausgelassen"),1)
-        }
-
-      }
-
+      media <- stringi::stri_replace_first_fixed(media, "{file}", files)
     }
-
-  } else {
-
-    # defining media files
-    media_files <- c("PTT-20231224-WA0000.opus",
-                     "IMG-20231224-WA0001.jpg",
-                     "VID-20231227-WA0002.mp4",
-                     "DOC-20240108-WA0007.zip",
-                     "DOC-20240108-WA0007.pdf",
-                     "DOC-20240108-WA0007.docx")
-
-    # building messages in OS and language specific way
-    if (language == "german") {
-      if (os == "android") {
-        media_files <- paste(media_files, "(Datei angeh\u00E4ngt)")
-      } else {
-        media_files <- paste("<Anhang: ",media_files, ">", sep = "")
-      }
-    } else {
-      if (os == "android") {
-        media_files <- paste(media_files, "(file attached)")
-      } else {
-        media_files <- paste("<attached: ",media_files, ">", sep = "")
-      }
-    }
-    # replacing messages with media files
-    for (i in media_rows) {
-      Messages[i] <-  sample(media_files,1)
-    }
+    Messages[media_rows] <- media
   }
 
   # updating free messages
@@ -986,13 +452,11 @@ create_chatlog <- function(n_messages = 250,
   deleted_rows <- sample_rows(free_messages, n_deleted)
 
   # Adding smilies at end of message
-  if (localized && length(deleted_rows)) {
+  if (length(deleted_rows)) {
     deleted_kind <- if (group) "deleted_other" else "deleted"
     deleted_template <- fixtures[system_templates[, 1L] == deleted_kind]
     if (!length(deleted_template)) stop("No observed deleted-message template for this locale.", call. = FALSE)
     Messages[deleted_rows] <- deleted_template[1L]
-  } else if (!localized) {
-    Messages[deleted_rows] <- WAStrings[21]
   }
 
   # updating free messages
@@ -1024,23 +488,12 @@ create_chatlog <- function(n_messages = 250,
     Messages[consent_rows[seq_len(n_consent)]] <- consent
   }
 
-  # Opening notices have no author. Android also omits authors on these
-  # existing fixtures, whose positions refer to system_template_slots.
-  without_sender <- c(1L, sm_rows[length(system_template_slots)])
-  if (group) {
-    without_sender <- c(1L, sm_rows)[template_style == "whole"]
-    if (os == "ios") {
+  without_sender <- c(1L, sm_rows)[template_style == "whole"]
+  if (os == "ios") {
+    if (group) {
       Names[1L] <- "WhatsR Fixture Group: "
       Names[sm_rows[which(system_templates[-1L, 1L] == "added_self")[1L]]] <- "WhatsR Fixture Group: "
     }
-  } else if (localized) {
-    attributed <- system_templates[-1L, 1L] %in% c("timer_on", "timer_off", "deleted")
-    without_sender <- c(1L, sm_rows[!attributed])
-  } else if (os == "android") {
-    without_sender <- c(without_sender, sm_rows[c(5:13, 17, 19, 27, 28, 30, 33:46)])
-  }
-  if (localized && os == "ios") {
-    without_sender <- integer()
     # iOS prefixes exported media records with the app's writing-direction mark.
     if (length(media_rows)) {
       ts[media_rows] <- paste0(substr(profile$media[1L], 1L, 1L), ts[media_rows])
@@ -1055,7 +508,7 @@ create_chatlog <- function(n_messages = 250,
   if (!is.na(path)) {
     con <- file(file.path(path, paste0(chatname, ".txt")), open = "wb")
     on.exit(close(con), add = TRUE)
-    writeLines(enc2utf8(Messages), con, sep = if (localized && os == "ios") "\r\n" else "\n", useBytes = TRUE)
+    writeLines(enc2utf8(Messages), con, sep = if (os == "ios") "\r\n" else "\n", useBytes = TRUE)
   }
 
   # returning results

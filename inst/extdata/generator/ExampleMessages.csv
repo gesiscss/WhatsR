@@ -1,0 +1,26 @@
+"Case","Message"
+"Spanish","¿Nos vemos mañana? ¡Trae café!"
+"Ukrainian","Зустрінемося біля бібліотеки після обіду."
+"Arabic with Latin text","سأرسل النسخة النهائية بعد اجتماع Zoom الساعة 14:30."
+"Hebrew with a number","נתראה מחר בשעה 9 ליד התחנה."
+"Hindi","कल हम पुस्तकालय के सामने मिलेंगे।"
+"Thai without word spaces","พรุ่งนี้เจอกันที่สถานีรถไฟ"
+"Chinese without word spaces","我把会议记录发到群里了。"
+"Japanese without word spaces","明日の集合場所を教えてください。"
+"Mixed scripts and Unicode whitespace","Café et Café, 10 km до 東京."
+"Bold, italic and strikethrough","Please bring *water*, _comfortable shoes_, and ~a laptop~."
+"Inline code","Enter `status` to see the current progress."
+"Monospace block","Here is the calculation:
+```
+2 + 3 = 5
+5 + 4 = 9
+```"
+"Bulleted list","Packing list:
+- Notebook
+- Pencil"
+"Numbered list","Plan for tomorrow:
+1. Meet at the station
+2. Walk to the library"
+"Quote with a blank line","> Bring a map if you have one.
+
+I can print a spare copy."
