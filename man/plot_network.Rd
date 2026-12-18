@@ -15,17 +15,21 @@ plot_network(
   exclude_sm = FALSE,
   network_type = c("reply", "mention"),
   mode = c("summary", "timeline"),
-  step = c("message", "day")
+  step = c("message", "day"),
+  tz = NULL
 )
 }
 \arguments{
 \item{data}{A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}}.}
 
-\item{names}{A vector of author names that the visualization will be restricted to. Non-listed authors will be removed.}
+\item{names}{Senders to include. The default \code{"all"} includes everyone.
+WhatsR removes other senders before inferring replies in both summary
+and timeline mode. If Alice, Bob and Carla post in that order, excluding
+Bob makes Carla's message count as a reply to Alice.}
 
-\item{starttime}{Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
+\item{starttime}{Inclusive start in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.}
 
-\item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
+\item{endtime}{Inclusive end in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.}
 
 \item{return_data}{If TRUE, returns counts for each directed pair, with the
 original names in \code{Sender} and \code{AnsweredTo}. The legacy
@@ -55,8 +59,12 @@ messages that contain tags. Mention networks require a chat with a
 \item{mode}{"summary" shows aggregated interactions for the selected period.
 "timeline" animates cumulative reply activity.}
 
-\item{step}{Playback advances by "message" or by UTC "day". Day playback
+\item{step}{Playback advances by "message" or by calendar "day" in the analysis time zone. Day playback
 includes quiet days. Applies in timeline mode.}
+
+\item{tz}{Time zone for this call, including any date filters. By default
+  use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+  then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.}
 }
 \value{
 An interactive network. With \code{return_data = TRUE}, summary mode

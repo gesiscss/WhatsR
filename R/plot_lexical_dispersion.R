@@ -1,14 +1,15 @@
 #' @title Lexical dispersion plots for keywords in 'WhatsApp' chat logs
 #' @description Visualizes the occurrence of specific keywords within the chat. Requires the raw message content to be contained in the preprocessed data
 #' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}} using anonymize = FALSE or anonymize = "add".
-#' @param names A vector of author names that the plots will be restricted to.
-#' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
+#' @param names Senders to include. The default \code{"all"} includes everyone.
+#'   WhatsR calculates the results as if excluded senders had never participated.
+#' @param starttime Inclusive start in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
+#' @param endtime Inclusive end in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
 #' @param keywords A vector of keywords to be displayed, default is c("hello","world").
 #' @param return_data Default is FALSE, returns data frame used for plotting when TRUE.
 #' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
 #' @param x_axis Use "position" (default) for word position or "time" for the
-#'   UTC timestamp of each matching message. Hits in the same message share a timestamp.
+#'   timestamp of each matching message. Hits in the same message share a timestamp.
 #' @param ... Optional plot settings: \code{title}, \code{xlab}, \code{ylab},
 #'   \code{color}, \code{total.color} (use NULL to hide the combined row),
 #'   \code{symbol}, \code{size}, \code{wrap}, \code{rev.factor}, \code{scales},
@@ -20,6 +21,9 @@
 #' @details Single-word keywords are matched case-insensitively as literal
 #'   substrings of words. Phrases match adjacent words within the same message.
 #' @import ggplot2
+#' @param tz Time zone for this call, including any date filters. By default
+#'   use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+#'   then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.
 #' @export
 #' @return Lexical Dispersion plots for specified keywords
 #' @examples
@@ -34,14 +38,19 @@ plot_lexical_dispersion <- function(data,
                                     return_data = FALSE,
                                     exclude_sm = FALSE,
                                     ...,
-                                    x_axis = c("position", "time")) {
+                                    x_axis = c("position", "time"),
+                                    tz = NULL) {
+  tz <- chat_time_zone(data, tz)
+  data <- chat_display_times(data, tz)
   word.num <- grouping <- summary <- MessageTime <- NULL
 
   x_axis <- match.arg(x_axis)
   checkmate::assert_flag(return_data)
   checkmate::assert_character(keywords, any.missing = FALSE, min.len = 1L)
 
-  selected <- filter_chat_rows(data, "all", starttime, endtime, exclude_sm)
+  require_chat_columns(data, c("DateTime", "Sender", "Flat"))
+  bounds <- chat_bounds(starttime, endtime, tz)
+  selected <- filter_chat_rows(data, "all", bounds, exclude_sm)
   if (!identical(names, "all")) selected <- selected[selected$Sender %in% names, , drop = FALSE]
   if (!nrow(selected)) stop("No messages available for lexical dispersion plotting after filtering.", call. = FALSE)
   if (!is.character(selected$Flat)) {
@@ -56,12 +65,12 @@ plot_lexical_dispersion <- function(data,
   if (!nrow(hits)) stop("Keyword is not contained in the chat, try another keyword.", call. = FALSE)
 
   period <- range(data$DateTime, na.rm = TRUE)
-  period[1L] <- max(period[1L], as.POSIXct(starttime, tz = "UTC"))
-  period[2L] <- min(period[2L], as.POSIXct(endtime, tz = "UTC"))
-  subtitle <- paste0(paste(format(period, "%Y-%m-%d %H:%M", tz = "UTC"), collapse = " to "), " UTC")
+  period[1L] <- max(period[1L], bounds[1L])
+  period[2L] <- min(period[2L], bounds[2L])
+  subtitle <- chat_period_label(period[1L], period[2L], tz)
   by_time <- x_axis == "time"
   title <- if (by_time) "Keywords over time" else "Keyword positions in the conversation"
-  x_label <- if (by_time) "Message timestamp (UTC)" else "Position in conversation (words)"
+  x_label <- if (by_time) paste0("Message timestamp (", tz, ")") else "Position in conversation (words)"
 
   out <- ggplot(hits, aes(x = word.num, y = grouping, colour = summary)) +
     geom_point(shape = options$symbol, size = options$size) +
@@ -90,7 +99,7 @@ plot_lexical_dispersion <- function(data,
   }
   if (by_time) {
     out <- out + aes(x = MessageTime) +
-      scale_x_datetime(timezone = "UTC", limits = range(selected$DateTime))
+      scale_x_datetime(timezone = tz, limits = range(selected$DateTime))
   }
 
   if (isTRUE(options$plot)) print(out)

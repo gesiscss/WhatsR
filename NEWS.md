@@ -1,3 +1,30 @@
+# WhatsR 1.1.1
+
+## Chat parsing
+
+- With `language = "auto"`, `parse_chat()` now records the exact export locale when possible, a shared language code such as `"en"` when several locales match, or `NA_character_` when the language is unclear. Explicit language choices are unchanged.
+- Anonymized links now omit subdomains. For example, `alice.example.co.uk` becomes `example.co.uk` and `alice.github.io` becomes `github.io`. WhatsR uses a bundled copy of the ICANN rules from the [Public Suffix List](https://publicsuffix.org/list/) for offline processing.
+- Fixed a bug that could assign text emoticons to the wrong message or prevent parsing when every message contained the same number of emoticons. `Smilies` now keeps one list entry per message.
+
+## Changes to timestamp handling
+
+- Filters now accept only `YYYY-MM-DD` and `YYYY-MM-DD HH:MM`. Invalid or nonexistent local times raise an error. Repeated times use the later occurrence.
+- When `parse_chat()` warns about ambiguous dates, `attr(chat, "ambiguous_dates")` records the affected rows and both possible date orders. The attribute is absent when no affected rows remain.
+- `create_chatlog()` now generates valid local timestamps in the simulated phone's time zone. Its new `tz` argument defaults to `"Europe/Berlin"`, like `parse_chat()`.
+- **The default time zone has changed from UTC to Europe/Berlin.** WhatsApp exports do not reliably include a time zone. Set `tz` in `parse_chat()` to the phone's time zone at export. Use `tz = "UTC"` to reproduce the previous interpretation.
+- Each parsed chat records the time zone in `attr(chat, "tz")`. Set `verbose = TRUE` to print it during parsing.
+- The parser applies the UTC offset for each date. When clocks go back, it uses the later occurrence of a repeated time. When clocks go forward, it returns `NA` and warns about times that do not exist.
+- Fixed an Android parsing error that could shift messages sent between 05:00 and 06:59 forward by 12 hours in 24-hour exports.
+
+## Analysis and visualization
+
+- New default ChatDashboard donations use WhatsR’s anonymized column names. Plots and the Chat Explorer report missing required columns. Summaries omit the time period when timestamps were excluded.
+- Fixed a privacy issue in HTML transcripts and the Chat Explorer. Removing `Message` could expose original sender names in an anonymized view. Both now check all nine potentially identifying columns.
+- Plots, summaries and `tailor_chat()` use the chat's time zone for date filters and time-based grouping. If the chat has no `tz` attribute, they use the timestamp column's time zone and fall back to UTC.
+- Set `tz` for an individual plot or summary to compare chats in a common time zone without changing the original data. Plot subtitles display the time zone used.
+- The Chat Explorer, network timelines and HTML transcripts now use the chat's local dates and times by default.
+- Updated the WhatsR logo, example charts and transcript previews.
+
 # WhatsR 1.1.0
 
 - WhatsR now requires R 4.3.0 or later.

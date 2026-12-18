@@ -28,19 +28,22 @@ ios_date_values <- function(dates, date_order) {
              nchar(parts[, ix[2L]]) > 2L | nchar(parts[, ix[3L]]) > 2L] <- NA
     result
   }
+  index <- match(dates, distinct)
+  ambiguous <- NULL
   if (date_order == "auto") {
     orders <- if (any(nchar(parts[, 1L]) == 4L)) "ymd" else c("dmy", "mdy")
     valid <- Filter(function(x) !anyNA(x), lapply(orders, as_order))
     if (!length(valid)) stop("No single date order works for this export.", call. = FALSE)
-    if (length(valid) == 2L && any(valid[[1L]] != valid[[2L]])) {
-      warning('Ambiguous dates in this export. Assuming day/month/year. Set date_order = "mdy" for US dates or "dmy" to confirm day/month/year.', call. = FALSE)
+    if (length(valid) == 2L) {
+      different <- valid[[1L]] != valid[[2L]]
+      ambiguous <- ambiguous_date_order(which(different[index]), orders[1L], orders[2L])
     }
     result <- valid[[1L]]
   } else {
     result <- as_order(date_order)
     if (anyNA(result)) stop(sprintf('Timestamp is invalid for date_order = "%s".', date_order), call. = FALSE)
   }
-  as.POSIXct(result[match(dates, distinct)], tz = "UTC")
+  list(time = as.POSIXct(result[index], tz = "UTC"), ambiguous_dates = ambiguous)
 }
 
 ios_timestamps <- function(stamps, profiles, date_order) {
@@ -64,7 +67,9 @@ ios_timestamps <- function(stamps, profiles, date_order) {
     stop("Invalid iPhone clock field.", call. = FALSE)
   }
   hour[half] <- hour[half] %% 12L + 12L * (period[half] %in% pm)
-  ios_date_values(dates, date_order) + hour * 3600 + minute * 60 + second
+  result <- ios_date_values(dates, date_order)
+  result$time <- result$time + hour * 3600 + minute * 60 + second
+  result
 }
 
 ios_literal_pattern <- function(values) {
@@ -93,7 +98,6 @@ parse_ios_localized <- function(chat, profiles, language, date_order, rpnl, clas
     scores <- notice_locale_scores(profiles, normalize_export_text(payload), normalized)
     if (any(scores > 0L)) available <- profiles[scores == max(scores), , drop = FALSE]
   }
-  detected <- if (language != "auto") language else if (nrow(available) == 1L) available$Locale else "auto"
   stamp_time <- ios_timestamps(stamps, profiles, date_order)
 
   marked <- stringi::stri_detect_regex(body, "^\\h*[\u200e\u200f\u202a-\u202e]")
@@ -172,10 +176,11 @@ parse_ios_localized <- function(chat, profiles, language, date_order, rpnl, clas
     flat <- stringi::stri_replace_last_regex(flat, paste0("(?:", ios_literal_pattern(edits), ")\\z"), "")
   }
   flatten_lines <- function(x) stringi::stri_replace_all_fixed(x, c("\r\n", "\n"), rpnl, vectorize_all = FALSE)
-  result <- data.frame(DateTime = stamp_time, Sender = sender, Message = flatten_lines(message), Media = media,
+  result <- data.frame(DateTime = stamp_time$time, Sender = sender, Message = flatten_lines(message), Media = media,
                        Location = location, SystemMessage = flatten_lines(notice), stringsAsFactors = FALSE)
+  attr(result, "ambiguous_dates") <- stamp_time$ambiguous_dates
   attr(result, "flat_input") <- stringi::stri_replace_all_regex(flat, "\\r?\\n", " ")
-  attr(result, "language") <- detected
+  attr(result, "language") <- export_language(language, available$Locale)
   result
 }
 

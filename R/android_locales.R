@@ -92,6 +92,10 @@ android_timestamps <- function(stamps, profiles, date_order) {
     offsets <- vapply(offsets, function(x) if (length(unique(x)) == 1L) x[1L] else NA_character_, character(1L))
     shift <- unname(offsets[sig])
     by_hour <- unname(offsets[paste0(sig, "|", hour)])
+    # An unmarked 5 or 6 can mean PM in a Basque 12-hour export, but
+    # the same numeric layout is used by many 24-hour clocks. Require
+    # a matching day-period marker elsewhere before overriding that layout.
+    if (!any(shift %in% c("am", "pm"))) by_hour[shift %in% "24"] <- NA_character_
     shift[!is.na(by_hour)] <- by_hour[!is.na(by_hour)]
   } else {
     shift <- rep(NA_character_, length(hour))
@@ -123,7 +127,7 @@ android_timestamps <- function(stamps, profiles, date_order) {
   if (date_order != "auto") {
     result <- parse_order(date_order)
     if (anyNA(result)) stop(sprintf('Timestamp is invalid for date_order = "%s".', date_order), call. = FALSE)
-    return(result)
+    return(list(time = result, ambiguous_dates = NULL))
   }
   preferred <- unique(profiles$DateOrder[nzchar(profiles$DateOrder)])
   orders <- c("dmy", "mdy")
@@ -135,19 +139,17 @@ android_timestamps <- function(stamps, profiles, date_order) {
   # year-first dates or neither day/month arrangement can describe the export.
   if (!length(valid) && !"ymd" %in% orders) {
     year_first <- parse_order("ymd")
-    if (!anyNA(year_first)) return(year_first)
+    if (!anyNA(year_first)) return(list(time = year_first, ambiguous_dates = NULL))
   }
   if (!length(valid)) stop("No single date order works for this export.", call. = FALSE)
   first <- valid[1L]
-  if (!(length(preferred) == 1L && orders[first] == preferred) && length(valid) > 1L &&
-      any(vapply(possible[valid[-1L]], function(x) any(x != possible[[first]]), logical(1L)))) {
-    if (orders[first] == "dmy") {
-      warning('Ambiguous dates in this export. Assuming day/month/year. Set date_order = "mdy" for US dates or "dmy" to confirm day/month/year.', call. = FALSE)
-    } else {
-      warning(sprintf('Ambiguous dates in this export. Assuming date_order = "%s".', orders[first]), call. = FALSE)
-    }
+  ambiguous <- NULL
+  if (!(length(preferred) == 1L && orders[first] == preferred) && length(valid) > 1L) {
+    second_order <- valid[2L]
+    rows <- which(possible[[first]] != possible[[second_order]])
+    ambiguous <- ambiguous_date_order(rows, orders[first], orders[second_order])
   }
-  possible[[first]]
+  list(time = possible[[first]], ambiguous_dates = ambiguous)
 }
 
 parse_android_localized <- function(chat, profiles, language, date_order, rpnl, classify = TRUE) {
@@ -222,7 +224,7 @@ parse_android_localized <- function(chat, profiles, language, date_order, rpnl, 
     digit_match <- time_profiles$Zero %in% intToUtf8(zero[!is.na(zero)], multiple = TRUE)
     if (any(digit_match)) time_profiles <- time_profiles[digit_match, , drop = FALSE]
   }
-  DateTime <- android_timestamps(stamps, time_profiles, date_order)
+  stamp_time <- android_timestamps(stamps, time_profiles, date_order)
   Sender <- parts[, 1L]
   Message <- parts[, 2L]
   Message[Message %in% ""] <- NA_character_
@@ -311,11 +313,11 @@ parse_android_localized <- function(chat, profiles, language, date_order, rpnl, 
   flat[sent_location] <- NA_character_
   flat[live_location] <- sub("^[^\\r\\n]*(?:\\r?\\n|\\z)", "", flat[live_location], perl = TRUE)
   replace_lf <- function(x) stringi::stri_replace_all_fixed(x, c("\r\n", "\n"), rpnl, vectorize_all = FALSE)
-  result <- data.frame(DateTime, Sender, Message = replace_lf(Message), Media, Location,
+  result <- data.frame(DateTime = stamp_time$time, Sender, Message = replace_lf(Message), Media, Location,
                        SystemMessage = replace_lf(SystemMessage), stringsAsFactors = FALSE)
+  attr(result, "ambiguous_dates") <- stamp_time$ambiguous_dates
   attr(result, "flat_input") <- replace_lf(flat)
-  attr(result, "language") <- if (language != "auto") language else
-    if (nrow(time_profiles) == 1L) time_profiles$Locale else "auto"
+  attr(result, "language") <- export_language(language, time_profiles$Locale)
   result
 }
 

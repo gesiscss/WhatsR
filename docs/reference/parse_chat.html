@@ -11,7 +11,7 @@ the general structure of one row per message. These columns should be treated as
 
     <a class="navbar-brand me-2" href="../index.html">WhatsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -55,7 +55,8 @@ the general structure of one row per message. These columns should be treated as
 <span>  smilie_dictionary <span class="op">=</span> <span class="st">"wikipedia"</span>,</span>
 <span>  rpnl <span class="op">=</span> <span class="st">" start_newline "</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  date_order <span class="op">=</span> <span class="st">"auto"</span></span>
+<span>  date_order <span class="op">=</span> <span class="st">"auto"</span>,</span>
+<span>  tz <span class="op">=</span> <span class="st">"Europe/Berlin"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -67,7 +68,8 @@ the general structure of one row per message. These columns should be treated as
 <dd><p>A path to an exported .txt transcript, a .zip archive, or a folder
 containing one export. In a folder, the parser uses a single recognizable
 top-level .txt transcript, or a single .zip if no transcript is found.
-If several files qualify, pass the desired file path.</p></dd>
+If a folder or ZIP contains several possible chat transcripts, parsing
+stops. Extract the intended .txt file if needed and pass its path.</p></dd>
 
 
 <dt id="arg-os">os<a class="anchor" aria-label="anchor" href="#arg-os"></a></dt>
@@ -79,21 +81,29 @@ If several files qualify, pass the desired file path.</p></dd>
 WhatsApp language markers. Both platforms accept locale tags such as "fr-FR"
 or "ja-JP", recorded system language names, "german", and "english". The
 localized one-to-one and group notice and attachment rules come from real exports.
-Several language settings can produce identical text. In that case
-the language attribute remains "auto" unless a language was supplied.</p></dd>
+With automatic detection, <code>attr(chat, "language")</code> records the exact
+locale (e.g. <code>"de-DE"</code>) if unique, the shared language code (e.g.
+<code>"en"</code>) if only the language is clear, or <code>NA_character_</code> if
+multiple languages match. An explicit language is recorded as supplied.</p></dd>
 
 
 <dt id="arg-anonymize">anonymize<a class="anchor" aria-label="anchor" href="#arg-anonymize"></a></dt>
 <dd><p>TRUE results in the vector of sender names being anonymized and columns containing personal identifiable information to be deleted or restricted, FALSE displays the actual names and all content, "add" adds
-anonymized columns to the full info columns. With TRUE, URL contains only bare
-domain names. With "add", URL_anon contains only bare domain names and URL
-retains the original links. Links without a domain are recorded as NA in the
-anonymized column. Do not blindly trust this and always double check.</p></dd>
+anonymized columns to the full info columns. With TRUE, URL contains only the
+domain directly above the ICANN public suffix, including that suffix. For
+example, alice.example.co.uk becomes example.co.uk and alice.github.io becomes
+github.io. With "add", URL_anon contains these domains and URL retains the
+original links. Links without a usable domain are recorded as NA. Review
+the remaining domains before sharing data.</p></dd>
 
 
 <dt id="arg-consent">consent<a class="anchor" aria-label="anchor" href="#arg-consent"></a></dt>
-<dd><p>String containing a consent message. Only chatters who posted this exact message are retained. WhatsApp System Messages are retained and do not count as consent. If no rows remain,
-returns a data frame with zero rows. Default is NA, which keeps all messages.</p></dd>
+<dd><p>The default <code>NA</code> keeps all messages. Set an exact consent
+message to keep only messages from senders who posted it. The filter keeps
+system notices, which never count as consent. Their text in <code>SystemMessage</code>
+can include names or phone numbers of people who did not consent.
+<code>anonymize = TRUE</code> removes this column but keeps the notice rows.
+If no rows remain, the function returns a data frame with zero rows.</p></dd>
 
 
 <dt id="arg-emoji-dictionary">emoji_dictionary<a class="anchor" aria-label="anchor" href="#arg-emoji-dictionary"></a></dt>
@@ -123,6 +133,12 @@ default to day/month/year. The iPhone system language alone cannot distinguish
 December 6 from June 12. Supply "mdy", "dmy", or "ymd" when the order is known.
 An explicit order must be valid for every timestamp.</p></dd>
 
+
+<dt id="arg-tz">tz<a class="anchor" aria-label="anchor" href="#arg-tz"></a></dt>
+<dd><p>Time zone set on the phone at export. Defaults to <code>"Europe/Berlin"</code>.
+  See <code><a href="https://rdrr.io/r/base/timezones.html" class="external-link">OlsonNames()</a></code> for valid names. With <code>verbose = TRUE</code> the
+  parser prints the zone used.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -133,13 +149,18 @@ An explicit order must be valid for every timestamp.</p></dd>
   tags use the same <code>@Person_X</code> labels as the anonymized senders. With
   <code>anonymize = "add"</code>, those tags are in <code>Mentions_anon</code>.
   Tags that cannot be matched to a retained sender are omitted from the
-  anonymized columns.</p>
+  anonymized columns. The <code>tz</code> attribute records the time zone used for
+  <code>DateTime</code>. When automatic date detection has to guess, the
+  <code>ambiguous_dates</code> attribute lists the affected one-based <code>rows</code>
+  in the returned data frame, the <code>assumed</code> date order and the
+  <code>alternative</code> order. It is absent if no affected rows remain.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Export timestamps usually contain the phone's local clock time without
-  a time zone. WhatsR stores these clock readings in UTC without converting
-  them from the phone's time zone.</p>
+    <p>WhatsApp exports do not reliably include a time zone. The parser
+  interprets the exported clock times in <code>tz</code>, applying the offset for
+  each date. For a repeated hour it uses the later occurrence. A nonexistent
+  time produces <code>NA</code> and a warning.</p>
     </div>
 
     <div class="section level2">
@@ -168,4 +189,3 @@ An explicit order must be valid for every timestamp.</p></dd>
 
 
   </body></html>
-

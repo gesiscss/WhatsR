@@ -28,7 +28,13 @@ Use an exported one-to-one or group chat. Pass a `.txt` transcript, a `.zip` arc
 
 ### Does this parser work with other languages too?
 
-WhatsR includes localized rules based on real one-to-one and group exports from **82 Android and 60 iPhone system language settings**. Some settings produce the same export wording. By default, `parse_chat()` uses evidence throughout the transcript to infer the export language. If you know the locale, you can pass it explicitly, for example `parse_chat("chat.zip", language = "fr-FR")`. See the [README](README.md#does-this-parser-work-with-other-languages-too) for details about the tested settings and date formats.
+WhatsR includes localized rules based on real one-to-one and group exports from **82 Android and 60 iPhone system language settings**. Some settings produce the same export wording. By default, `parse_chat()` uses evidence throughout the transcript to infer the export language. If you know the locale, you can pass it explicitly, for example `parse_chat("chat.zip", language = "fr-FR")`. See [Languages & Timestamps](guides/languages-and-timestamps.md) for the tested settings and date formats.
+
+### Which time zone does WhatsR use?
+
+WhatsApp exports do not reliably include the time zone. `parse_chat()` assumes `Europe/Berlin`. If the phone used another time zone at export, pass it with `tz`. For example, use `parse_chat("chat.zip", tz = "Asia/Tokyo")`.
+
+Plots and summaries use the chat’s time zone by default. To compare several chats in the same time zone, set `tz` on each plot or summary. This leaves the saved chat unchanged.
 
 ## Output Data
 
@@ -74,13 +80,13 @@ plot_tokens(data, plot = "violin", exclude_sm = TRUE)
 
 #### Tokens over Time
 
-Distribution of sent Tokens per Person over time
+Compare how many tokens each participant sent by hour of the day in the chat’s time zone.
 
 ```
 plot_tokens_over_time(data, plot = "hour", exclude_sm = TRUE)
 ```
 
-![Tokens by hour of day UTC](docs/reference/figures/plot_tokens_over_time()_hours.png)
+![Tokens by hour of the day in the chat’s time zone](docs/reference/figures/plot_tokens_over_time()_hours.png)
 
 #### Wordcloud
 
@@ -164,7 +170,7 @@ plot_media(data, plot = "bar", exclude_sm = TRUE)
 
 #### Interactive Networks
 
-Use `plot_network()` to show directed replies between participants. In timeline mode, play or step through the conversation by message or UTC day. Edge widths and labels show the feature counts accumulated so far. Click a node or edge to highlight its connections.
+Use `plot_network()` to show directed replies between participants. In timeline mode, step through the conversation one message or one calendar day at a time. Day boundaries follow the chat’s time zone unless you specify `tz`. Edge widths and labels show the feature counts accumulated so far. Click a node or edge to highlight its connections.
 
 ```r
 plot_network(data, exclude_sm = TRUE)
@@ -199,13 +205,12 @@ This package runs on any hardware that can run R.
 
 ### Installing it
 
-```R
- # for the most up-to-date GitHub version
- library(devtools)
- devtools::install_github("gesiscss/WhatsR")
- # from CRAN
- install.packages("WhatsR")
+```r
+# Install the published version from CRAN
+install.packages("WhatsR")
 ```
+
+See [Setup](guides/setup.md) for the development version.
 
 ## How to Use
 

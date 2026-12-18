@@ -20,6 +20,40 @@ test_that("German Android AM/PM chats retain chronological timestamps after pars
   expect_false(is.unsorted(parsed$DateTime))
 })
 
+test_that("generated local timestamps survive daylight saving transitions", {
+  path <- tempfile(fileext = ".txt")
+  on.exit(unlink(path))
+  generate <- function(start, end, os, ...) {
+    set.seed(49)
+    create_chatlog(os = os, startdate = start, enddate = end, path = NA, ...)
+  }
+  check_day <- function(messages, date, zone) {
+    writeLines(enc2utf8(messages), path, useBytes = TRUE)
+    times <- parse_chat(path, tz = zone, date_order = "dmy")$DateTime
+    expect_length(times, 250L)
+    expect_false(anyNA(times))
+    expect_false(is.unsorted(times))
+    expect_true(all(format(times, "%d.%m.%Y", tz = zone) == date))
+    format(times, "%H", tz = zone)
+  }
+
+  for (os in c("android", "ios")) {
+    spring <- generate("29.03.2026", "30.03.2026", os)
+    hours <- check_day(spring, "29.03.2026", "Europe/Berlin")
+    expect_false("02" %in% hours)
+    expect_true(all(c("01", "03") %in% hours))
+
+    utc <- generate("29.03.2026", "30.03.2026", os, tz = "UTC")
+    expect_true("02" %in% check_day(utc, "29.03.2026", "UTC"))
+
+    fall <- generate("25.10.2026", "26.10.2026", os, tz = "Europe/Berlin")
+    expect_true("02" %in% check_day(fall, "25.10.2026", "Europe/Berlin"))
+  }
+  group <- generate("08.03.2026", "09.03.2026", "android", tz = "America/New_York",
+                    time_format = "ampm", chat_type = "group")
+  expect_false("02" %in% check_day(group, "08.03.2026", "America/New_York"))
+})
+
 test_that("short chats retain system-message coverage for each OS and language", {
   path <- tempfile(fileext = ".txt")
   on.exit(unlink(path))
@@ -70,6 +104,7 @@ test_that("generator rejects invalid counts and options before allocating rows",
     list(language = c("german", "english"), expected = "language"),
     list(os = "windows", expected = "os"),
     list(time_format = "12h", expected = "time_format"),
+    list(tz = "Unknown/Zone", expected = "tz"),
     list(startdate = "31.02.2024", expected = "startdate"),
     list(enddate = "30.01.2024 trailing text", expected = "enddate"),
     list(startdate = "01.01.2024", enddate = "31.12.2023", expected = "startdate.*before"),
@@ -79,6 +114,17 @@ test_that("generator rejects invalid counts and options before allocating rows",
                  invalid$expected)
   }
   expect_error(create_chatlog(path = tempfile()), "'path' must be an existing directory")
+})
+
+test_that("create_chatlog refuses to overwrite an existing export", {
+  folder <- tempfile()
+  dir.create(folder)
+  on.exit(unlink(folder, recursive = TRUE))
+  target <- file.path(folder, "study.txt")
+  writeLines("Original contents", target)
+
+  expect_error(create_chatlog(path = folder, chatname = "study"), "study[.]txt.*already exists")
+  expect_identical(readLines(target), "Original contents")
 })
 
 test_that("feature allocations match their counts and keep every requested chatter", {
@@ -150,11 +196,11 @@ test_that("the diverse names and URLs can all occur in generated exports", {
                                 parsed$URL, parsed$URL_anon), use.names = FALSE)
       unique(occurrences)
     }
-    expect_identical(domain_of("https://www.r-project.org:443/"), "www.r-project.org", info = os)
-    expect_identical(domain_of("https://ja.wikipedia.org/wiki/\u6771\u4eac"), "ja.wikipedia.org",
+    expect_identical(domain_of("https://www.r-project.org:443/"), "r-project.org", info = os)
+    expect_identical(domain_of("https://ja.wikipedia.org/wiki/\u6771\u4eac"), "wikipedia.org",
                      info = os)
     history <- "https://en.wikipedia.org/w/index.php?title=WhatsApp&action=history"
-    expect_identical(domain_of(history), "en.wikipedia.org", info = os)
+    expect_identical(domain_of(history), "wikipedia.org", info = os)
   }
 })
 
@@ -167,11 +213,12 @@ test_that("multilingual and formatting examples survive feature and consent allo
 
   for (os in c("android", "ios")) {
     for (chat_type in list(NULL, "group")) {
+      chatname <- paste(os, if (is.null(chat_type)) "individual" else chat_type, sep = "-")
       set.seed(619L)
       create_chatlog(os = os, language = "english", chat_type = chat_type,
                      n_chatters = 3L, consent = consent, n_consent = 3L,
-                     path = folder, chatname = "examples")
-      chat <- parse_chat(file.path(folder, "examples.txt"), anonymize = FALSE,
+                     path = folder, chatname = chatname)
+      chat <- parse_chat(file.path(folder, paste0(chatname, ".txt")), anonymize = FALSE,
                          language = "english", date_order = "mdy", rpnl = "\n")
       expect_equal(nrow(chat), 250L)
       for (i in seq_len(nrow(examples))) {

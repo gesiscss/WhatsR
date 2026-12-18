@@ -1,6 +1,6 @@
 test_that("Android ZIPs preserve the multiline message and both timer perspectives", {
   root <- Sys.getenv("WHATSR_ANDROID_CORPUS")
-  skip_if(!nzchar(root), "External Android corpus not configured")
+  if (!dir.exists(root)) stop("Set WHATSR_ANDROID_CORPUS to the Android export folder.")
   paths <- list.files(root, "^HT-AND-[0-9]+\\.zip$", full.names = TRUE, recursive = TRUE)
   expect_setequal(basename(paths), sprintf("HT-AND-%03d.zip", 1:328))
   for (path in paths) {

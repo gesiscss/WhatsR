@@ -27,7 +27,9 @@ Explore a parsed WhatsApp chat in Shiny
 The app includes summary statistics, configurable WhatsR plots,
   an adaptive activity history, chart previews, and a searchable message table.
   Date, sender, and WhatsApp System Messages filters apply across tabs. Each chart
-  has display controls for the shared selection.
+  has display controls for the shared selection. Plots and statistics treat
+  excluded senders as if they had never participated. This can change reply
+  times and who appears to have replied to whom.
   Word clouds, keyword dispersion and maps require raw data. Anonymized
   views retain timestamps and aggregate features. The app runs locally by
   default. The raw location view uses the optional leaflet package and loads map

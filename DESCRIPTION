@@ -1,15 +1,15 @@
 Package: WhatsR
 Type: Package
 Title: Parsing, Anonymizing and Visualizing Exported 'WhatsApp' Chat Logs
-Version: 1.1.0
+Version: 1.1.1
 Authors@R: person("Julian", "Kohne", email = "julian.kohne@gesis.org",
                   role = c("aut", "cre"))
-Description: Imports 'WhatsApp' chat logs and parses them into
-    a usable dataframe object. The parser works on chats exported 
-    from Android or iOS phones and on Linux, macOS and Windows. The parser has  multiple options for extracting smileys and emojis
-    from the messages, extracting URLs and domains from the messages, extracting names and types of sent 
-    media files from the messages, extracting timestamps from messages, extracting and anonymizing author 
-    names from messages. Can be used to create anonymized versions of data.
+Description: Imports individual and group 'WhatsApp' chats exported from
+    Android and iOS devices into R data frames. Parses localized timestamps,
+    system messages, mentions, links, media references and emoji. Supports
+    anonymization, time zone conversion, activity summaries, plots and
+    network analysis. Chats can be explored interactively in 'Shiny' or
+    exported as searchable HTML transcripts.
 License: GPL-3
 Depends: R (>= 4.3.0)
 Imports: stringi, qdapRegex, tokenizers, data.table, ggplot2 (>= 3.4.0), grid, stats, ggwordcloud, dplyr, ragg, checkmate, visNetwork, lubridate, methods, htmlwidgets, htmltools, jsonlite

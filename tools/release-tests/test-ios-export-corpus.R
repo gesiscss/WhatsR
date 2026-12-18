@@ -2,7 +2,7 @@
 # directory (the directory containing export-index.tsv).
 test_that("the indexed iPhone ZIPs reproduce the same conversation across settings", {
   root <- Sys.getenv("WHATSR_IOS_CORPUS")
-  skip_if(!nzchar(root), "External iPhone corpus not configured")
+  if (!dir.exists(root)) stop("Set WHATSR_IOS_CORPUS to the iPhone export folder.")
   index <- read.delim(file.path(root, "export-index.tsv"), stringsAsFactors = FALSE)
   archive <- file.path(root, index$archive)
   expect_true(all(file.exists(archive)))
@@ -37,16 +37,16 @@ test_that("the indexed iPhone ZIPs reproduce the same conversation across settin
     first_date <- stringi::stri_extract_first_regex(ascii_export_digits(headers[1L]), ios_date)
     fields <- as.integer(strsplit(first_date, "[./-]")[[1L]])
     order <- if (fields[1L] == 2026L) "ymd" else if (fields[1L] == 12L) "mdy" else "dmy"
-    d <- parse_chat(archive[i], anonymize = "add", date_order = order)
+    d <- parse_chat(archive[i], tz = "UTC", anonymize = "add", date_order = order)
     label <- index$archive[i]
     transcript <- utils::unzip(archive[i], files = "_chat.txt", exdir = extracted)
-    from_text <- parse_chat(transcript, anonymize = "add", date_order = order)
+    from_text <- parse_chat(transcript, tz = "UTC", anonymize = "add", date_order = order)
     attr(from_text, "parsedAt") <- attr(d, "parsedAt")
     expect_identical(from_text, d, info = label)
     expect_identical(attr(d, "detectedOS"), "ios", info = label)
     expect_equal(nrow(d), length(raw), info = label)
     warnings <- character()
-    auto <- withCallingHandlers(parse_chat(archive[i], anonymize = FALSE), warning = function(w) {
+    auto <- withCallingHandlers(parse_chat(archive[i], tz = "UTC", anonymize = FALSE), warning = function(w) {
       warnings <<- c(warnings, conditionMessage(w))
       invokeRestart("muffleWarning")
     })

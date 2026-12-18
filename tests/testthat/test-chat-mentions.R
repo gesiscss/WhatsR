@@ -38,7 +38,7 @@ test_that("unresolved names are retained only in the raw mention column", {
 
 test_that("mention networks count repeated tags and respect endpoint and time filters", {
   path <- test_path("fixtures", "chats", "mentions-android.txt")
-  chat <- parse_chat(path, anonymize = TRUE, date_order = "mdy")
+  chat <- parse_chat(path, anonymize = TRUE, date_order = "mdy", tz = "UTC")
   chat <- rbind(chat, chat[2L, ])
   mara <- as.character(chat$Sender[2L])
   alex <- as.character(chat$Sender[4L])

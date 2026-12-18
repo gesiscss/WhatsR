@@ -11,7 +11,7 @@
 #'   displayed using its available fields.
 #' @param background Optional path to a PNG wallpaper to embed in the HTML file.
 #' @param overwrite Allow an existing output file to be replaced.
-#' @param show_time_range Show the first and last exported timestamps in UTC
+#' @param show_time_range Show the first and last timestamps in the chat's time zone
 #'   beneath the title. Default is TRUE.
 #' @return The absolute path to the written HTML file, invisibly.
 #' @details The HTML file works offline. Search matches message text, sender
@@ -52,26 +52,24 @@ export_chat_html <- function(data, file, title = "Chat transcript", outgoing = N
 
   data <- data[order(data$DateTime, seq_len(nrow(data)), na.last = TRUE), , drop = FALSE]
   system <- is_chat_system_message(data)
-  private_view <- anonymize || !"Message" %in% names(data)
-  sender <- as.character(data$Sender)
-  message <- if (private_view) rep(NA_character_, nrow(data)) else as.character(data$Message)
-  if (private_view && "Message" %in% names(data)) {
-    sender_col <- intersect(c("Sender_anon", "Anonymous"), names(data))[1L]
-    if (is.na(sender_col)) {
+  include_text <- !anonymize && "Message" %in% names(data)
+  if (include_text) {
+    sender <- as.character(data$Sender)
+    message <- as.character(data$Message)
+    media <- data$Media
+    urls <- NULL
+    locations <- data$Location
+  } else {
+    anonymous <- anonymous_chat_columns(data)
+    if (is.null(anonymous)) {
       stop("For anonymized HTML, parse the chat with anonymize = TRUE or 'add'.", call. = FALSE)
     }
-    sender <- as.character(data[[sender_col]])
-    # Only the anonymized columns introduced by parse_chat() may supply metadata here.
-    media <- data$Media_anon
-    urls <- data$URL_anon
-    locations <- data$Location_anon
-  } else {
-    media <- data$Media
-    urls <- if (private_view) data$URL else NULL
-    locations <- data$Location
-  }
+    sender <- as.character(anonymous$Sender)
+    message <- rep(NA_character_, nrow(data))
+    media <- anonymous$Media
+    urls <- anonymous$URL
+    locations <- anonymous$Location
 
-  if (private_view) {
     # Combined exports can retain original information in WhatsApp System Messages.
     keep <- !system
     data <- data[keep, , drop = FALSE]
@@ -108,7 +106,7 @@ export_chat_html <- function(data, file, title = "Chat transcript", outgoing = N
       if (!is.null(locations) && any(!is.na(locations[[i]]))) "Location shared"
     )
     details <- details[!is.na(details) & nzchar(details)]
-    fallback <- if (!private_view && system[i] && !is.null(data$SystemMessage)) {
+    fallback <- if (include_text && system[i] && !is.null(data$SystemMessage)) {
       as.character(data$SystemMessage[i])
     } else NA_character_
     if (is.na(fallback) || !nzchar(fallback)) {
@@ -120,12 +118,13 @@ export_chat_html <- function(data, file, title = "Chat transcript", outgoing = N
     message[i] <- if (length(details)) paste(details, collapse = "\n") else fallback
   }
 
+  tz <- chat_time_zone(data)
   times <- as.POSIXct(data$DateTime)
-  day <- format(times, "%Y-%m-%d", tz = "UTC")
+  day <- format(times, "%Y-%m-%d", tz = tz)
   day[is.na(day)] <- ""
-  day_text <- format(times, "%d %B %Y", tz = "UTC")
+  day_text <- format(times, "%d %B %Y", tz = tz)
   day_text[is.na(day_text)] <- "Unknown date"
-  timestamp <- format(times, "%H:%M", tz = "UTC")
+  timestamp <- format(times, "%H:%M", tz = tz)
   timestamp[is.na(timestamp)] <- ""
   iso <- format(times, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
   iso[is.na(iso)] <- ""
@@ -162,9 +161,9 @@ export_chat_html <- function(data, file, title = "Chat transcript", outgoing = N
                     sep = " \u00b7 ")
   time_range <- ""
   if (show_time_range && any(!is.na(times))) {
-    bounds <- format(range(times, na.rm = TRUE), "%Y-%m-%d %H:%M", tz = "UTC")
+    bounds <- format(range(times, na.rm = TRUE), "%Y-%m-%d %H:%M", tz = tz)
     time_range <- paste0('<p class="time-range">', paste(unique(bounds), collapse = " \u2013 "),
-                         ' UTC</p>')
+                         ' ', escape(tz), '</p>')
   }
 
   page <- c(

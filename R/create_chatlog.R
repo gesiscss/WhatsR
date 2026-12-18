@@ -18,8 +18,8 @@
 #' @param media_excluded Whether media files were excluded in simulated export or not. Default is TRUE.
 #' @param n_sdp Number of user messages with a self-deleting photo indicator.
 #' @param n_deleted Number of additional deleted-message notices.
-#' @param startdate Earliest possible date for messages. Format is 'dd.mm.yyyy'. Timestamps for messages are created automatically between startdate and enddate. Input is interpreted as UTC
-#' @param enddate Latest possible date for messages. Format is 'dd.mm.yyyy'. Timestamps for messages are created automatically between startdate and enddate. Input is interpreted as UTC
+#' @param startdate First local date to include, in 'dd.mm.yyyy' format.
+#' @param enddate First local date to exclude, in 'dd.mm.yyyy' format.
 #' @param language Export language. Use a locale tag such as "fr-FR" or "ja-JP", or a
 #'   recorded system language name, for fixtures based on real Android or
 #'   iPhone exports. "english" and "german" select the en-US and de-DE profiles.
@@ -28,7 +28,8 @@
 #'   phone clock settings.
 #' @param os Parameter for the operating system setting of the exporting phone. Influences the structure of timestamps and WhatsApp System Messages.
 #' @param path Existing directory in which to save the export, or NA to return it without writing a file. Defaults to getwd().
-#' @param chatname Name for the created .txt file.
+#' @param chatname File name without the .txt extension. If the file already
+#'   exists in \code{path}, the function stops and leaves the file unchanged.
 #' @param consent Optional single-line consent message. Pass the same text to
 #'   \code{parse_chat(consent = ...)} to exercise consent filtering. Default is
 #'   \code{NA}, which leaves consent messages out of the generated chat.
@@ -44,6 +45,9 @@
 #'   observed for the requested platform and locale. NULL uses the one-to-one
 #'   notice templates. Group examples use the
 #'   exporting phone's point of view and default to three chatters.
+#' @param tz Time zone of the simulated phone, from \code{OlsonNames()}.
+#'   Defaults to \code{"Europe/Berlin"}. Use the same zone in \code{parse_chat()}.
+#'   Generated timestamps skip local times that do not exist when clocks advance.
 #' @export
 #' @importFrom checkmate assert_choice assert_flag assert_int assert_string
 #' @importFrom stats rlnorm rnorm
@@ -78,7 +82,8 @@ create_chatlog <- function(n_messages = 250,
                            consent = NA,
                            n_consent = 1,
                            date_format = NULL,
-                           chat_type = NULL) {
+                           chat_type = NULL,
+                           tz = "Europe/Berlin") {
 
   if (identical(chat_type, "group") && missing(n_chatters)) n_chatters <- 3L
   assert_int(n_messages, lower = 50, upper = 40000, tol = 0)
@@ -96,6 +101,7 @@ create_chatlog <- function(n_messages = 250,
   assert_string(language, min.chars = 1)
   assert_choice(time_format, c("24h", "ampm"))
   assert_choice(os, c("android", "ios"))
+  assert_choice(tz, OlsonNames())
   if (!is.null(chat_type)) assert_choice(chat_type, "group")
   group <- identical(chat_type, "group")
   if (group && n_chatters < 3L) stop("Group fixtures require at least three chatters.", call. = FALSE)
@@ -126,7 +132,11 @@ create_chatlog <- function(n_messages = 250,
     if (is.character(value) && length(value) == 1L && !is.na(value) &&
         grepl("^[0-9]{1,2}\\.[0-9]{1,2}\\.[0-9]{4}$", value)) {
       date <- as.Date(value, format = "%d.%m.%Y")
-      if (!is.na(date)) return(as.POSIXct(date, tz = "UTC"))
+      if (!is.na(date)) {
+        # If midnight is skipped, start at the first valid instant of the day.
+        return(lubridate::force_tz(as.POSIXct(date, tz = "UTC"), tz,
+                                   roll_dst = c("boundary", "pre")))
+      }
     }
     stop(sprintf("'%s' must be a valid date in dd.mm.yyyy format.", argument), call. = FALSE)
   }
@@ -137,11 +147,15 @@ create_chatlog <- function(n_messages = 250,
 
   if (!identical(path, NA)) assert_string(path, na.ok = TRUE, min.chars = 1)
   assert_string(chatname, min.chars = 1)
-  if (!is.na(path) && !dir.exists(path)) {
-    stop("'path' must be an existing directory or NA.", call. = FALSE)
-  }
-  if (!is.na(path) && !dir.exists(dirname(file.path(path, paste0(chatname, ".txt"))))) {
-    stop("'chatname' points to a directory that does not exist within the output path.", call. = FALSE)
+  if (!is.na(path)) {
+    if (!dir.exists(path)) stop("'path' must be an existing directory or NA.", call. = FALSE)
+    output_file <- file.path(path, paste0(chatname, ".txt"))
+    if (!dir.exists(dirname(output_file))) {
+      stop("'chatname' points to a directory that does not exist within the output path.", call. = FALSE)
+    }
+    if (file.exists(output_file)) {
+      stop("File '", output_file, "' already exists. Choose a different 'chatname' or 'path'.", call. = FALSE)
+    }
   }
 
   system_templates <- if (group) profile_pairs(profile$ObservedGroupSystem) else profile$system
@@ -216,7 +230,10 @@ create_chatlog <- function(n_messages = 250,
   #### Creating Timestamps ####
 
   duration <- as.numeric(difftime(eDate, sDate, units = "secs"))
-  ts <- sDate + sort(runif(n_messages, 0, duration))
+  instants <- sDate + runif(n_messages, 0, duration)
+  # The formatters use UTC as a neutral clock. Preserve local clock readings
+  # and sort them because the export cannot distinguish a repeated hour.
+  ts <- sort(lubridate::force_tz(instants, "UTC"))
 
   #### Formatting Timestamps ####
 
@@ -506,7 +523,8 @@ create_chatlog <- function(n_messages = 250,
 
   # write simulated chat log to file
   if (!is.na(path)) {
-    con <- file(file.path(path, paste0(chatname, ".txt")), open = "wb")
+    # Create exclusively in case another process wrote the file during generation.
+    con <- file(output_file, open = "wxb")
     on.exit(close(con), add = TRUE)
     writeLines(enc2utf8(Messages), con, sep = if (os == "ios") "\r\n" else "\n", useBytes = TRUE)
   }

@@ -37,6 +37,23 @@ test_that("message redesign retains pie, cumsum and sparse heatmap data", {
   expect_equal(heat$scales$get_scales("x")$breaks, seq(0, 22, by = 2))
 })
 
+test_that("message counts omit unused sender levels after sender and date filters", {
+  chat <- data.frame(
+    Sender = factor(c("Person_1", "Person_1", "Person_2")),
+    DateTime = as.POSIXct(c("2024-01-01 12:00", "2024-01-01 12:01", "2024-01-02 13:00"), tz = "UTC")
+  )
+
+  for (kind in c("bar", "pie", "cumsum")) {
+    by_sender <- plot_messages(chat, plot = kind, names = "Person_1", return_data = TRUE)
+    expect_identical(as.character(by_sender$Var1), "Person_1")
+    expect_equal(by_sender$Freq, 2)
+
+    by_date <- plot_messages(chat, plot = kind, starttime = "2024-01-02", return_data = TRUE)
+    expect_identical(as.character(by_date$Var1), "Person_2")
+    expect_equal(by_date$Freq, 1)
+  }
+})
+
 test_that("sender colors stay stable when only some names are displayed", {
   chat <- data.frame(
     Sender = c("Alice", "Bob", "Carol"),

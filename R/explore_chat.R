@@ -9,7 +9,9 @@
 #' @details The app includes summary statistics, configurable WhatsR plots,
 #'   an adaptive activity history, chart previews, and a searchable message table.
 #'   Date, sender, and WhatsApp System Messages filters apply across tabs. Each chart
-#'   has display controls for the shared selection.
+#'   has display controls for the shared selection. Plots and statistics treat
+#'   excluded senders as if they had never participated. This can change reply
+#'   times and who appears to have replied to whom.
 #'   Word clouds, keyword dispersion and maps require raw data. Anonymized
 #'   views retain timestamps and aggregate features. The app runs locally by
 #'   default. The raw location view uses the optional leaflet package and loads map
@@ -22,11 +24,13 @@ explore_chat <- function(data, view = c("auto", "anonymous", "raw"), launch = TR
   view <- match.arg(view)
   checkmate::assert_flag(launch)
   required <- c("DateTime", "Sender", "TokCount", "Emoji", "Smilies", "URL", "Media", "Location")
-  if (!is.data.frame(data) || !all(required %in% names(data)) ||
-      !inherits(data$DateTime, "POSIXct")) {
-    stop("'data' must be a data frame returned by parse_chat().", call. = FALSE)
-  }
+  require_chat_columns(data, required)
+  if (!inherits(data$DateTime, "POSIXct")) stop("DateTime must contain POSIXct timestamps.", call. = FALSE)
   views <- chat_explorer_views(data)
+  if (view == "auto" && identical(views, "raw") &&
+      (!"Message" %in% names(data) || "Sender_anon" %in% names(data))) {
+    stop('Anonymous view unavailable. Use view = "raw" to display the original columns.', call. = FALSE)
+  }
   if (view == "auto") view <- views[1L]
   if (!view %in% views) stop("The requested view is unavailable in this parsed chat.", call. = FALSE)
   if (!requireNamespace("shiny", quietly = TRUE)) {
@@ -34,20 +38,22 @@ explore_chat <- function(data, view = c("auto", "anonymous", "raw"), launch = TR
   }
 
   days <- chat_explorer_days(data)
-  ui <- chat_explorer_ui(days, views, view)
+  ui <- chat_explorer_ui(days, views, view, chat_time_zone(data))
   app <- shiny::shinyApp(ui, chat_explorer_server(data, view))
   if (!launch) return(app)
   invisible(shiny::runApp(app, host = "127.0.0.1", launch.browser = TRUE))
 }
 
 chat_explorer_views <- function(data) {
-  raw <- "Message" %in% names(data)
-  combined <- raw && all(paste0(c("Sender", "URL", "Media", "Location"), "_anon") %in% names(data))
-  if (combined) c("anonymous", "raw") else if (raw) "raw" else "anonymous"
+  anonymous <- anonymous_chat_columns(data)
+  if (is.null(anonymous) || any(vapply(anonymous[c("URL", "Media", "Location")], is.null, logical(1)))) {
+    return("raw")
+  }
+  if ("Sender_anon" %in% names(data)) c("anonymous", "raw") else "anonymous"
 }
 
 chat_explorer_days <- function(data) {
-  valid_days <- as.Date(data$DateTime[!is.na(data$DateTime)], tz = "UTC")
+  valid_days <- as.Date(data$DateTime[!is.na(data$DateTime)], tz = chat_time_zone(data))
   if (length(valid_days)) range(valid_days) else rep(Sys.Date(), 2L)
 }
 
@@ -62,11 +68,11 @@ chat_explorer_view <- function(data, view) {
     columns <- c(columns, "Sender_anon", "Message", "SystemMessage", "Flat", "TokVec")
   } else {
     system <- is_chat_system_message(data)
-    if ("Sender_anon" %in% names(data)) {
-      for (field in c("Sender", "URL", "Media", "Location", "Mentions")) {
-        data[[field]] <- data[[paste0(field, "_anon")]]
-      }
+    anonymous <- anonymous_chat_columns(data)
+    if (is.null(anonymous)) {
+      stop("The anonymous view is unavailable in this parsed chat.", call. = FALSE)
     }
+    for (field in names(anonymous)) data[[field]] <- anonymous[[field]]
     data$Sender <- as.character(data$Sender)
     data$Sender[system] <- "WhatsApp System Message"
     data$URL <- I(lapply(data$URL, anonymize_url_domains))
@@ -75,7 +81,7 @@ chat_explorer_view <- function(data, view) {
   data[, intersect(columns, names(data)), drop = FALSE]
 }
 
-chat_explorer_ui <- function(days, views, view) {
+chat_explorer_ui <- function(days, views, view, tz) {
   t <- shiny::tags
   folder <- system.file("shiny", package = "WhatsR", mustWork = TRUE)
   logo <- file.path(folder, "WhatsR_sticker.png")
@@ -106,7 +112,7 @@ chat_explorer_ui <- function(days, views, view) {
               shiny::textOutput("filter_label", inline = TRUE),
               shiny::actionButton("reset_filters", "Reset filters")),
             t$div(class = "filter-fields",
-              shiny::dateRangeInput("days", "Date range (UTC)", start = days[1L], end = days[2L],
+              shiny::dateRangeInput("days", paste0("Date range (", tz, ")"), start = days[1L], end = days[2L],
                                     min = days[1L], max = days[2L], separator = "to"),
               shiny::selectizeInput("senders", "Senders", choices = NULL, multiple = TRUE,
                 options = list(placeholder = "All senders")),
@@ -144,6 +150,8 @@ chat_explorer_ui <- function(days, views, view) {
 }
 
 chat_explorer_server <- function(data, initial_view) {
+  tz <- chat_time_zone(data)
+  data <- chat_display_times(data, tz)
   plots <- chat_explorer_plots()
   views <- chat_explorer_views(data)
   days <- chat_explorer_days(data)
@@ -208,7 +216,7 @@ chat_explorer_server <- function(data, initial_view) {
     selected <- shiny::reactive({
       d <- displayed()
       period <- current_days()
-      dates <- as.Date(d$DateTime, tz = "UTC")
+      dates <- as.Date(d$DateTime, tz = tz)
       keep <- !is.na(dates) & dates >= period[1L] & dates <= period[2L]
       if (length(senders())) keep <- keep & d$Sender %in% senders()
       if (isTRUE(input$hide_system)) keep <- keep & !is_chat_system_message(d)
@@ -252,7 +260,7 @@ chat_explorer_server <- function(data, initial_view) {
     output$scope <- shiny::renderText({
       period <- paste(format(current_days(), "%d %b %Y"), collapse = " \u2013 ")
       paste0(chat_explorer_number(nrow(selected())), " of ", chat_explorer_number(nrow(data)),
-             " messages \u00b7 ", period, " UTC")
+             " messages \u00b7 ", period, " ", tz)
     })
     output$filter_label <- shiny::renderText({
       count <- sum(any(current_days() != days), length(senders()) > 0L, isTRUE(input$hide_system))
@@ -270,18 +278,18 @@ chat_explorer_server <- function(data, initial_view) {
     })
 
     chat_explorer_plot_outputs(input, output, session, selected, displayed, view, active, plots)
-    chat_explorer_table_outputs(input, output, selected)
+    chat_explorer_table_outputs(input, output, selected, tz)
   }
 }
 
-chat_explorer_table_outputs <- function(input, output, selected) {
+chat_explorer_table_outputs <- function(input, output, selected, tz) {
   # Only formatted display fields participate in search and sorting.
   display_fields <- shiny::reactive({
     d <- selected()
     columns <- c("DisplayOrder", "DateTime", "Sender", "Message", "SystemMessage",
                  "TokCount", "Emoji", "Smilies", "URL", "Media", "Location", "Mentions")
     shown <- d[, intersect(columns, names(d)), drop = FALSE]
-    shown$DateTime <- format(shown$DateTime, "%Y-%m-%d %H:%M:%S", tz = "UTC")
+    shown$DateTime <- format(shown$DateTime, "%Y-%m-%d %H:%M:%S", tz = tz)
     if (!identical(input$columns, "All fields")) {
       if ("Message" %in% names(shown)) {
         if ("SystemMessage" %in% names(shown)) {
@@ -313,7 +321,7 @@ chat_explorer_table_outputs <- function(input, output, selected) {
     sort_by <- if (identical(input$table_order, "Sender")) order(shown$Sender, shown$DateTime) else
       order(shown$DateTime, decreasing = identical(input$table_order, "Newest first"))
     shown <- shown[sort_by, , drop = FALSE]
-    labels <- c(DisplayOrder = "Message #", DateTime = "Time (UTC)", SystemMessage = "WhatsApp System Message",
+    labels <- c(DisplayOrder = "Message #", DateTime = paste0("Time (", tz, ")"), SystemMessage = "WhatsApp System Message",
                 TokCount = "Tokens", Smilies = "Smileys")
     relabel <- intersect(names(labels), names(shown))
     names(shown)[match(relabel, names(shown))] <- labels[relabel]

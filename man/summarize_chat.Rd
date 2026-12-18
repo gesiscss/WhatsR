@@ -4,12 +4,18 @@
 \alias{summarize_chat}
 \title{Basic 'WhatsApp' chat log Statistics}
 \usage{
-summarize_chat(data, exclude_sm = FALSE)
+summarize_chat(data, exclude_sm = FALSE, tz = NULL)
 }
 \arguments{
-\item{data}{A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}}.}
+\item{data}{A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}}.
+If you filtered the chat with \code{\link{tailor_chat}}, the summary
+treats excluded senders as if they had never participated.}
 
 \item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.}
+
+\item{tz}{Time zone for this call, including any date filters. By default
+  use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+  then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.}
 }
 \value{
 A list of class \code{whatsr_chat_summary}, with a compact console

@@ -192,6 +192,28 @@ test_that("creating chatlogs: English, ios, ampm", {
 
 #### Testing parsing of chats with default options  ####
 
+# Only the English fixtures recorded "auto". Their iOS matches are all
+# English, while the Android layouts also match other languages.
+update_chat_fixture <- function(test) {
+  if (identical(attr(test, "language"), "auto")) {
+    attr(test, "language") <- if (attr(test, "detectedOS") == "ios") "en" else NA_character_
+  }
+  # The old fixtures kept the maps subdomain in anonymized links.
+  test$URL_anon <- I(lapply(test$URL_anon, function(urls) {
+    urls[urls == "maps.google.com"] <- "google.com"
+    urls
+  }))
+  test
+}
+
+# These fixtures predate the tz argument and stored the exported clock in UTC.
+berlin_fixture <- function(test) {
+  attr(test, "parsedAt") <- NULL
+  attr(test, "tz") <- "Europe/Berlin"
+  test$DateTime <- as.POSIXct(format(test$DateTime, tz = "UTC"), tz = "Europe/Berlin")
+  update_chat_fixture(test)
+}
+
 ## 24h
 test_that("Parsing Chatlogs: German, Android, 24h; default", {
 
@@ -201,7 +223,7 @@ test_that("Parsing Chatlogs: German, Android, 24h; default", {
 
   # load and check file
   test <- readRDS(test_path("fixtures", "expected", "parsing", "GermanAndroid24H_default.rds"))
-  attr(test, "parsedAt") <- NULL
+  test <- berlin_fixture(test)
 
   testfile <- hush(parse_chat(test_path("fixtures", "chats", "germanandroid24h.txt")))
   attr(testfile, "parsedAt") <- NULL
@@ -219,7 +241,7 @@ test_that("Parsing Chatlogs: German, Ios, 24h; default", {
 
   # load and check file
   test <- readRDS(test_path("fixtures", "expected", "parsing", "GermanIos24H_default.rds"))
-  attr(test, "parsedAt") <- NULL
+  test <- berlin_fixture(test)
 
   testfile <- hush(parse_chat(test_path("fixtures", "chats", "germanios24h.txt")))
   attr(testfile, "parsedAt") <- NULL
@@ -236,7 +258,7 @@ test_that("Parsing Chatlogs: English, Android, 24h; default", {
 
   # load and check file
   test <- readRDS(test_path("fixtures", "expected", "parsing", "EnglishAndroid24H_default.rds"))
-  attr(test, "parsedAt") <- NULL
+  test <- berlin_fixture(test)
 
   testfile <- hush(parse_chat(test_path("fixtures", "chats", "englishandroid24h.txt")))
   attr(testfile, "parsedAt") <- NULL
@@ -253,7 +275,7 @@ test_that("Parsing Chatlogs: English, ios, 24h; default", {
 
   # load and check file
   test <- readRDS(test_path("fixtures", "expected", "parsing", "EnglishIos24H_default.rds"))
-  attr(test, "parsedAt") <- NULL
+  test <- berlin_fixture(test)
 
   testfile <- hush(parse_chat(test_path("fixtures", "chats", "englishios24h.txt")))
   attr(testfile, "parsedAt") <- NULL
@@ -275,7 +297,7 @@ test_that("Parsing Chatlogs: German, Android, ampm; default", {
 
   # load and check file
   test <- readRDS(test_path("fixtures", "expected", "parsing", "GermanAndroidAMPM_default.rds"))
-  attr(test, "parsedAt") <- NULL
+  test <- berlin_fixture(test)
 
   testfile <- hush(parse_chat(test_path("fixtures", "chats", "germanandroidampm.txt")))
   attr(testfile, "parsedAt") <- NULL
@@ -292,7 +314,7 @@ test_that("Parsing Chatlogs: German, Ios, ampm; default", {
 
   # load and check file
   test <- readRDS(test_path("fixtures", "expected", "parsing", "GermanIosAMPM_default.rds"))
-  attr(test, "parsedAt") <- NULL
+  test <- berlin_fixture(test)
 
   testfile <- hush(parse_chat(test_path("fixtures", "chats", "germaniosampm.txt")))
   attr(testfile, "parsedAt") <- NULL
@@ -309,7 +331,7 @@ test_that("Parsing Chatlogs: English, Android, ampm; default", {
 
   # load and check file
   test <- readRDS(test_path("fixtures", "expected", "parsing", "EnglishAndroidAMPM_default.rds"))
-  attr(test, "parsedAt") <- NULL
+  test <- berlin_fixture(test)
 
   testfile <- hush(parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt")))
   attr(testfile, "parsedAt") <- NULL
@@ -326,7 +348,7 @@ test_that("Parsing Chatlogs: English, Ios, ampm; default", {
 
   # load and check file
   test <- readRDS(test_path("fixtures", "expected", "parsing", "EnglishIosAMPM_default.rds"))
-  attr(test, "parsedAt") <- NULL
+  test <- berlin_fixture(test)
 
   testfile <- hush(parse_chat(test_path("fixtures", "chats", "englishiosampm.txt")))
   attr(testfile, "parsedAt") <- NULL
@@ -341,7 +363,7 @@ test_that("Parsing Chatlogs: English, Ios, ampm; default", {
 test_that("Chat summary function", {
 
   # Import data
-  data <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishandroidampm.txt"), tz = "UTC")
 
   test1 <- hush(summarize_chat(data, exclude_sm = FALSE))
   test2 <- hush(summarize_chat(data, exclude_sm = TRUE))
@@ -851,7 +873,7 @@ test_that("Anoynmization & Consent", {
 
 test_that("tailoring function", {
 
-  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), anonymize = "add")
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC", anonymize = "add")
   attr(data, "parsedAt") <- NULL
 
   tailored_data1 <- tailor_chat(data,
@@ -865,12 +887,13 @@ test_that("tailoring function", {
   # saveRDS(tailored_data1,"TailoredData1.rds",version = 2)
 
   test <- readRDS(test_path("fixtures", "expected", "summaries", "TailoredData1.rds"))
-  expect_identical(tailored_data1, test)
+  attr(test, "tz") <- "UTC"
+  expect_identical(tailored_data1, update_chat_fixture(test))
 
   tailored_data2 <- tailor_chat(data,
     names = "Dave",
-    starttime = "2018-01-29 12:24:03",
-    endtime = "2018-01-30 00:13:03",
+    starttime = "2018-01-29 12:24",
+    endtime = "2018-01-30 00:13",
     exclude_sm = TRUE
   )
 
@@ -878,12 +901,13 @@ test_that("tailoring function", {
   # saveRDS(tailored_data2,"TailoredData2.rds",version = 2)
 
   test <- readRDS(test_path("fixtures", "expected", "summaries", "TailoredData2.rds"))
-  expect_identical(tailored_data2, test)
+  attr(test, "tz") <- "UTC"
+  expect_identical(tailored_data2, update_chat_fixture(test))
 
   tailored_data3 <- tailor_chat(data,
     names = "Dave",
-    starttime = "2018-01-29 12:24:03",
-    endtime = "2018-01-29 23:33:03",
+    starttime = "2018-01-29 12:24",
+    endtime = "2018-01-29 23:33",
     exclude_sm = TRUE
   )
 
@@ -891,12 +915,13 @@ test_that("tailoring function", {
   # saveRDS(tailored_data3,"TailoredData3.rds",version = 2)
 
   test <- readRDS(test_path("fixtures", "expected", "summaries", "TailoredData3.rds"))
-  expect_identical(tailored_data3, test)
+  attr(test, "tz") <- "UTC"
+  expect_identical(tailored_data3, update_chat_fixture(test))
 
   tailored_data4 <- tailor_chat(data,
     names = "all",
-    starttime = "2018-01-29 12:24:03",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    starttime = "2018-01-29 12:24",
+    endtime = "2018-01-31",
     exclude_sm = TRUE
   )
 
@@ -904,7 +929,8 @@ test_that("tailoring function", {
   # saveRDS(tailored_data4,"TailoredData4.rds",version = 2)
 
   test <- readRDS(test_path("fixtures", "expected", "summaries", "TailoredData4.rds"))
-  expect_identical(tailored_data4, test)
+  attr(test, "tz") <- "UTC"
+  expect_identical(tailored_data4, update_chat_fixture(test))
 })
 
 
@@ -916,7 +942,7 @@ test_that("tailoring function", {
 # See: https://github.com/REditorSupport/vscode-R/issues/293
 test_that("Plotting Emoji", {
   with_emoji_device({
-    data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
+    data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC")
 
     test_emoji1 <- plot_emoji(data,
                               names = "all",
@@ -990,12 +1016,12 @@ test_that("Plotting Emoji", {
 
 test_that("Plotting Links", {
 
-  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC")
 
   test_links1 <- plot_links(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     use_domains = TRUE,
     exclude_long = 50,
     min_occur = 1,
@@ -1015,7 +1041,7 @@ test_that("Plotting Links", {
   test_links2 <- plot_links(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     use_domains = TRUE,
     exclude_long = 50,
     min_occur = 1,
@@ -1034,7 +1060,7 @@ test_that("Plotting Links", {
   test_links3 <- plot_links(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     use_domains = FALSE,
     exclude_long = 50,
     min_occur = 1,
@@ -1055,7 +1081,7 @@ test_that("Plotting Links", {
   test_links4 <- plot_links(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     use_domains = TRUE,
     exclude_long = 50,
     min_occur = 1,
@@ -1076,12 +1102,12 @@ test_that("Plotting Links", {
 
 test_that("Plotting Media", {
 
-  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC")
 
   test_media1 <- plot_media(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     use_filetype = TRUE,
     min_occur = 1,
     return_data = TRUE,
@@ -1099,7 +1125,7 @@ test_that("Plotting Media", {
   test_media2 <- plot_media(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     use_filetype = TRUE,
     min_occur = 1,
     return_data = TRUE,
@@ -1115,7 +1141,7 @@ test_that("Plotting Media", {
   test_media3 <- plot_media(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     use_filetype = TRUE,
     min_occur = 1,
     return_data = TRUE,
@@ -1133,7 +1159,7 @@ test_that("Plotting Media", {
   test_media4 <- plot_media(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     use_filetype = TRUE,
     min_occur = 1,
     return_data = TRUE,
@@ -1151,7 +1177,7 @@ test_that("Plotting Media", {
 
  test_that("Plotting Location", {
 
-   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
+   data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC")
 
    test_location1  <- plot_locations(data,
                                      return_data = TRUE,
@@ -1223,12 +1249,12 @@ test_that("Plotting Media", {
 
 test_that("Plotting Messages", {
 
-  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC")
 
   test_messages1 <- plot_messages(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     plot = "bar",
     return_data = TRUE,
     exclude_sm = TRUE
@@ -1244,7 +1270,7 @@ test_that("Plotting Messages", {
   test_messages2 <- plot_messages(data,
     names = c("Carol", "Dave"),
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     plot = "bar",
     return_data = TRUE,
     exclude_sm = TRUE
@@ -1258,8 +1284,8 @@ test_that("Plotting Messages", {
 
   test_messages3 <- plot_messages(data,
     names = "all",
-    starttime = "2018-01-30 00:11:20",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    starttime = "2018-01-30 00:11",
+    endtime = "2018-01-31",
     plot = "pie",
     return_data = TRUE,
     exclude_sm = TRUE
@@ -1274,7 +1300,7 @@ test_that("Plotting Messages", {
   test_messages4 <- plot_messages(data,
     names = c("Alice", "Bob"),
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     plot = "pie",
     return_data = TRUE,
     exclude_sm = TRUE
@@ -1291,12 +1317,12 @@ test_that("Plotting Messages", {
 
 test_that("Plotting Replytimes", {
 
-  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC")
 
   test_replytimes1 <- plot_replytimes(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     return_data = TRUE,
     aggregate_sessions = TRUE,
     plot = "box",
@@ -1314,7 +1340,7 @@ test_that("Plotting Replytimes", {
   test_replytimes2 <- plot_replytimes(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     return_data = TRUE,
     aggregate_sessions = TRUE,
     plot = "box",
@@ -1332,7 +1358,7 @@ test_that("Plotting Replytimes", {
   test_replytimes3 <- plot_replytimes(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     return_data = TRUE,
     aggregate_sessions = TRUE,
     plot = "heatmap",
@@ -1353,8 +1379,8 @@ test_that("Plotting Replytimes", {
   expect_identical(test_replytimes3[["Median Reply time"]][!old_missing],
                    test[["Median Reply time"]][!old_missing])
   for (i in which(old_missing)) {
-    in_bucket <- weekdays(test_replytimes1$Endtime) == as.character(test$day[i]) &
-      as.POSIXlt(test_replytimes1$Endtime, tz = "UTC")$hour == test$hour[i]
+    in_bucket <- weekdays(test_replytimes1$Starttime) == as.character(test$day[i]) &
+      as.POSIXlt(test_replytimes1$Starttime, tz = "UTC")$hour == test$hour[i]
     expect_equal(test_replytimes3[["Median Reply time"]][i],
                  median(test_replytimes1$ReactionTime[in_bucket], na.rm = TRUE))
   }
@@ -1362,7 +1388,7 @@ test_that("Plotting Replytimes", {
   test_replytimes4 <- plot_replytimes(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     return_data = TRUE,
     aggregate_sessions = TRUE,
     plot = "heatmap",
@@ -1392,13 +1418,13 @@ test_that("Plotting Replytimes", {
 
 test_that("Plotting tokens", {
 
-  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC")
   attr(data, "parsedAt") <- NULL
 
   test_tokens1 <- plot_tokens(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     plot = "bar",
     exclude_sm = TRUE,
     return_data = TRUE
@@ -1413,7 +1439,7 @@ test_that("Plotting tokens", {
   test_tokens2 <- plot_tokens(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     plot = "cumsum",
     exclude_sm = TRUE,
     return_data = TRUE
@@ -1429,7 +1455,7 @@ test_that("Plotting tokens", {
   test_tokens3 <- plot_tokens(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     plot = "violin",
     exclude_sm = TRUE,
     return_data = TRUE
@@ -1445,7 +1471,7 @@ test_that("Plotting tokens", {
   test_tokens4 <- plot_tokens(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     plot = "box",
     exclude_sm = TRUE,
     return_data = TRUE
@@ -1460,12 +1486,12 @@ test_that("Plotting tokens", {
 
 test_that("Plotting tokens over time", {
 
-  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC")
 
   test_tot1 <- plot_tokens_over_time(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     plot = "alltime",
     return_data = TRUE,
     exclude_sm = TRUE
@@ -1481,7 +1507,7 @@ test_that("Plotting tokens over time", {
   test_tot2 <- plot_tokens_over_time(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     plot = "year",
     return_data = TRUE,
     exclude_sm = TRUE
@@ -1497,7 +1523,7 @@ test_that("Plotting tokens over time", {
   test_tot3 <- plot_tokens_over_time(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     plot = "day",
     return_data = TRUE,
     exclude_sm = TRUE
@@ -1513,7 +1539,7 @@ test_that("Plotting tokens over time", {
   test_tot4 <- plot_tokens_over_time(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     plot = "heatmap",
     return_data = TRUE,
     exclude_sm = TRUE
@@ -1529,12 +1555,12 @@ test_that("Plotting tokens over time", {
 
 test_that("Plotting Smilies", {
 
-  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC")
 
   test_smilies1 <- plot_smilies(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     min_occur = 1,
     return_data = TRUE,
     smilie_vec = "all",
@@ -1552,7 +1578,7 @@ test_that("Plotting Smilies", {
   test_smilies2 <- plot_smilies(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     min_occur = 1,
     return_data = TRUE,
     smilie_vec = "all",
@@ -1571,7 +1597,7 @@ test_that("Plotting Smilies", {
   # test_smilies3 <- plot_smilies(data,
   #   names = "all",
   #   starttime = "1960-01-01 00:00",
-  #   endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+  #   endtime = "2018-01-31",
   #   min_occur = 1,
   #   return_data = TRUE,
   #   smilie_vec = "all",
@@ -1587,7 +1613,7 @@ test_that("Plotting Smilies", {
   test_smilies4 <- plot_smilies(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     min_occur = 1,
     return_data = TRUE,
     smilie_vec = "all",
@@ -1605,13 +1631,13 @@ test_that("Plotting Smilies", {
 
 test_that("Plotting Wordcloud", {
 
-  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC")
 
 
   test_wc1 <- plot_wordcloud(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     remove_stops = TRUE,
     stop = "english",
     comparison = FALSE,
@@ -1632,7 +1658,7 @@ test_that("Plotting Wordcloud", {
   test_wc2 <- plot_wordcloud(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     remove_stops = FALSE,
     stop = "english",
     comparison = TRUE,
@@ -1651,7 +1677,7 @@ test_that("Plotting Wordcloud", {
   test_wc3 <- plot_wordcloud(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     remove_stops = TRUE,
     stop = "english",
     comparison = FALSE,
@@ -1671,7 +1697,7 @@ test_that("Plotting Wordcloud", {
    test_wc4 <- plot_wordcloud(data,
      names = "all",
      starttime = "1960-01-01 00:00",
-     endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+     endtime = "2018-01-31",
      remove_stops = FALSE,
      stop = "english",
      comparison = TRUE,
@@ -1691,12 +1717,12 @@ test_that("Plotting Wordcloud", {
 
 test_that("Plotting Network", {
 
-  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC")
 
   test_network1 <- plot_network(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     return_data = TRUE,
     collapse_sessions = FALSE,
     edgetype = "n",
@@ -1712,7 +1738,7 @@ test_that("Plotting Network", {
   test_network2 <- plot_network(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     return_data = TRUE,
     collapse_sessions = TRUE,
     edgetype = "TokCount",
@@ -1728,7 +1754,7 @@ test_that("Plotting Network", {
   test_network3 <- plot_network(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(Sys.time()),
+    endtime = "2018-01-31",
     return_data = TRUE,
     collapse_sessions = FALSE,
     edgetype = "EmojiCount",
@@ -1744,7 +1770,7 @@ test_that("Plotting Network", {
   test_network4 <- plot_network(data,
     names = "all",
     starttime = "1960-01-01 00:00",
-    endtime = as.character(as.POSIXct(Sys.time(), tz = "UTC")),
+    endtime = "2018-01-31",
     return_data = TRUE,
     collapse_sessions = TRUE,
     edgetype = "SmilieCount",
@@ -1760,7 +1786,7 @@ test_that("Plotting Network", {
 
 
 test_that("lexical dispersion returns the selected messages", {
-  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"))
+  data <- parse_chat(test_path("fixtures", "chats", "englishiosampm.txt"), tz = "UTC")
   messages <- data$Sender != "WhatsApp System Message"
 
   all_senders <- plot_lexical_dispersion(data, return_data = TRUE,

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">WhatsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -48,7 +48,8 @@
 <span>  aggregate_sessions <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  plot <span class="op">=</span> <span class="st">"box"</span>,</span>
 <span>  type <span class="op">=</span> <span class="st">"replytime"</span>,</span>
-<span>  exclude_sm <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  exclude_sm <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  tz <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -61,15 +62,18 @@
 
 
 <dt id="arg-names">names<a class="anchor" aria-label="anchor" href="#arg-names"></a></dt>
-<dd><p>A vector of author names that the plots will be restricted to.</p></dd>
+<dd><p>Senders to include. The default <code>"all"</code> includes everyone.
+WhatsR removes other senders before calculating reply times. If Alice,
+Bob and Carla post in that order, excluding Bob measures Carla's reply
+from Alice's message. Removing a sender can also merge message streaks.</p></dd>
 
 
 <dt id="arg-starttime">starttime<a class="anchor" aria-label="anchor" href="#arg-starttime"></a></dt>
-<dd><p>Datetime that is used as the minimum boundary for exclusion. Is parsed with <code><a href="https://rdrr.io/r/base/as.POSIXlt.html" class="external-link">as.POSIXct</a></code>. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.</p></dd>
+<dd><p>Inclusive start in the analysis time zone. Use <code>YYYY-MM-DD</code> (midnight) or <code>YYYY-MM-DD HH:MM</code>.</p></dd>
 
 
 <dt id="arg-endtime">endtime<a class="anchor" aria-label="anchor" href="#arg-endtime"></a></dt>
-<dd><p>Datetime that is used as the maximum boundary for exclusion. Is parsed with <code><a href="https://rdrr.io/r/base/as.POSIXlt.html" class="external-link">as.POSIXct</a></code>. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.</p></dd>
+<dd><p>Inclusive end in the analysis time zone. Use <code>YYYY-MM-DD</code> (midnight) or <code>YYYY-MM-DD HH:MM</code>.</p></dd>
 
 
 <dt id="arg-return-data">return_data<a class="anchor" aria-label="anchor" href="#arg-return-data"></a></dt>
@@ -90,6 +94,12 @@
 
 <dt id="arg-exclude-sm">exclude_sm<a class="anchor" aria-label="anchor" href="#arg-exclude-sm"></a></dt>
 <dd><p>If TRUE, excludes the WhatsApp System Messages from the data. Default is FALSE.</p></dd>
+
+
+<dt id="arg-tz">tz<a class="anchor" aria-label="anchor" href="#arg-tz"></a></dt>
+<dd><p>Time zone for this call, including any date filters. By default
+  use the chat's <code>tz</code> attribute, then the time zone of <code>DateTime</code>,
+  then UTC. Choose a name from <code><a href="https://rdrr.io/r/base/timezones.html" class="external-link">OlsonNames()</a></code> to compare chats in one zone.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -121,4 +131,3 @@
 
 
   </body></html>
-

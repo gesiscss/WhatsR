@@ -16,17 +16,19 @@ plot_media(
   plot = "bar",
   exclude_sm = FALSE,
   max_categories = NULL,
-  top = NULL
+  top = NULL,
+  tz = NULL
 )
 }
 \arguments{
 \item{data}{A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}} and was exported using the "with media" option.}
 
-\item{names}{A vector of author names that the plots will be restricted to.}
+\item{names}{Senders to include. The default \code{"all"} includes everyone.
+WhatsR calculates the results as if excluded senders had never participated.}
 
-\item{starttime}{Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
+\item{starttime}{Inclusive start in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.}
 
-\item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
+\item{endtime}{Inclusive end in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.}
 
 \item{use_filetype}{Compatibility argument. Attachments are always grouped by file extension.
 Passing FALSE issues a warning.}
@@ -44,6 +46,10 @@ Passing FALSE issues a warning.}
 \item{max_categories}{Compatibility alias for top. Supply at most one of these arguments.}
 
 \item{top}{Positive whole number of categories to show in the splitbar, ranked by total occurrences across selected senders. The default, NULL, adds no cap. Cannot be combined with min_occur greater than 1. The returned counts include all categories when top is used.}
+
+\item{tz}{Time zone for this call, including any date filters. By default
+  use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+  then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.}
 }
 \value{
 Plots and/or the subset data frame based on author names, datetime and media (type) occurrence

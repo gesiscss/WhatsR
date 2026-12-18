@@ -34,7 +34,7 @@ displayed using its available fields.}
 
 \item{overwrite}{Allow an existing output file to be replaced.}
 
-\item{show_time_range}{Show the first and last exported timestamps in UTC
+\item{show_time_range}{Show the first and last timestamps in the chat's time zone
 beneath the title. Default is TRUE.}
 }
 \value{

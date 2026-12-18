@@ -1,10 +1,14 @@
 #' @title Token Distributions for sent messages
 #' @description Summarizing the distribution of tokens for sent messages
 #' @param data A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}}.
-#' @param names A vector of author names to include in the summary.
-#' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with\code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
+#' @param names Senders to include. The default \code{"all"} includes everyone.
+#'   WhatsR calculates the results as if excluded senders had never participated.
+#' @param starttime Inclusive start in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
+#' @param endtime Inclusive end in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
 #' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
+#' @param tz Time zone for this call, including any date filters. By default
+#'   use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+#'   then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.
 #' @export
 #' @return A list of class \code{whatsr_token_summary}, displayed as compact
 #'   console tables, with per-author token distributions and the first and last
@@ -19,9 +23,12 @@ summarize_tokens_per_person <- function(data,
                                         names = "all",
                                         starttime = "1960-01-01 00:00",
                                         endtime = "2200-01-01 00:00",
-                                        exclude_sm = FALSE) {
+                                        exclude_sm = FALSE,
+                                        tz = NULL) {
+  tz <- chat_time_zone(data, tz)
+  data <- chat_display_times(data, tz)
 
-  data <- filter_chat_rows(data, names, starttime, endtime, exclude_sm)
+  data <- filter_chat_rows(data, names, chat_bounds(starttime, endtime, tz), exclude_sm)
   if (!"TokCount" %in% names(data)) {
     stop("'data' must contain a TokCount column.", call. = FALSE)
   }
@@ -69,7 +76,7 @@ print.whatsr_token_summary <- function(x, digits = 4, ...) {
 
   cat("\n")
   print(counts, row.names = FALSE, na.print = "-", digits = digits)
-  cat("\nSelected messages (UTC)\n")
+  cat("\nSelected messages (", attr(rows[[1L]]$Timespan$Start, "tzone"), ")\n", sep = "")
   print(times, row.names = FALSE)
   invisible(x)
 }

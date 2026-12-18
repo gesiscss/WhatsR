@@ -1,9 +1,10 @@
 #' @title Plotting emoji distributions in 'WhatsApp' chat logs
 #' @description Plots four different types of graphs for the emoji contained in a parsed 'WhatsApp' chat log. Returns dataframe used for plotting if desired.
 #' @param data A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}}.
-#' @param names A vector of author names that the plots will be restricted to.
-#' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
+#' @param names Senders to include. The default \code{"all"} includes everyone.
+#'   WhatsR calculates the results as if excluded senders had never participated.
+#' @param starttime Inclusive start in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
+#' @param endtime Inclusive end in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
 #' @param min_occur Minimum number of occurrences for emoji to be included in the plots. Default is 1.
 #' @param return_data If TRUE, returns the subsetted data frame used for plotting. Default is FALSE.
 #' @param emoji_vec A vector of emoji that the visualizations and data will be restricted to.
@@ -19,6 +20,9 @@
 #' @importFrom dplyr %>%
 #' @importFrom methods is
 #' @importFrom utils read.csv
+#' @param tz Time zone for this call, including any date filters. By default
+#'   use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+#'   then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.
 #' @export
 #' @return Plots and/or the subset data frame based on author names, datetime and emoji occurrence
 #' @examples
@@ -47,7 +51,10 @@ plot_emoji <- function(data,
                        font_family = "Noto Color Emoji",
                        exclude_sm = FALSE,
                        max_categories = NULL,
-                       top = NULL) {
+                       top = NULL,
+                       tz = NULL) {
+  tz <- chat_time_zone(data, tz)
+  data <- chat_display_times(data, tz)
 
 
   # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
@@ -58,7 +65,7 @@ plot_emoji <- function(data,
   # catching bad params
 
   # checking data
-  if(!is.data.frame(data)){stop("'data' must be a dataframe parsed with parse_chat()")}
+  require_chat_columns(data, c("DateTime", "Sender", "Emoji", "EmojiDescriptions"))
   if (nrow(data) == 0) stop("No messages available for emoji plotting.", call. = FALSE)
   sender_levels <- sort(unique(as.character(data$Sender)))
   sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
@@ -77,12 +84,13 @@ plot_emoji <- function(data,
   top <- splitbar_top(plot, min_occur, max_categories, top)
 
   chat_dates <- data$DateTime
-  data <- filter_chat_rows(data, names, starttime, endtime, exclude_sm)
+  bounds <- chat_bounds(starttime, endtime, tz)
+  data <- filter_chat_rows(data, names, bounds, exclude_sm)
   if (!nrow(data)) stop("No messages available for emoji plotting after filtering.", call. = FALSE)
   chat_range <- range(as.POSIXct(chat_dates), na.rm = TRUE)
-  attr(chat_range, "tzone") <- "UTC"
-  starttime <- max(chat_range[1L], as.POSIXct(starttime, tz = "UTC"))
-  endtime <- min(chat_range[2L], as.POSIXct(endtime, tz = "UTC"))
+  attr(chat_range, "tzone") <- tz
+  starttime <- max(chat_range[1L], bounds[1L])
+  endtime <- min(chat_range[2L], bounds[2L])
 
   # switching off dplyr warning
   old_summarise_inform <- getOption("dplyr.summarise.inform")
@@ -98,8 +106,7 @@ plot_emoji <- function(data,
   # absolutely ensure deduplication
   Dictionary <- Dictionary[!duplicated(Dictionary$Desc),]
 
-  time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
-                       format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+  time_label <- chat_period_label(starttime, endtime, tz)
   plot_theme <- theme_minimal(base_size = 12) +
     theme(plot.title = element_text(face = "bold"),
           plot.subtitle = element_text(colour = "grey35"),
@@ -138,16 +145,16 @@ plot_emoji <- function(data,
 
   }
 
-  NewDates <- as.POSIXct(unlist(NewDates),origin = '1970-01-01', tz="UTC")
+  NewDates <- as.POSIXct(unlist(NewDates),origin = '1970-01-01', tz = tz)
 
   # pasting together
   NewFrame <- cbind.data.frame(NewDates,NewSender,NewEmoji)
 
   # creating time data
-  utc <- as.POSIXlt(NewFrame$NewDates, tz = "UTC")
-  NewFrame$hour <- utc$hour
-  NewFrame$year <- utc$year + 1900
-  NewFrame$day <- chat_weekday(utc)
+  local_time <- as.POSIXlt(NewFrame$NewDates, tz = tz)
+  NewFrame$hour <- local_time$hour
+  NewFrame$year <- local_time$year + 1900
+  NewFrame$day <- chat_weekday(local_time)
 
   # setting correct emoji_vec
   if (length(emoji_vec) == 1 && emoji_vec == "all") {
@@ -177,7 +184,7 @@ plot_emoji <- function(data,
     out <- ggplot(helperframe2, aes(hour, day)) +
       geom_tile(aes(fill = `Number of Emoji`), colour = "white", linewidth = 0.2, width = 1) +
       labs(title = "Emoji by weekday and hour", subtitle = time_label,
-           x = "Hour (UTC)", y = NULL) +
+           x = paste0("Hour (", tz, ")"), y = NULL) +
       scale_fill_viridis_c(name = "Emoji", option = "D") +
       scale_y_discrete(drop = FALSE, expand = expansion(add = 0.5)) +
       coord_fixed() +
@@ -262,7 +269,7 @@ plot_emoji <- function(data,
 
     # Visualizig the distribution of emoji and putting the emoji on top of the bars
     bar_time_label <- if (starttime == endtime) {
-      format(starttime, "%Y-%m-%d %H:%M UTC", tz = "UTC")
+      paste(format(starttime, "%Y-%m-%d %H:%M", tz = tz), tz)
     } else {
       sub(" to ", "\n to ", time_label, fixed = TRUE)
     }

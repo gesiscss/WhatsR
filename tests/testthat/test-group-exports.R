@@ -36,8 +36,8 @@ test_that("group fixture generation uses native notices for the chosen platform"
     x <- cases[i, ]
     txt <- create_chatlog(os = x$os, language = x$language, time_format = x$clock,
                           media_excluded = x$omitted, n_chatters = 3, n_messages = 300,
-                          chat_type = "group", path = folder, chatname = "group")
-    parsed <- parse_chat(file.path(folder, "group.txt"), language = x$language,
+                          chat_type = "group", path = folder, chatname = x$language)
+    parsed <- parse_chat(file.path(folder, paste0(x$language, ".txt")), language = x$language,
                          anonymize = FALSE)
     rules <- locale_profile_matches(whatsapp_language_table(), x$language)
     rules <- rules[endsWith(rules$Settings, x$os), ]

@@ -1,9 +1,10 @@
 #' @title Plotting locations sent in 'WhatsApp' chat logs on maps
 #' @description Plots shared coordinates from the unanonymized 'Location' column on the original detailed Leaflet tile map. Distinct points are fitted into view; the tile basemap requires the optional leaflet package and an internet connection.
 #' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}}with anonymize= FALSE or anonymize = "add".
-#' @param names A vector of author names that the plots will be restricted to.
-#' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
+#' @param names Senders to include. The default \code{"all"} includes everyone.
+#'   WhatsR calculates the results as if excluded senders had never participated.
+#' @param starttime Inclusive start in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
+#' @param endtime Inclusive end in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
 #' @param mapzoom Zoom level for a single location or coincident points. Distinct locations are fitted automatically. Default is 5.
 #' @param return_data If TRUE, returns a data frame of LatLon coordinates extracted from the chat for more elaborate plotting. Default is FALSE.
 #' @param jitter_value Amount of random jitter to add to coordinates. Default NA leaves exact locations unchanged.
@@ -16,6 +17,9 @@
 #' @importFrom stats runif
 #' @importFrom stringi stri_match_all_regex
 #' @importFrom methods is
+#' @param tz Time zone for this call, including any date filters. By default
+#'   use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+#'   then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.
 #' @export
 #' @return Plots for geolocation and/or a data frame of latitude and longitude coordinates
 #' @examples
@@ -31,15 +35,15 @@ plot_locations <- function(data,
                            return_data = FALSE,
                            jitter_value = NA,
                            jitter_seed = 12345,
-                           exclude_sm = FALSE
-                           ) {
+                           exclude_sm = FALSE,
+                           tz = NULL) {
+   tz <- chat_time_zone(data, tz)
+   data <- chat_display_times(data, tz)
 
    # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
    cond <- Lon <- Lat <- Sender <- NULL
 
-   if (!is.data.frame(data) || !all(c("DateTime", "Sender", "Location") %in% colnames(data))) {
-     stop("data must be a parsed chat with DateTime, Sender, and Location columns.", call. = FALSE)
-   }
+   require_chat_columns(data, c("DateTime", "Sender", "Location"))
    if (nrow(data) == 0) stop("No messages available for location plotting.", call. = FALSE)
    if (!inherits(data$DateTime, "POSIXct") || anyNA(data$DateTime)) {
      stop("DateTime must contain valid POSIXct timestamps.", call. = FALSE)
@@ -64,33 +68,11 @@ plot_locations <- function(data,
    }
    if (length(names) == 0 || anyNA(names)) stop("names must contain sender names or 'all'.", call. = FALSE)
 
-   parse_bound <- function(value, label) {
-     if (!is.character(value) || length(value) != 1 || is.na(value)) {
-       stop(paste0(label, " must be one UTC date-time string."), call. = FALSE)
-     }
-     parsed <- tryCatch(as.POSIXct(value, tz = "UTC"), error = function(e) as.POSIXct(NA, tz = "UTC"))
-     if (is.na(parsed)) stop(paste0(label, " must be a valid UTC date-time string."), call. = FALSE)
-     parsed
-   }
-   start_boundary <- parse_bound(starttime, "starttime")
-   end_boundary <- parse_bound(endtime, "endtime")
-   if (start_boundary >= end_boundary) stop("starttime must be before endtime.", call. = FALSE)
+   bounds <- chat_bounds(starttime, endtime, tz)
+   starttime <- max(bounds[1L], min(data$DateTime))
+   endtime <- min(bounds[2L], max(data$DateTime))
    sender_levels <- sort(unique(as.character(data$Sender)))
    sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
-
-   # setting starttime
-   if (start_boundary <= min(data$DateTime)) {
-     starttime <- min(data$DateTime)
-   } else {
-     starttime <- start_boundary
-   }
-
-   # setting endtime
-   if (end_boundary >= max(data$DateTime)) {
-     endtime <- max(data$DateTime)
-   } else {
-     endtime <- end_boundary
-   }
 
    # setting names argument
    if (length(names) == 1 && names == "all") {
@@ -179,12 +161,11 @@ plot_locations <- function(data,
    } else {
      map <- leaflet::setView(map, LatLong$Lon[1], LatLong$Lat[1], zoom = mapzoom)
    }
-   time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
-                        format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+   time_label <- chat_period_label(starttime, endtime, tz)
    map <- map %>% leaflet::addControl(
      html = paste0("<strong>Shared locations</strong><br><small>", time_label, "</small>"),
      position = "topleft") %>% leaflet::addCircleMarkers(~Lon, ~Lat,
-       color = ~color, fillColor = ~color, popup = format(LatLong$DateTime, "%Y-%m-%d %H:%M:%S UTC", tz = "UTC"),
+       color = ~color, fillColor = ~color, popup = paste(format(LatLong$DateTime, "%Y-%m-%d %H:%M:%S", tz = tz), tz),
        radius = 7, weight = 1, opacity = 0.85, fillOpacity = 0.8) %>%
      leaflet::addLegend("bottomleft", colors = colors, labels = htmltools::htmlEscape(as.character(unique_senders)),
                title = "Sender")

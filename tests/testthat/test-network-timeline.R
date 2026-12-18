@@ -74,3 +74,14 @@ test_that("plot_network exposes timeline options and keeps summary as the defaul
                            return_data = TRUE)
   expect_setequal(features$edges$Feature, c("EmojiCount", "TokCount"))
 })
+
+test_that("day playback follows local calendar days through a DST transition", {
+  chat <- activity_network_chat()
+  chat$DateTime <- as.POSIXct("2026-03-28 22:55:00", tz = "UTC") + c(0, 600, 1200, 84000, 86400)
+  attr(chat, "tz") <- "Europe/Berlin"
+  playback <- function(...) plot_network(chat, mode = "timeline", step = "day", return_data = TRUE, ...)
+  steps <- playback()$steps$DateTime
+  expect_equal(format(steps, "%d %H:%M"), c("28 00:00", "29 00:00", "30 00:00"))
+  expect_equal(diff(as.numeric(steps)) / 3600, c(24, 23))
+  expect_equal(nrow(playback(tz = "UTC")$steps), 2L)
+})

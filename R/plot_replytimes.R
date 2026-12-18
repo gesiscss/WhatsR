@@ -1,9 +1,12 @@
 #' @title Visualizing replytimes in 'WhatsApp' chat logs
 #' @description Visualizes the reply times and reaction times to messages per author
 #' @param data A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}}.
-#' @param names A vector of author names that the plots will be restricted to.
-#' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
+#' @param names Senders to include. The default \code{"all"} includes everyone.
+#'   WhatsR removes other senders before calculating reply times. If Alice,
+#'   Bob and Carla post in that order, excluding Bob measures Carla's reply
+#'   from Alice's message. Removing a sender can also merge message streaks.
+#' @param starttime Inclusive start in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
+#' @param endtime Inclusive end in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
 #' @param return_data If TRUE, returns a data frame of response times extracted from the chat for more elaborate plotting. Default is FALSE.
 #' @param aggregate_sessions If TRUE, concurrent messages of the same author are aggregated into one session. Default is TRUE.
 #' @param plot Type of plot to be returned, options are "box" and "heatmap".
@@ -19,6 +22,9 @@
 #' @importFrom dplyr group_by
 #' @importFrom dplyr summarise
 #' @importFrom methods is
+#' @param tz Time zone for this call, including any date filters. By default
+#'   use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+#'   then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.
 #' @export
 #' @return Plots for Replytimes or Reactiontimes of authors. Input will be ordered by TimeOrder column.
 #' @examples
@@ -34,7 +40,10 @@ plot_replytimes <- function(data,
                             aggregate_sessions = TRUE,
                             plot = "box",
                             type = "replytime",
-                            exclude_sm = FALSE) {
+                            exclude_sm = FALSE,
+                            tz = NULL) {
+  tz <- chat_time_zone(data, tz)
+  data <- chat_display_times(data, tz)
 
   # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
   `.` <- Sender <- ReactionTime <- day <- hour <- median <- `Median Reply time` <- NULL
@@ -42,16 +51,15 @@ plot_replytimes <- function(data,
   # catching bad params
 
   # checking data
-  if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  require_chat_columns(data, c("DateTime", "Sender", "TimeOrder"))
   if (nrow(data) == 0) stop("No messages available for reply-time plotting.", call. = FALSE)
   sender_levels <- sort(unique(as.character(data$Sender)))
   sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
   if (!is.numeric(data$TimeOrder)) {stop("'TimeOrder' must be a numeric column in input dataframe")}
 
-  # start- and endtime are convertable to POSIXct
-  if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (is.character(endtime) == FALSE | is.na(as.POSIXct(endtime,tz = "UTC"))) stop("endtime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (as.POSIXct(starttime,tz = "UTC") >= as.POSIXct(endtime,tz = "UTC")) stop("starttime has to be before endtime.")
+  bounds <- chat_bounds(starttime, endtime, tz)
+  starttime <- max(bounds[1L], min(data$DateTime, na.rm = TRUE))
+  endtime <- min(bounds[2L], max(data$DateTime, na.rm = TRUE))
 
   # return_data must be bool
   if (!is.logical(return_data)) stop("'return_data' has to be either TRUE or FALSE.")
@@ -68,19 +76,6 @@ plot_replytimes <- function(data,
   # exclude_sm must be bool
   if (!is.logical(exclude_sm)) stop("exclude_sm has to be either TRUE or FALSE.")
 
-  # setting starttime
-  if (as.POSIXct(starttime,tz = "UTC") <= min(data$DateTime)) {
-    starttime <- min(data$DateTime)
-  } else {
-    starttime <- as.POSIXct(starttime,tz = "UTC")
-  }
-
-  # setting endtime
-  if (as.POSIXct(endtime,tz = "UTC") >= max(data$DateTime)) {
-    endtime <- max(data$DateTime)
-  } else {
-    endtime <- as.POSIXct(endtime,tz = "UTC")
-  }
 
   # checking names
   if (length(names) < 2 & names[1] != "all") {
@@ -104,12 +99,11 @@ plot_replytimes <- function(data,
   }
 
   # limiting data to time and namescope
-  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  keep <- !is.na(data$DateTime) & is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
   if (exclude_sm) keep <- keep & !is_chat_system_message(data)
   data <- data[keep, , drop = FALSE]
   if (nrow(data) == 0) stop("No messages available for reply-time plotting after filtering.", call. = FALSE)
-  time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
-                       format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+  time_label <- chat_period_label(starttime, endtime, tz)
   plot_theme <- theme_minimal(base_size = 12) +
     theme(plot.title = element_text(face = "bold"),
           plot.subtitle = element_text(colour = "grey35"),
@@ -237,13 +231,14 @@ plot_replytimes <- function(data,
   }
 
   if (plot == "heatmap") {
-    NewFrame <- Sessionframe[c(1, 3, 6, 7)]
+    NewFrame <- Sessionframe[c("ReactionTime", "RepliedToAfter")]
 
-    # creating time data
-    utc <- as.POSIXlt(NewFrame$Endtime, tz = "UTC")
-    NewFrame$hour <- utc$hour
-    NewFrame$year <- utc$year + 1900
-    NewFrame$day <- chat_weekday(utc)
+    # A reply starts with the first message. Waiting for a response starts with the last.
+    event_time <- if (type == "replytime") Sessionframe$Starttime else Sessionframe$Endtime
+    local_time <- as.POSIXlt(event_time, tz = tz)
+    NewFrame$hour <- local_time$hour
+    NewFrame$year <- local_time$year + 1900
+    NewFrame$day <- chat_weekday(local_time)
 
 
     # shaping dataframe
@@ -271,7 +266,7 @@ plot_replytimes <- function(data,
     out <- ggplot(helperframe2, aes(hour, day)) +
       geom_tile(aes(fill = `Median Reply time`), colour = "white", linewidth = 0.2, width = 1) +
       labs(title = title_string, subtitle = time_label,
-           x = "Hour (UTC)", y = NULL) +
+           x = paste0("Hour (", tz, ")"), y = NULL) +
       scale_fill_viridis_c(name = "Median (minutes)", option = "D", na.value = "transparent") +
       scale_y_discrete(drop = FALSE, expand = expansion(add = 0.5)) +
       coord_fixed() +

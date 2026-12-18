@@ -15,7 +15,7 @@ test_that("anonymized chat URLs contain only domains and preserve message alignm
   anonymous <- parse(TRUE)
   both <- parse("add")
   original <- parse(FALSE)
-  expected <- list(c("example.org", "www.example.net"), c("query.example", "fragment.example"),
+  expected <- list(c("example.org", "example.net"), c("query.example", "fragment.example"),
                    NA_character_, c(NA_character_, NA_character_))
 
   expect_identical(unclass(anonymous$URL), expected)
@@ -30,6 +30,36 @@ test_that("anonymized chat URLs contain only domains and preserve message alignm
   selected <- plot_links(anonymous, link_vec = first[1], return_data = TRUE)
   expect_identical(as.character(selected$Links), "example.org")
   expect_equal(selected$Freq, 1)
+})
+
+test_that("anonymized domains use ICANN suffixes and remove private account labels", {
+  urls <- c("https://a.b.Alice.Example.CO.UK:443/name?q=123", "https://co.uk/",
+            "https://alice.github.io/project", "https://user.blogspot.com/",
+            "https://alice.example.org/personal", "https://alice.example.com.au/",
+            "https://alice.example.公司.cn", "https://alice.example.xn--55qx5d.cn",
+            "https://alice.school.example.ck", "https://alice.www.ck", "https://example.ck",
+            "https://alice.city.kawasaki.jp", "https://alice.example.invalid", NA_character_)
+  expected <- c("example.co.uk", NA, "github.io", "blogspot.com", "example.org",
+                "example.com.au", "example.公司.cn", "example.xn--55qx5d.cn",
+                "school.example.ck", "www.ck", NA, "city.kawasaki.jp", "example.invalid", NA)
+  expect_identical(anonymize_url_domains(urls), expected)
+  expect_identical(anonymize_url_domains(expected), expected)
+})
+
+test_that("anonymous views also shorten hostnames from older parsed chats", {
+  path <- system.file("extdata", "examples", "ParsedWhatsAppChat.rds", package = "WhatsR")
+  chat <- readRDS(path)
+  row <- which(!is_chat_system_message(chat))[1L]
+  chat$URL_anon[[row]] <- c("alice.example.co.uk", "alice.github.io")
+  private <- chat_explorer_view(chat, "anonymous")
+  expect_identical(private$URL[[row]], c("example.co.uk", "github.io"))
+  file <- tempfile(fileext = ".html")
+  on.exit(unlink(file))
+  export_chat_html(chat[row, , drop = FALSE], file, anonymize = TRUE)
+  html <- paste(readLines(file, encoding = "UTF-8"), collapse = "\n")
+  expect_match(html, "example.co.uk", fixed = TRUE)
+  expect_match(html, "github.io", fixed = TRUE)
+  expect_false(grepl("alice.", html, fixed = TRUE))
 })
 
 test_that("URL anonymization drops invalid authorities and strips private suffixes", {

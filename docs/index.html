@@ -10,8 +10,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Parsing, Anonymizing and Visualizing Exported WhatsApp Chat Logs">
-<meta name="description" content="Imports WhatsApp chat logs and parses them into a usable dataframe object. The parser works on chats exported from Android or iOS phones and on Linux, macOS and Windows. The parser has multiple options for extracting smileys and emojis from the messages, extracting URLs and domains from the messages, extracting names and types of sent media files from the messages, extracting timestamps from messages, extracting and anonymizing author names from messages. Can be used to create anonymized versions of data.">
-<meta property="og:description" content="Imports WhatsApp chat logs and parses them into a usable dataframe object. The parser works on chats exported from Android or iOS phones and on Linux, macOS and Windows. The parser has multiple options for extracting smileys and emojis from the messages, extracting URLs and domains from the messages, extracting names and types of sent media files from the messages, extracting timestamps from messages, extracting and anonymizing author names from messages. Can be used to create anonymized versions of data.">
+<meta name="description" content="Imports individual and group WhatsApp chats exported from Android and iOS devices into R data frames. Parses localized timestamps, system messages, mentions, links, media references and emoji. Supports anonymization, time zone conversion, activity summaries, plots and network analysis. Chats can be explored interactively in Shiny or exported as searchable HTML transcripts.">
+<meta property="og:description" content="Imports individual and group WhatsApp chats exported from Android and iOS devices into R data frames. Parses localized timestamps, system messages, mentions, links, media references and emoji. Supports anonymization, time zone conversion, activity summaries, plots and network analysis. Chats can be explored interactively in Shiny or exported as searchable HTML transcripts.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">WhatsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -49,301 +49,46 @@
 <div class="page-header"><h1 id="whatsr">WhatsR<a class="anchor" aria-label="anchor" href="#whatsr"></a>
 </h1></div>
 <p><a href="https://doi.org/10.5281/zenodo.7875621" class="external-link"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.7875621.svg" alt="DOI"></a> <a href="https://github.com/gesiscss/WhatsR/actions/workflows/r-cmd-check.yml" class="external-link"><img src="https://github.com/gesiscss/WhatsR/actions/workflows/r-cmd-check.yml/badge.svg" alt="R-CMD-check"></a> <a href="https://www.r-pkg.org/badges/version/WhatsR" class="external-link"><img src="https://www.r-pkg.org/badges/version/WhatsR" alt="CRAN status"></a> <a href="https://cran.r-project.org/package=WhatsR" class="external-link"><img src="https://cranlogs.r-pkg.org/badges/WhatsR" alt="Downloads"></a> <a href="https://CRAN.R-project.org/package=WhatsR" class="external-link"><img src="https://cranlogs.r-pkg.org/badges/grand-total/WhatsR?color=orange" alt="TotalDownloads"></a></p>
-<p><img src="reference/figures/WhatsR_sticker.png" align="right" alt="WhatsR Sticker" width="120"></p>
-<p>This is an R-package to import exported WhatsApp chatlogs, parse them into a usable dataframe format and thereby enable further analysis. This parser was built with the goal to work with chat logs extracted on Android as well as iOS devices, run on Linux, Mac and Windows, and to be able to handle multiple languages. WhatsR includes language profiles from real exports for 82 Android and 60 iPhone system language settings. The repo also contains a function to scrape and update the emoji_dictionary, should new emoji be added to WhatsApp in the meantime.</p>
+<p><strong>Overview</strong> | <a href="https://github.com/gesiscss/WhatsR/blob/master/guides/setup.md" class="external-link">Setup</a> | <a href="https://github.com/gesiscss/WhatsR/blob/master/guides/languages-and-timestamps.md" class="external-link">Languages &amp; Timestamps</a> | <a href="https://github.com/gesiscss/WhatsR/blob/master/guides/explore-chats.md" class="external-link">Explore chats</a> | <a href="https://github.com/gesiscss/WhatsR/blob/master/guides/visualization.md" class="external-link">Visualization</a> | <a href="https://github.com/gesiscss/WhatsR/blob/master/guides/data-donations.md" class="external-link">Data Donations</a></p>
 <div class="section level2">
-<h2 id="how-to-set-it-up">How to set it up?<a class="anchor" aria-label="anchor" href="#how-to-set-it-up"></a>
+<h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
 </h2>
-<div class="section level3">
-<h3 id="id_1-requirements">1) Requirements<a class="anchor" aria-label="anchor" href="#id_1-requirements"></a>
-</h3>
-<ul>
-<li>On Windows, install Rtools if you need to build packages from source</li>
-<li>plotting emoji requires the <code>ragg</code> package and you need to set your graphics backend to <code>AGG</code> (In Rstudio: Tools &gt; Global Options &gt; Graphics &gt; Backend)</li>
-</ul>
+<p><img src="reference/figures/WhatsR_sticker.png" align="right" alt="WhatsR logo" width="120"></p>
+<p>WhatsR turns individual and group WhatsApp exports into R data frames. Each row represents a message or a system notice. You can compare when people write, how quickly they reply and which emoji they use.</p>
+<p>The parser recognizes exports from 82 Android and 60 iPhone language settings. It runs on Windows, macOS and Linux. You can explore a chat interactively, create plots in R or save a searchable HTML transcript.</p>
+<p>Start with <a href="https://github.com/gesiscss/WhatsR/blob/master/guides/setup.md" class="external-link">Setup</a> to try a simulated chat. If you’re planning a study, see <a href="https://github.com/gesiscss/WhatsR/blob/master/guides/data-donations.md" class="external-link">Data Donations</a> for how participants can share selected data through ChatDashboard.</p>
 </div>
-<div class="section level3">
-<h3 id="id_2-installing-it">2) Installing it<a class="anchor" aria-label="anchor" href="#id_2-installing-it"></a>
-</h3>
+<div class="section level2">
+<h2 id="citation">Citation<a class="anchor" aria-label="anchor" href="#citation"></a>
+</h2>
+<p>If you use WhatsR in your research, please cite the paper describing the original framework. WhatsR has since added support for more export formats, time zones and interactive analysis.</p>
+<p>Kohne, J., &amp; Montag, C. (2024). <a href="https://doi.org/10.3758/s13428-023-02276-1" class="external-link">ChatDashboard: A Framework to collect, link, and process donated WhatsApp Chat Log Data</a>. <em>Behavior Research Methods, 56</em>, 3658–3684.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span> <span class="co"># for the most up-to-date GitHub version</span></span>
-<span> <span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">devtools</span><span class="op">)</span></span>
-<span> <span class="fu">devtools</span><span class="fu">::</span><span class="fu">install_github</span><span class="op">(</span><span class="st">"gesiscss/WhatsR"</span><span class="op">)</span></span>
-<span> </span>
-<span> <span class="co"># from CRAN</span></span>
-<span> <span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"WhatsR"</span><span class="op">)</span></span>
-<span> </span></code></pre></div>
-</div>
+<code class="sourceCode R"><span><span class="co"># Show the citation in R</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/citation.html" class="external-link">citation</a></span><span class="op">(</span><span class="st">"WhatsR"</span><span class="op">)</span></span></code></pre></div>
 <div class="section level3">
-<h3 id="id_3-testing-it">3) Testing it<a class="anchor" aria-label="anchor" href="#id_3-testing-it"></a>
+<h3 id="bibtex">BibTeX<a class="anchor" aria-label="anchor" href="#bibtex"></a>
 </h3>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span> <span class="co"># creating simulated chatlog (saved in working directory)</span></span>
-<span> <span class="va">simulated_raw_chat</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/create_chatlog.html">create_chatlog</a></span><span class="op">(</span>language <span class="op">=</span> <span class="st">"english"</span><span class="op">)</span></span>
-<span> </span>
-<span> <span class="co"># parsing it</span></span>
-<span> <span class="va">simulated_parsed_chat</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/parse_chat.html">parse_chat</a></span><span class="op">(</span><span class="st">"Simulated_WhatsR_chatlog.txt"</span><span class="op">)</span></span>
-<span> </span>
-<span> <span class="co"># plotting emojis contained in chat</span></span>
-<span> <span class="fu"><a href="reference/plot_emoji.html">plot_emoji</a></span><span class="op">(</span><span class="va">simulated_parsed_chat</span>, plot<span class="op">=</span><span class="st">"bar"</span><span class="op">)</span></span>
-<span> </span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="id_4-using-it-with-your-own-data">4) Using it with your own data<a class="anchor" aria-label="anchor" href="#id_4-using-it-with-your-own-data"></a>
-</h3>
-<div class="section level4">
-<h4 id="extract-chat-from-your-phone">Extract chat from your phone<a class="anchor" aria-label="anchor" href="#extract-chat-from-your-phone"></a>
-</h4>
-<ul>
-<li><p>For Android Phones: <a href="https://faq.whatsapp.com/en/android/23756533/?category=5245251" class="external-link uri">https://faq.whatsapp.com/en/android/23756533/?category=5245251</a></p></li>
-<li><p>For Iphones: <a href="https://faq.whatsapp.com/en/iphone/20888066/?category=5245251#email" class="external-link uri">https://faq.whatsapp.com/en/iphone/20888066/?category=5245251#email</a></p></li>
-</ul>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span> <span class="co"># parsing it</span></span>
-<span> <span class="va">simulated_parse_chat</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/parse_chat.html">parse_chat</a></span><span class="op">(</span><span class="st">"PATH/TO/YOUR/EXPORTED/FILE.txt"</span><span class="op">)</span></span>
-<span> </span>
-<span>  <span class="co"># plotting it</span></span>
-<span> <span class="fu"><a href="reference/plot_emoji.html">plot_emoji</a></span><span class="op">(</span><span class="va">simulated_parse_chat</span>, plot<span class="op">=</span><span class="st">"bar"</span><span class="op">)</span></span></code></pre></div>
-</div>
-</div>
-</div>
-<div class="section level2">
-<h2 id="scientific-use">Scientific use<a class="anchor" aria-label="anchor" href="#scientific-use"></a>
-</h2>
-<p>If you are using this package for your research, please cite the corresponding paper accordingly. You get the citation as a BibTex by running</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/citation.html" class="external-link">citation</a></span><span class="op">(</span><span class="st">"WhatsR"</span><span class="op">)</span></span></code></pre></div>
-<pre><code>To cite package ‘WhatsR’ in publications use:
-
-Kohne, J., Montag, C. ChatDashboard: A Framework to collect, link, and process donated WhatsApp Chat Log Data. Behav Res 56, 3658–3684 (2024). https://doi.org/10.3758/s13428-023-02276-1
-
-A BibTeX entry for LaTeX users is
-
-@article{kohne2024chatdashboard,
-  title={Chat{D}ashboard: {A} {F}ramework to collect, link, and process donated {W}hats{A}pp {C}hat {L}og {D}ata},
-  author={Kohne, Julian and Montag, Christian},
-  journal={Behavior Research Methods},
-  volume={56},
-  number = {4},
-  pages={3658--3684},
-  year={2024},
-  publisher={Springer},
-  doi={10.3758/s13428-023-02276-1}
-}
-</code></pre>
-</div>
-<div class="section level2">
-<h2 id="does-this-parser-work-with-other-languages-too">Does this parser work with other languages too?<a class="anchor" aria-label="anchor" href="#does-this-parser-work-with-other-languages-too"></a>
-</h2>
-<p>The current one-to-one reference corpus contains 328 Android exports and 155 iPhone exports. The iPhone corpus covers 60 system language settings, nine numeric date layouts, both clock modes, and exports with and without media. Some settings produce the same WhatsApp localization. The corpus samples combinations of these settings. The group reference corpus contains 328 Android and 154 iPhone exports across the same 82 Android and 60 iPhone system language settings. It covers both media modes and the clock and date layouts observed in the original ZIPs. The group exports came from one test group created on Android and exported from both phones.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Load the original ZIP. For a known month-first export, specify the date order.</span></span>
-<span><span class="va">chat</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/parse_chat.html">parse_chat</a></span><span class="op">(</span><span class="st">"chat.zip"</span>, date_order <span class="op">=</span> <span class="st">"mdy"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Write an iPhone transcript with French markers and year-month-day dates.</span></span>
-<span><span class="fu"><a href="reference/create_chatlog.html">create_chatlog</a></span><span class="op">(</span>os <span class="op">=</span> <span class="st">"ios"</span>, language <span class="op">=</span> <span class="st">"fr-FR"</span>, date_format <span class="op">=</span> <span class="st">"DF09"</span>,</span>
-<span>               time_format <span class="op">=</span> <span class="st">"ampm"</span>, media_excluded <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Generate a French group fixture with native iPhone group notice templates.</span></span>
-<span><span class="fu"><a href="reference/create_chatlog.html">create_chatlog</a></span><span class="op">(</span>os <span class="op">=</span> <span class="st">"ios"</span>, language <span class="op">=</span> <span class="st">"fr-FR"</span>, chat_type <span class="op">=</span> <span class="st">"group"</span>,</span>
-<span>               n_chatters <span class="op">=</span> <span class="fl">3</span>, time_format <span class="op">=</span> <span class="st">"ampm"</span>, path <span class="op">=</span> <span class="cn">NA</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># List the locale tags and language settings for the iPhone profiles.</span></span>
-<span><span class="va">locales</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"parser"</span>, <span class="st">"Locales.csv"</span>, package <span class="op">=</span> <span class="st">"WhatsR"</span><span class="op">)</span>,</span>
-<span>  fileEncoding <span class="op">=</span> <span class="st">"UTF-8"</span></span>
-<span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">locales</span>, <span class="va">OS</span> <span class="op">==</span> <span class="st">"ios"</span>, select <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">Language</span>, <span class="va">LanguageName</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>The parser and generator share three CSV tables in <code>inst/extdata/parser/</code>.</p>
-<ul>
-<li>
-<code>Languages.csv</code> contains one export rule per row. <code>Pattern</code> contains ICU regular expressions, including the rules for older English and German exports. <code>Value</code> stores message templates for generation and literal markers for features such as attachments. A notice’s key identifies the event, and its qualifier identifies the text to match. Notice patterns match varying names, titles, durations and participant counts within the surrounding wording.</li>
-<li>
-<code>Locales.csv</code> contains the locale tag, display name, default date order and digit set for each platform.</li>
-<li>
-<code>TimestampFormats.csv</code> contains the 24-hour and AM/PM templates and the observed timestamp signatures for each platform and locale. The iPhone’s default date format has its own column. Signatures can be specific to group or one-to-one exports.</li>
-</ul>
-<p>The files are sorted by <code>Language</code> and <code>OS</code>. The timestamp table is also sorted by <code>TimestampFormat</code>.</p>
-<p>Automatic language detection uses known wording throughout the export. Android also uses timestamp layouts and digit settings. A cropped transcript can be parsed without its encryption or group-creation notice. When the evidence does not identify a single locale, WhatsR can apply rules from multiple candidates.</p>
-<p>With automatic date detection, ambiguous day/month dates produce a warning and use day first. Set the order from the written export when you know it. WhatsApp sometimes ignores a phone setting. In particular, both Bengali and Urdu exports used 12-hour timestamps even with the phone set to 24 hours. The generator accepts the observed clock layouts for each language. Some Android day-period spellings are tied to particular hours. When a group fixture has only those spellings available, the generator uses the hours supported by the recorded layout.</p>
-<p>Android exports use the same newline inside messages and between records. The parser uses surrounding timestamps and sender information to keep recognizable quoted headers in their original message. A typed line indistinguishable from a genuine record can still start a new row.</p>
-<p>The regular tests include real Android timer and multiline excerpts for all 82 captured system locales, historical English and German iPhone missed calls, and short records from each of the 155 current iPhone exports. To run the full-archive comparisons, set <code>WHATSR_ANDROID_CORPUS</code> and <code>WHATSR_IOS_CORPUS</code> to the respective December 2026 <code>1on1</code> directories and run the test suite. The Android comparison checks message boundaries and timer attribution in all 328 ZIPs. The iPhone comparison checks each ZIP against the reference conversation, attachment list, and observed clock output. Set <code>WHATSR_GROUP_CORPUS</code> to the directory containing <code>group-language-exports.tsv</code> to check the group ZIPs against independently annotated system notices and reference timestamps. This also checks attachment and location coverage.</p>
-</div>
-<div class="section level2">
-<h2 id="explore-a-chat-interactively">Explore a chat interactively<a class="anchor" aria-label="anchor" href="#explore-a-chat-interactively"></a>
-</h2>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"shiny"</span><span class="op">)</span> <span class="co"># Once</span></span>
-<span><span class="va">chat</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/parse_chat.html">parse_chat</a></span><span class="op">(</span><span class="st">"WhatsApp Chat.zip"</span>, anonymize <span class="op">=</span> <span class="st">"add"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/explore_chat.html">explore_chat</a></span><span class="op">(</span><span class="va">chat</span><span class="op">)</span></span></code></pre></div>
-<p>The Explore tab shows message or token activity across the chat history. Its chart link opens the cumulative Messages or Tokens over time plot. The date range, sender, and WhatsApp System Messages filters apply across Explore, Visualizations, and Data. In Visualizations, use <strong>Categories</strong> to choose individual message features and <strong>Display options</strong> to adjust the automatic limits. The <strong>Network</strong> chart offers Replies, Mentions, and Activity over time.</p>
-<p>Combined chats open in Anonymized view. Switch to Raw to read message text or use word clouds, keyword dispersion, and maps. The Data tab supports search, sorting, and pagination in either view.</p>
-</div>
-<div class="section level2">
-<h2 id="searchable-html-transcripts">Searchable HTML transcripts<a class="anchor" aria-label="anchor" href="#searchable-html-transcripts"></a>
-</h2>
-<p>Use <code><a href="reference/export_chat_html.html">export_chat_html()</a></code> to turn a parsed chat into a <a href="reference/figures/chat-transcript.html">scrollable, searchable transcript</a>. Open the generated file in any browser. It works offline and shows the transcript’s UTC time range below the title by default.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://gesiscss.github.io/WhatsR/">WhatsR</a></span><span class="op">)</span></span>
-<span><span class="va">example_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"examples"</span>, <span class="st">"englishandroid24h.txt"</span>, package <span class="op">=</span> <span class="st">"WhatsR"</span><span class="op">)</span></span>
-<span><span class="va">chat</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/parse_chat.html">parse_chat</a></span><span class="op">(</span><span class="va">example_path</span>, anonymize <span class="op">=</span> <span class="st">"add"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">file</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/export_chat_html.html">export_chat_html</a></span><span class="op">(</span><span class="va">chat</span>, <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".html"</span><span class="op">)</span>, title <span class="op">=</span> <span class="st">"Example chat"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/browseURL.html" class="external-link">browseURL</a></span><span class="op">(</span><span class="va">file</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">anonymous_file</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/export_chat_html.html">export_chat_html</a></span><span class="op">(</span></span>
-<span>  <span class="va">chat</span>, <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".html"</span><span class="op">)</span>, title <span class="op">=</span> <span class="st">"Anonymized example chat"</span>, anonymize <span class="op">=</span> <span class="cn">TRUE</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p>Search by text or sender and move through results with the arrows or Enter. In an anonymized transcript, messages show retained details such as emoji, link domains, file types and location markers, or <code>[X Tokens]</code> when only the token count is available. You can also pass a chat already parsed with <code>anonymize = TRUE</code>. Set <code>outgoing</code> to choose which sender appears on the right, or use <code>background</code> to embed a PNG wallpaper.</p>
-</div>
-<div class="section level2">
-<h2 id="examples">Examples<a class="anchor" aria-label="anchor" href="#examples"></a>
-</h2>
-<p>The figures below use a simulated chat and public landmarks. The <a href="reference/figures/index.html">figure gallery</a> shows additional plot variants. Load the bundled example to try the code, or substitute your own export.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://gesiscss.github.io/WhatsR/">WhatsR</a></span><span class="op">)</span></span>
-<span><span class="va">example_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"examples"</span>, <span class="st">"ParsedWhatsAppChat.rds"</span>, package <span class="op">=</span> <span class="st">"WhatsR"</span><span class="op">)</span></span>
-<span><span class="va">data</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/readRDS.html" class="external-link">readRDS</a></span><span class="op">(</span><span class="va">example_path</span><span class="op">)</span></span></code></pre></div>
-<div class="section level3">
-<h3 id="token-summary-per-person">Token Summary per Person<a class="anchor" aria-label="anchor" href="#token-summary-per-person"></a>
-</h3>
-<pre><code><span><span class="fu"><a href="reference/summarize_tokens_per_person.html">summarize_tokens_per_person</a></span><span class="op">(</span><span class="va">data</span><span class="op">)</span></span></code></pre>
-<p>The console summary shows each sender’s message counts, token statistics, and time span.</p>
-</div>
-<div class="section level3">
-<h3 id="message-distribution">Message Distribution<a class="anchor" aria-label="anchor" href="#message-distribution"></a>
-</h3>
-<p>Distribution of sent Messages.</p>
-<pre><code><span><span class="fu"><a href="reference/plot_messages.html">plot_messages</a></span><span class="op">(</span><span class="va">data</span>, plot <span class="op">=</span> <span class="st">"cumsum"</span>, exclude_sm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre>
-<div class="float">
-<img src="reference/figures/plot_messages()_cumsum.png" alt="Cumulative messages by sender"><div class="figcaption">Cumulative messages by sender</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="token-distribution">Token Distribution<a class="anchor" aria-label="anchor" href="#token-distribution"></a>
-</h3>
-<p>Distribution of sent Tokens (words).</p>
-<pre><code><span><span class="fu"><a href="reference/plot_tokens.html">plot_tokens</a></span><span class="op">(</span><span class="va">data</span>, plot <span class="op">=</span> <span class="st">"violin"</span>, exclude_sm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre>
-<div class="float">
-<img src="reference/figures/plot_tokens()_violin.png" alt="Message length distribution by sender"><div class="figcaption">Message length distribution by sender</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="tokens-over-time">Tokens over Time<a class="anchor" aria-label="anchor" href="#tokens-over-time"></a>
-</h3>
-<p>Distribution of sent Tokens per Person over time</p>
-<pre><code><span><span class="fu"><a href="reference/plot_tokens_over_time.html">plot_tokens_over_time</a></span><span class="op">(</span><span class="va">data</span>, plot <span class="op">=</span> <span class="st">"hour"</span>, exclude_sm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre>
-<div class="float">
-<img src="reference/figures/plot_tokens_over_time()_hours.png" alt="Tokens by hour of day UTC"><div class="figcaption">Tokens by hour of day UTC</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="wordcloud">Wordcloud<a class="anchor" aria-label="anchor" href="#wordcloud"></a>
-</h3>
-<p>Wordcloud of sent tokens, seperately for each participant.</p>
-<pre><code><span><span class="fu"><a href="reference/plot_wordcloud.html">plot_wordcloud</a></span><span class="op">(</span><span class="va">data</span>, comparison <span class="op">=</span> <span class="cn">TRUE</span>, exclude_sm <span class="op">=</span> <span class="cn">TRUE</span>, remove_stops <span class="op">=</span> <span class="cn">FALSE</span>, min_occur <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span></code></pre>
-<div class="float">
-<img src="reference/figures/plot_wordcloud()_comparison.png" alt="Three word clouds, one per sender"><div class="figcaption">Three word clouds, one per sender</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="lexical-dispersion-plot">Lexical Dispersion Plot<a class="anchor" aria-label="anchor" href="#lexical-dispersion-plot"></a>
-</h3>
-<p>Occurrences of the example words “dolor” and “vitae” in the simulated chat.</p>
-<pre><code><span><span class="fu"><a href="reference/plot_lexical_dispersion.html">plot_lexical_dispersion</a></span><span class="op">(</span><span class="va">data</span>, keywords <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"dolor"</span>, <span class="st">"vitae"</span><span class="op">)</span>, x_axis <span class="op">=</span> <span class="st">"time"</span>, exclude_sm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre>
-<div class="float">
-<img src="reference/figures/plot_lexical_dispersion().png" alt="Occurrences of dolor and vitae by sender and time"><div class="figcaption">Occurrences of dolor and vitae by sender and time</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="sent-links">Sent Links<a class="anchor" aria-label="anchor" href="#sent-links"></a>
-</h3>
-<p>Amount of sent Links per person and over time</p>
-<pre><code><span><span class="fu"><a href="reference/plot_links.html">plot_links</a></span><span class="op">(</span><span class="va">data</span>, plot <span class="op">=</span> <span class="st">"heatmap"</span>, exclude_sm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre>
-<div class="float">
-<img src="reference/figures/plot_links()_heatmap.png" alt="Links by weekday and hour"><div class="figcaption">Links by weekday and hour</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="sent-smilies">Sent Smilies<a class="anchor" aria-label="anchor" href="#sent-smilies"></a>
-</h3>
-<p>Amount of sent Smilies over time</p>
-<pre><code><span><span class="fu"><a href="reference/plot_smilies.html">plot_smilies</a></span><span class="op">(</span><span class="va">data</span>, plot <span class="op">=</span> <span class="st">"cumsum"</span>, exclude_sm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre>
-<div class="float">
-<img src="reference/figures/plot_smilies()_cumsum.png" alt="Cumulative smiley counts by sender"><div class="figcaption">Cumulative smiley counts by sender</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="sent-emoji">Sent Emoji<a class="anchor" aria-label="anchor" href="#sent-emoji"></a>
-</h3>
-<p>Amount of sent emoji per person</p>
-<pre><code><span><span class="fu"><a href="reference/plot_emoji.html">plot_emoji</a></span><span class="op">(</span><span class="va">data</span>, plot <span class="op">=</span> <span class="st">"splitbar"</span>, top <span class="op">=</span> <span class="fl">10</span>, exclude_sm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre>
-<div class="float">
-<img src="reference/figures/plot_emoji()_splitbar.png" alt="Emoji frequencies compared across senders"><div class="figcaption">Emoji frequencies compared across senders</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="location-visualization">Location Visualization<a class="anchor" aria-label="anchor" href="#location-visualization"></a>
-</h3>
-<p>Plotting mentioned locations by persons</p>
-<pre><code><span><span class="fu"><a href="reference/plot_locations.html">plot_locations</a></span><span class="op">(</span><span class="va">data</span><span class="op">)</span></span></code></pre>
-<div class="float">
-<img src="reference/figures/plot_location().png" alt="Six public landmarks on a Berlin map"><div class="figcaption">Six public landmarks on a Berlin map</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="replytimes">Replytimes<a class="anchor" aria-label="anchor" href="#replytimes"></a>
-</h3>
-<p>Plotting time it takes to respond</p>
-<pre><code><span><span class="fu"><a href="reference/plot_replytimes.html">plot_replytimes</a></span><span class="op">(</span><span class="va">data</span>, type <span class="op">=</span> <span class="st">"replytime"</span>, exclude_sm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre>
-<div class="float">
-<img src="reference/figures/plot_replytimes().png" alt="Reply time boxplots by sender"><div class="figcaption">Reply time boxplots by sender</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="sent-media">Sent Media<a class="anchor" aria-label="anchor" href="#sent-media"></a>
-</h3>
-<p>Amount of sent Media files per person and over time</p>
-<pre><code><span><span class="fu"><a href="reference/plot_media.html">plot_media</a></span><span class="op">(</span><span class="va">data</span>, plot <span class="op">=</span> <span class="st">"bar"</span>, exclude_sm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre>
-<div class="float">
-<img src="reference/figures/plot_media()_bar.png" alt="Media counts by file extension"><div class="figcaption">Media counts by file extension</div>
-</div>
-</div>
-<div class="section level3">
-<h3 id="interactive-reply-and-mention-networks">Interactive reply and mention networks<a class="anchor" aria-label="anchor" href="#interactive-reply-and-mention-networks"></a>
-</h3>
-<p>The default <code><a href="reference/plot_network.html">plot_network()</a></code> view connects each sender to the author of the preceding message. Set <code>collapse_sessions = TRUE</code> to treat consecutive messages from one sender as replies to the preceding sender. Set <code>network_type = "mention"</code> to show WhatsApp tags. Reparse with the current package to populate the <code>Mentions</code> column. A chat parsed with <code>anonymize = TRUE</code> uses <code>Person_X</code> labels.</p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="reference/plot_network.html">plot_network</a></span><span class="op">(</span><span class="va">data</span>, exclude_sm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="va">group</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/parse_chat.html">parse_chat</a></span><span class="op">(</span><span class="st">"group-export.zip"</span>, anonymize <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/plot_network.html">plot_network</a></span><span class="op">(</span><span class="va">group</span>, network_type <span class="op">=</span> <span class="st">"mention"</span>, exclude_sm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
-<div class="float">
-<img src="reference/figures/plot_network()_image.png" alt="Directed reply network for three participants"><div class="figcaption">Directed reply network for three participants</div>
-</div>
-<div class="section level4">
-<h4 id="replay-the-conversation">Replay the conversation<a class="anchor" aria-label="anchor" href="#replay-the-conversation"></a>
-</h4>
-<p>Set <code>mode = "timeline"</code> to replay the reply network one message at a time or one UTC day at a time. Select the counts you want with <code>edgetype</code>. Nodes appear as participants join the conversation, edge widths and labels show running totals, and increases flash briefly at each step. Play, pause, step forward or backward, or jump to the end. Click a participant or an edge to focus on its connections.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="reference/plot_network.html">plot_network</a></span><span class="op">(</span></span>
-<span>  <span class="va">data</span>,</span>
-<span>  mode <span class="op">=</span> <span class="st">"timeline"</span>,</span>
-<span>  step <span class="op">=</span> <span class="st">"day"</span>,</span>
-<span>  edgetype <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"TokCount"</span>, <span class="st">"EmojiCount"</span><span class="op">)</span>,</span>
-<span>  exclude_sm <span class="op">=</span> <span class="cn">TRUE</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p><a href="reference/figures/plot_network.html#timeline">Try the interactive timeline</a>.</p>
-<div class="float">
-<img src="reference/figures/plot_network()_timeline.png" alt="Reply activity timeline near the end of playback"><div class="figcaption">Reply activity timeline near the end of playback</div>
-</div>
-</div>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bibtex"><code class="sourceCode bibtex"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="va">@article</span>{<span class="ot">kohne2024chatdashboard</span>,</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  <span class="dt">title</span>={Chat{D}ashboard: {A} {F}ramework to collect, link, and process donated {W}hats{A}pp {C}hat {L}og {D}ata},</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  <span class="dt">author</span>={Kohne, Julian and Montag, Christian},</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  <span class="dt">journal</span>={Behavior Research Methods},</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>  <span class="dt">volume</span>={56},</span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>  <span class="dt">number</span> = {4},</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>  <span class="dt">pages</span>={3658--3684},</span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>  <span class="dt">year</span>={2024},</span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>  <span class="dt">publisher</span>={Springer},</span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>  <span class="dt">doi</span>={10.3758/s13428-023-02276-1}</span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a>}</span></code></pre></div>
+<hr>
+<p><a href="https://github.com/gesiscss/WhatsR/blob/master/guides/setup.md" class="external-link">Setup →</a></p>
 </div>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">
 <h2 data-toc-skip>Links</h2>
 <ul class="list-unstyled">
-<li><a href="https://cran.r-project.org/package=WhatsR" class="external-link">View on CRAN</a></li>
+<li><a href="https://cloud.r-project.org/package=WhatsR" class="external-link">View on CRAN</a></li>
 <li><a href="https://github.com/gesiscss/WhatsR/" class="external-link">Browse source code</a></li>
 <li><a href="https://github.com/gesiscss/WhatsR/issues" class="external-link">Report a bug</a></li>
 </ul>
