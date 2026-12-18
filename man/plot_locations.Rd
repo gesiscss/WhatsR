@@ -13,17 +13,19 @@ plot_locations(
   return_data = FALSE,
   jitter_value = NA,
   jitter_seed = 12345,
-  exclude_sm = FALSE
+  exclude_sm = FALSE,
+  tz = NULL
 )
 }
 \arguments{
 \item{data}{A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}}with anonymize= FALSE or anonymize = "add".}
 
-\item{names}{A vector of author names that the plots will be restricted to.}
+\item{names}{Senders to include. The default \code{"all"} includes everyone.
+WhatsR calculates the results as if excluded senders had never participated.}
 
-\item{starttime}{Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
+\item{starttime}{Inclusive start in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.}
 
-\item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
+\item{endtime}{Inclusive end in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.}
 
 \item{mapzoom}{Zoom level for a single location or coincident points. Distinct locations are fitted automatically. Default is 5.}
 
@@ -34,6 +36,10 @@ plot_locations(
 \item{jitter_seed}{Seed for adding random jitter to coordinates. Passed to \code{\link[base]{set.seed}}}
 
 \item{exclude_sm}{If TRUE, excludes WhatsApp System Messages, including when names are selected explicitly. Default is FALSE.}
+
+\item{tz}{Time zone for this call, including any date filters. By default
+  use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+  then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.}
 }
 \value{
 Plots for geolocation and/or a data frame of latitude and longitude coordinates

@@ -29,6 +29,22 @@ test_that("reaction-time heatmap ignores the final unanswered session", {
   expect_equal(result[["Median Reply time"]], 1)
 })
 
+test_that("heatmaps use the start of a reply and the end of the preceding streak", {
+  # In Berlin, Bob starts replying on Monday at 23:59 and finishes on Tuesday at 00:01.
+  chat <- data.frame(
+    Sender = c("Alice", "Bob", "Bob", "Carol"),
+    DateTime = as.POSIXct("2024-01-01 22:57:00", tz = "UTC") + 60 * c(0, 2, 4, 8),
+    TimeOrder = 1:4
+  )
+
+  for (measure in c("replytime", "reactiontime")) {
+    result <- plot_replytimes(chat, plot = "heatmap", type = measure,
+                              tz = "Europe/Berlin", return_data = TRUE)
+    expect_equal(result[["Median Reply time"]][result$day == "Monday" & result$hour == 23], 2)
+    expect_equal(result[["Median Reply time"]][result$day == "Tuesday" & result$hour == 0], 4)
+  }
+})
+
 test_that("a single message cannot form a reply interval", {
   chat <- data.frame(
     Sender = "Alice",

@@ -27,7 +27,8 @@ create_chatlog(
   consent = NA,
   n_consent = 1,
   date_format = NULL,
-  chat_type = NULL
+  chat_type = NULL,
+  tz = "Europe/Berlin"
 )
 }
 \arguments{
@@ -58,9 +59,9 @@ consent posts.}
 
 \item{n_deleted}{Number of additional deleted-message notices.}
 
-\item{startdate}{Earliest possible date for messages. Format is 'dd.mm.yyyy'. Timestamps for messages are created automatically between startdate and enddate. Input is interpreted as UTC}
+\item{startdate}{First local date to include, in 'dd.mm.yyyy' format.}
 
-\item{enddate}{Latest possible date for messages. Format is 'dd.mm.yyyy'. Timestamps for messages are created automatically between startdate and enddate. Input is interpreted as UTC}
+\item{enddate}{First local date to exclude, in 'dd.mm.yyyy' format.}
 
 \item{language}{Export language. Use a locale tag such as "fr-FR" or "ja-JP", or a
 recorded system language name, for fixtures based on real Android or
@@ -74,7 +75,8 @@ phone clock settings.}
 
 \item{path}{Existing directory in which to save the export, or NA to return it without writing a file. Defaults to getwd().}
 
-\item{chatname}{Name for the created .txt file.}
+\item{chatname}{File name without the .txt extension. If the file already
+exists in \code{path}, the function stops and leaves the file unchanged.}
 
 \item{consent}{Optional single-line consent message. Pass the same text to
 \code{parse_chat(consent = ...)} to exercise consent filtering. Default is
@@ -94,6 +96,10 @@ DF08 (2026.08.19), and DF09 (2026-08-19).}
 observed for the requested platform and locale. NULL uses the one-to-one
 notice templates. Group examples use the
 exporting phone's point of view and default to three chatters.}
+
+\item{tz}{Time zone of the simulated phone, from \code{OlsonNames()}.
+Defaults to \code{"Europe/Berlin"}. Use the same zone in \code{parse_chat()}.
+Generated timestamps skip local times that do not exist when clocks advance.}
 }
 \value{
 A character vector with one entry per generated message. When path is supplied, the function also writes the export to a .txt file.

@@ -121,6 +121,15 @@ locale_profile_matches <- function(profiles, language) {
   profiles[keep, , drop = FALSE]
 }
 
+# Report only what the matching export formats have in common.
+export_language <- function(language, locales) {
+  if (language != "auto") return(language)
+  locales <- unique(locales)
+  if (length(locales) == 1L) return(locales)
+  languages <- unique(sub("-.*", "", locales))
+  if (length(languages) == 1L) languages else NA_character_
+}
+
 profile_lines <- function(values) {
   unique(unlist(strsplit(values[!is.na(values) & nzchar(values)], "\n", fixed = TRUE), use.names = FALSE))
 }

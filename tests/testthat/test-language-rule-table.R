@@ -1,3 +1,13 @@
+test_that("export language reflects the specificity of matching locales", {
+  expect_identical(export_language("auto", "de-DE"), "de-DE")
+  expect_identical(export_language("auto", c("en-GB", "en-US")), "en")
+  expect_identical(export_language("auto", c("es-419", "es-ES")), "es")
+  expect_identical(export_language("auto", c("fr-CA", "fr-FR")), "fr")
+  expect_identical(export_language("auto", c("en-US", "mt-MT")), NA_character_)
+  expect_identical(export_language("auto", character()), NA_character_)
+  expect_identical(export_language("en-US", c("en-US", "en-GB")), "en-US")
+})
+
 test_that("locale, timestamp and export rule tables have independent schemas", {
   read_table <- function(file) {
     path <- system.file("extdata", "parser", file, package = "WhatsR",

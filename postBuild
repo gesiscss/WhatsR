@@ -16,4 +16,3 @@ ln -sfn "$quarto_root/bin/quarto" "$HOME/.local/bin/quarto"
 ln -sfn "$quarto_root/bin/tools/x86_64/pandoc" "$quarto_root/bin/tools/pandoc"
 
 "$HOME/.local/bin/quarto" --version
-python3 -m pip install jupyterlab-quarto

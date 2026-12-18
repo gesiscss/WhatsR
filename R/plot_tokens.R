@@ -1,9 +1,10 @@
 #' @title Visualizing token distribution per person
 #' @description Visualizing token distribution per person
 #' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}}.
-#' @param names A vector of author names that the plots will be restricted to.
-#' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
+#' @param names Senders to include. The default \code{"all"} includes everyone.
+#'   WhatsR calculates the results as if excluded senders had never participated.
+#' @param starttime Inclusive start in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
+#' @param endtime Inclusive end in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
 #' @param plot The type of plot to be used. Options include "bar","box","violin" and "cumsum". Default is "bar". NA values will be removed before plotting. For "violin", Senders with less than 2 messages are removed.
 #' @param return_data If TRUE, returns the subsetted data frame. Default is FALSE.
 #' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
@@ -12,6 +13,9 @@
 #' @importFrom dplyr group_by
 #' @importFrom dplyr summarise
 #' @importFrom methods is
+#' @param tz Time zone for this call, including any date filters. By default
+#'   use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+#'   then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.
 #' @export
 #' @return Plots showcasing the distribution of tokens per person
 #' @examples
@@ -25,7 +29,10 @@ plot_tokens <- function(data,
                         endtime = "2200-01-01 00:00",
                         plot = "bar",
                         return_data = FALSE,
-                        exclude_sm = FALSE) {
+                        exclude_sm = FALSE,
+                        tz = NULL) {
+  tz <- chat_time_zone(data, tz)
+  data <- chat_display_times(data, tz)
 
   # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
   tokens <- freq <- word <- Sender <- TokCount <- DateTime <- total <- NULL
@@ -33,15 +40,14 @@ plot_tokens <- function(data,
   # catching bad params
 
   # checking data
-  if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  require_chat_columns(data, c("DateTime", "Sender", "TokCount"))
   if (nrow(data) == 0) stop("No messages available for token plotting.", call. = FALSE)
   sender_levels <- sort(unique(as.character(data$Sender)))
   sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
-  # start- and endtime are convertable to POSIXct
-  if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (is.character(endtime) == FALSE | is.na(as.POSIXct(endtime,tz = "UTC"))) stop("endtime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (as.POSIXct(starttime,tz = "UTC") >= as.POSIXct(endtime,tz = "UTC")) stop("starttime has to be before endtime.")
+  bounds <- chat_bounds(starttime, endtime, tz)
+  starttime <- max(bounds[1L], min(data$DateTime, na.rm = TRUE))
+  endtime <- min(bounds[2L], max(data$DateTime, na.rm = TRUE))
 
   # return_data must be bool
   if (!is.logical(return_data)) stop("'return_data' has to be either TRUE or FALSE.")
@@ -52,19 +58,6 @@ plot_tokens <- function(data,
   # exclude_sm must be bool
   if (!is.logical(exclude_sm)) stop("exclude_sm has to be either TRUE or FALSE.")#
 
-  # setting starttime
-  if (as.POSIXct(starttime,tz = "UTC") <= min(data$DateTime)) {
-    starttime <- min(data$DateTime)
-  } else {
-    starttime <- as.POSIXct(starttime,tz = "UTC")
-  }
-
-  # setting endtime
-  if (as.POSIXct(endtime,tz = "UTC") >= max(data$DateTime)) {
-    endtime <- max(data$DateTime)
-  } else {
-    endtime <- as.POSIXct(endtime,tz = "UTC")
-  }
 
   # setting names argument
   if (length(names) == 1 && names == "all") {
@@ -83,14 +76,12 @@ plot_tokens <- function(data,
   }
 
   # tailoring data
-  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  keep <- !is.na(data$DateTime) & is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
   if (exclude_sm) keep <- keep & !is_chat_system_message(data)
   data <- data[keep, , drop = FALSE]
   if (nrow(data) == 0) stop("No messages available for token plotting after filtering.", call. = FALSE)
   if (all(is.na(data$TokCount))) stop("No token counts available in the selected messages.", call. = FALSE)
-  time_label <- paste(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"),
-                      format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), sep = " to ")
-  time_label <- paste0(time_label, " UTC")
+  time_label <- chat_period_label(starttime, endtime, tz)
   plot_theme <- theme_minimal(base_size = 12) +
     theme(plot.title = element_text(face = "bold"),
           plot.subtitle = element_text(colour = "grey35"),

@@ -27,3 +27,13 @@ test_that("parse_chat detects a hyphenated iOS export without system notices", {
     expect_identical(parsed$SystemMessage, rep(NA_character_, n))
   }
 })
+
+test_that("iPhone exports handle missing and repeated Berlin clock times explicitly", {
+  path <- tempfile(fileext = ".txt")
+  on.exit(unlink(path))
+  writeLines(c("[31/03/2024, 02:15:00] Alice: Spring", "[27/10/2024, 02:15:00] Bob: Autumn"), path)
+  expect_warning(chat <- parse_chat(path, date_order = "dmy"), "do not exist in Europe/Berlin")
+  expect_identical(format(chat$DateTime, "%H:%M", tz = "UTC"), c(NA_character_, "01:15"))
+  expect_no_warning(utc <- parse_chat(path, date_order = "dmy", tz = "UTC"))
+  expect_identical(format(utc$DateTime, "%H:%M"), c("02:15", "02:15"))
+})

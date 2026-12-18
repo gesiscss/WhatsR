@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">WhatsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -32,6 +32,36 @@
       <small>Source: <a href="https://github.com/gesiscss/WhatsR/blob/HEAD/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.1.1" id="whatsr-111">WhatsR 1.1.1<a class="anchor" aria-label="anchor" href="#whatsr-111"></a></h2>
+<div class="section level3">
+<h3 id="chat-parsing-1-1-1">Chat parsing<a class="anchor" aria-label="anchor" href="#chat-parsing-1-1-1"></a></h3>
+<ul><li>With <code>language = "auto"</code>, <code><a href="../reference/parse_chat.html">parse_chat()</a></code> now records the exact export locale when possible, a shared language code such as <code>"en"</code> when several locales match, or <code>NA_character_</code> when the language is unclear. Explicit language choices are unchanged.</li>
+<li>Anonymized links now omit subdomains. For example, <code>alice.example.co.uk</code> becomes <code>example.co.uk</code> and <code>alice.github.io</code> becomes <code>github.io</code>. WhatsR uses a bundled copy of the ICANN rules from the <a href="https://publicsuffix.org/list/" class="external-link">Public Suffix List</a> for offline processing.</li>
+<li>Fixed a bug that could assign text emoticons to the wrong message or prevent parsing when every message contained the same number of emoticons. <code>Smilies</code> now keeps one list entry per message.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="changes-to-timestamp-handling-1-1-1">Changes to timestamp handling<a class="anchor" aria-label="anchor" href="#changes-to-timestamp-handling-1-1-1"></a></h3>
+<ul><li>Filters now accept only <code>YYYY-MM-DD</code> and <code>YYYY-MM-DD HH:MM</code>. Invalid or nonexistent local times raise an error. Repeated times use the later occurrence.</li>
+<li>When <code><a href="../reference/parse_chat.html">parse_chat()</a></code> warns about ambiguous dates, <code>attr(chat, "ambiguous_dates")</code> records the affected rows and both possible date orders. The attribute is absent when no affected rows remain.</li>
+<li>
+<code><a href="../reference/create_chatlog.html">create_chatlog()</a></code> now generates valid local timestamps in the simulated phone’s time zone. Its new <code>tz</code> argument defaults to <code>"Europe/Berlin"</code>, like <code><a href="../reference/parse_chat.html">parse_chat()</a></code>.</li>
+<li>
+<strong>The default time zone has changed from UTC to Europe/Berlin.</strong> WhatsApp exports do not reliably include a time zone. Set <code>tz</code> in <code><a href="../reference/parse_chat.html">parse_chat()</a></code> to the phone’s time zone at export. Use <code>tz = "UTC"</code> to reproduce the previous interpretation.</li>
+<li>Each parsed chat records the time zone in <code>attr(chat, "tz")</code>. Set <code>verbose = TRUE</code> to print it during parsing.</li>
+<li>The parser applies the UTC offset for each date. When clocks go back, it uses the later occurrence of a repeated time. When clocks go forward, it returns <code>NA</code> and warns about times that do not exist.</li>
+<li>Fixed an Android parsing error that could shift messages sent between 05:00 and 06:59 forward by 12 hours in 24-hour exports.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="analysis-and-visualization-1-1-1">Analysis and visualization<a class="anchor" aria-label="anchor" href="#analysis-and-visualization-1-1-1"></a></h3>
+<ul><li>New default ChatDashboard donations use WhatsR’s anonymized column names. Plots and the Chat Explorer report missing required columns. Summaries omit the time period when timestamps were excluded.</li>
+<li>Fixed a privacy issue in HTML transcripts and the Chat Explorer. Removing <code>Message</code> could expose original sender names in an anonymized view. Both now check all nine potentially identifying columns.</li>
+<li>Plots, summaries and <code><a href="../reference/tailor_chat.html">tailor_chat()</a></code> use the chat’s time zone for date filters and time-based grouping. If the chat has no <code>tz</code> attribute, they use the timestamp column’s time zone and fall back to UTC.</li>
+<li>Set <code>tz</code> for an individual plot or summary to compare chats in a common time zone without changing the original data. Plot subtitles display the time zone used.</li>
+<li>The Chat Explorer, network timelines and HTML transcripts now use the chat’s local dates and times by default.</li>
+<li>Updated the WhatsR logo, example charts and transcript previews.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.1.0" id="whatsr-110">WhatsR 1.1.0<a class="anchor" aria-label="anchor" href="#whatsr-110"></a></h2>
 <ul><li><p>WhatsR now requires R 4.3.0 or later.</p></li>
@@ -60,7 +90,7 @@
 <li><p>Added compact console output for chat summaries and corrected Unicode emoji dictionary parsing.</p></li>
 </ul></div>
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="1.0.6" id="whatsr-106">WhatsR 1.0.6<a class="anchor" aria-label="anchor" href="#whatsr-106"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.0.6" id="whatsr-106">WhatsR 1.0.6<a class="anchor" aria-label="anchor" href="#whatsr-106"></a></h2><p class="text-muted">CRAN release: 2025-07-14</p>
 <ul><li>Updated parser to handle new chat log export document structure across all supported OS and languages</li>
 <li>Updated RegExes for detecting new or changed WhatsApp System Messages</li>
 <li>Added new system message detection RegExes for <code>MetaAI</code> chat bot inclusion in chats</li>
@@ -76,13 +106,13 @@
 <li>Switched to <code>leaflet</code> for <code><a href="../reference/plot_locations.html">plot_locations()</a></code> for better interactivity</li>
 </ul></div>
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="1.0.4" id="whatsr-104">WhatsR 1.0.4<a class="anchor" aria-label="anchor" href="#whatsr-104"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.0.4" id="whatsr-104">WhatsR 1.0.4<a class="anchor" aria-label="anchor" href="#whatsr-104"></a></h2><p class="text-muted">CRAN release: 2024-01-29</p>
 <ul><li>Updated Regexes, tests, and testing files to new WhatsApp document structure</li>
 <li>Renamed <code>plot_location()</code> to <code><a href="../reference/plot_locations.html">plot_locations()</a></code>
 </li>
 </ul></div>
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="1.0.2" id="whatsr-102">WhatsR 1.0.2<a class="anchor" aria-label="anchor" href="#whatsr-102"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.0.2" id="whatsr-102">WhatsR 1.0.2<a class="anchor" aria-label="anchor" href="#whatsr-102"></a></h2><p class="text-muted">CRAN release: 2023-11-21</p>
 <ul><li>Temporarily removed <code><a href="../reference/plot_locations.html">plot_locations()</a></code> functions until updated <code>ggmap</code> version becomes available on CRAN</li>
 <li>Added <code><a href="https://rdrr.io/pkg/stringi/man/stri_enc_tonative.html" class="external-link">stringi::stri_enc_tonative()</a></code> in tests and examples to avoid character encoding issues</li>
 <li>Fixed a bug in all heatmaps where width could be displayed incorrectly by adding <code>width = n</code> parameter</li>
@@ -90,11 +120,11 @@
 <li>Converted <code><a href="../reference/download_emoji.html">download_emoji()</a></code> function to rely on unicode websites instead of Emojipedia</li>
 <li>Added code to remove NAs before passing objects to <code>ggplot2</code> to remove warnings</li>
 <li>Ordering dataframes by <code>TimeOrder</code> column for plotting functions</li>
-<li>Fixed issue in <code><a href="../reference/plot_network.html">plot_network()</a></code> by using <code><a href="https://rdrr.io/pkg/dplyr/man/desc.html" class="external-link">dplyr::desc()</a></code> instead of <code><a href="https://rdrr.io/r/stats/dist.html" class="external-link">stats::dist()</a></code>
+<li>Fixed issue in <code><a href="../reference/plot_network.html">plot_network()</a></code> by using <code><a href="https://dplyr.tidyverse.org/reference/desc.html" class="external-link">dplyr::desc()</a></code> instead of <code><a href="https://rdrr.io/r/stats/dist.html" class="external-link">stats::dist()</a></code>
 </li>
 </ul></div>
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="1.0.1" id="whatsr-101">WhatsR 1.0.1<a class="anchor" aria-label="anchor" href="#whatsr-101"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.0.1" id="whatsr-101">WhatsR 1.0.1<a class="anchor" aria-label="anchor" href="#whatsr-101"></a></h2><p class="text-muted">CRAN release: 2023-06-01</p>
 <ul><li>First CRAN release</li>
 </ul></div>
     <div class="section level2">

@@ -39,6 +39,33 @@ test_that("the explorer filters and searches the active privacy view", {
   })
 })
 
+test_that("the explorer checks every potentially identifying column", {
+  path <- system.file("extdata", "examples", "englishandroid24h.txt", package = "WhatsR")
+  combined <- parse_chat(path, anonymize = "add")
+  combined$Message <- NULL
+  expect_identical(chat_explorer_views(combined), c("anonymous", "raw"))
+  private <- chat_explorer_view(combined, "anonymous")
+  expect_identical(private$Sender, as.character(combined$Sender_anon))
+  combined$Sender_anon <- NULL
+  expect_error(explore_chat(combined, view = "anonymous", launch = FALSE), "unavailable")
+  expect_error(explore_chat(combined, launch = FALSE), "unavailable")
+
+  anonymous <- parse_chat(path, anonymize = TRUE)[1, , drop = FALSE]
+  anonymous$Location <- "live location shared"
+  expect_identical(chat_explorer_views(anonymous), "anonymous")
+  originals <- list(
+    Sender = "Alice", Message = NA_character_, Flat = "private", TokVec = I(list("private")),
+    SystemMessage = "Alice joined", URL = I(list("https://example.org/private")),
+    Media = "Alice.jpg", Location = "51.5, 0.1", Mentions = I(list("@Alice"))
+  )
+  for (column in names(originals)) {
+    mixed <- anonymous
+    mixed[[column]] <- originals[[column]]
+    expect_identical(chat_explorer_views(mixed), "raw", info = column)
+    expect_error(chat_explorer_view(mixed, "anonymous"), "unavailable", info = column)
+  }
+})
+
 test_that("the overview shows activity across quiet periods in long chats", {
   skip_if_not_installed("shiny")
   data <- data.frame(DateTime = as.POSIXct(c("2010-03-19", "2022-12-22"), tz = "UTC"),

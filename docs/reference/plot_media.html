@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">WhatsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,7 +51,8 @@
 <span>  plot <span class="op">=</span> <span class="st">"bar"</span>,</span>
 <span>  exclude_sm <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  max_categories <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  top <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  top <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  tz <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -64,15 +65,16 @@
 
 
 <dt id="arg-names">names<a class="anchor" aria-label="anchor" href="#arg-names"></a></dt>
-<dd><p>A vector of author names that the plots will be restricted to.</p></dd>
+<dd><p>Senders to include. The default <code>"all"</code> includes everyone.
+WhatsR calculates the results as if excluded senders had never participated.</p></dd>
 
 
 <dt id="arg-starttime">starttime<a class="anchor" aria-label="anchor" href="#arg-starttime"></a></dt>
-<dd><p>Datetime that is used as the minimum boundary for exclusion. Is parsed with <code><a href="https://rdrr.io/r/base/as.POSIXlt.html" class="external-link">as.POSIXct</a></code>. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.</p></dd>
+<dd><p>Inclusive start in the analysis time zone. Use <code>YYYY-MM-DD</code> (midnight) or <code>YYYY-MM-DD HH:MM</code>.</p></dd>
 
 
 <dt id="arg-endtime">endtime<a class="anchor" aria-label="anchor" href="#arg-endtime"></a></dt>
-<dd><p>Datetime that is used as the maximum boundary for exclusion. Is parsed with <code><a href="https://rdrr.io/r/base/as.POSIXlt.html" class="external-link">as.POSIXct</a></code>. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.</p></dd>
+<dd><p>Inclusive end in the analysis time zone. Use <code>YYYY-MM-DD</code> (midnight) or <code>YYYY-MM-DD HH:MM</code>.</p></dd>
 
 
 <dt id="arg-use-filetype">use_filetype<a class="anchor" aria-label="anchor" href="#arg-use-filetype"></a></dt>
@@ -107,6 +109,12 @@ Passing FALSE issues a warning.</p></dd>
 <dt id="arg-top">top<a class="anchor" aria-label="anchor" href="#arg-top"></a></dt>
 <dd><p>Positive whole number of categories to show in the splitbar, ranked by total occurrences across selected senders. The default, NULL, adds no cap. Cannot be combined with min_occur greater than 1. The returned counts include all categories when top is used.</p></dd>
 
+
+<dt id="arg-tz">tz<a class="anchor" aria-label="anchor" href="#arg-tz"></a></dt>
+<dd><p>Time zone for this call, including any date filters. By default
+  use the chat's <code>tz</code> attribute, then the time zone of <code>DateTime</code>,
+  then UTC. Choose a name from <code><a href="https://rdrr.io/r/base/timezones.html" class="external-link">OlsonNames()</a></code> to compare chats in one zone.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -138,4 +146,3 @@ Passing FALSE issues a warning.</p></dd>
 
 
   </body></html>
-

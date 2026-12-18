@@ -27,6 +27,9 @@ build_docs <- function(output) {
   cat("^man/figures$\n", file = file.path(stage, ".Rbuildignore"), append = TRUE)
 
   readme <- readLines("README.md", encoding = "UTF-8")
+  # The README guides live on GitHub, outside the generated website.
+  readme <- gsub("](guides/", "](https://github.com/gesiscss/WhatsR/blob/master/guides/",
+                 readme, fixed = TRUE)
   readme <- gsub("docs/reference/figures/)", "reference/figures/index.html)",
                 readme, fixed = TRUE)
   readme <- gsub("docs/reference/figures/([[:alnum:]_-]+\\.html)(#[[:alnum:]_-]+)?\\)",

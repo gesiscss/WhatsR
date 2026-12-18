@@ -6,9 +6,11 @@
 ^postBuild$
 ^\.github$
 ^docs$
+^guides$
 ^cran-comments\.md$
 ^CRAN-SUBMISSION$
 ^LICENSE$
 ^_pkgdown\.yml$
 ^tools/build-docs\.R$
+^tools/release-tests$
 (^|/)Rplots\.pdf$

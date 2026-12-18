@@ -249,10 +249,8 @@ chat_explorer_plot_controls <- function(name, spec, id, read, view, has_aliases)
 
 chat_explorer_plot_args <- function(name, spec, data, read, view, feature_settings = NULL) {
   shiny::validate(shiny::need(nrow(data) > 0L, "No messages match the shared filters."))
-  # The R plotting functions require a nonzero time range, even for one message.
-  period <- range(data$DateTime) + c(-1, 1)
-  args <- list(data = data, starttime = format(period[1L], "%Y-%m-%d %H:%M:%S", tz = "UTC"),
-               endtime = format(period[2L], "%Y-%m-%d %H:%M:%S", tz = "UTC"))
+  # The Explorer has already selected the messages in the requested date range.
+  args <- list(data = data)
   style <- read("plot", unname(spec$styles[1L]))
   if (length(spec$styles)) args$plot <- style
 

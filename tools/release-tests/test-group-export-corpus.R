@@ -1,6 +1,6 @@
 test_that("all indexed group ZIPs match the native group history", {
   root <- Sys.getenv("WHATSR_GROUP_CORPUS")
-  skip_if(!nzchar(root), "External group corpus not configured")
+  if (!dir.exists(root)) stop("Set WHATSR_GROUP_CORPUS to the group export folder.")
   index <- read.delim(file.path(root, "group-language-exports.tsv"), check.names = FALSE)
   expect_identical(as.integer(table(tolower(index$platform))), c(328L, 154L))
   archives <- file.path(root, index$archive)
@@ -46,7 +46,7 @@ test_that("all indexed group ZIPs match the native group history", {
     # The controlled chat occurred on December 10, 2026. All its dates
     # were recorded on this date, including the exports with short years.
     order <- if (fields[1L] %in% c(26L, 2026L)) "ymd" else if (fields[1L] == 12L) "mdy" else "dmy"
-    d <- parse_chat(archives[i], date_order = order, anonymize = FALSE, rpnl = "\n")
+    d <- parse_chat(archives[i], tz = "UTC", date_order = order, anonymize = FALSE, rpnl = "\n")
     expected <- if (ios) ios_notices else android_notices
     n <- if (ios) 197L else 205L
     # The disappearing user message was still present in early iPhone exports.

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">WhatsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,7 +39,7 @@
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">summarize_chat</span><span class="op">(</span><span class="va">data</span>, exclude_sm <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">summarize_chat</span><span class="op">(</span><span class="va">data</span>, exclude_sm <span class="op">=</span> <span class="cn">FALSE</span>, tz <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -47,11 +47,19 @@
 
 
 <dl><dt id="arg-data">data<a class="anchor" aria-label="anchor" href="#arg-data"></a></dt>
-<dd><p>A 'WhatsApp' chat log that was parsed with <code><a href="parse_chat.html">parse_chat</a></code>.</p></dd>
+<dd><p>A 'WhatsApp' chat log that was parsed with <code><a href="parse_chat.html">parse_chat</a></code>.
+If you filtered the chat with <code><a href="tailor_chat.html">tailor_chat</a></code>, the summary
+treats excluded senders as if they had never participated.</p></dd>
 
 
 <dt id="arg-exclude-sm">exclude_sm<a class="anchor" aria-label="anchor" href="#arg-exclude-sm"></a></dt>
 <dd><p>If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.</p></dd>
+
+
+<dt id="arg-tz">tz<a class="anchor" aria-label="anchor" href="#arg-tz"></a></dt>
+<dd><p>Time zone for this call, including any date filters. By default
+  use the chat's <code>tz</code> attribute, then the time zone of <code>DateTime</code>,
+  then UTC. Choose a name from <code><a href="https://rdrr.io/r/base/timezones.html" class="external-link">OlsonNames()</a></code> to compare chats in one zone.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -96,4 +104,3 @@
 
 
   </body></html>
-

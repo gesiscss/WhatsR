@@ -13,17 +13,21 @@ plot_replytimes(
   aggregate_sessions = TRUE,
   plot = "box",
   type = "replytime",
-  exclude_sm = FALSE
+  exclude_sm = FALSE,
+  tz = NULL
 )
 }
 \arguments{
 \item{data}{A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}}.}
 
-\item{names}{A vector of author names that the plots will be restricted to.}
+\item{names}{Senders to include. The default \code{"all"} includes everyone.
+WhatsR removes other senders before calculating reply times. If Alice,
+Bob and Carla post in that order, excluding Bob measures Carla's reply
+from Alice's message. Removing a sender can also merge message streaks.}
 
-\item{starttime}{Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
+\item{starttime}{Inclusive start in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.}
 
-\item{endtime}{Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.}
+\item{endtime}{Inclusive end in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.}
 
 \item{return_data}{If TRUE, returns a data frame of response times extracted from the chat for more elaborate plotting. Default is FALSE.}
 
@@ -34,6 +38,10 @@ plot_replytimes(
 \item{type}{If "replytime", plots display how much time it takes authors to reply to previous message, if "reactiontime", plots display how much time it takes for authors to get responded to.}
 
 \item{exclude_sm}{If TRUE, excludes the WhatsApp System Messages from the data. Default is FALSE.}
+
+\item{tz}{Time zone for this call, including any date filters. By default
+  use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+  then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.}
 }
 \value{
 Plots for Replytimes or Reactiontimes of authors. Input will be ordered by TimeOrder column.

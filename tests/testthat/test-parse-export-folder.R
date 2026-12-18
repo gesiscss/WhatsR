@@ -26,6 +26,31 @@ test_that("a folder resolves its real transcript alongside attachments", {
   expect_error(parse_chat(folder), "No WhatsApp transcript")
 })
 
+test_that("ZIPs ignore ordinary attachments but reject competing transcripts", {
+  skip_if(!nzchar(Sys.which("zip")), "zip executable unavailable")
+  root <- tempfile()
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE))
+  archive <- file.path(root, "export.zip")
+  add_file <- function(name, lines) {
+    path <- file.path(root, name)
+    writeLines(lines, path)
+    expect_equal(utils::zip(archive, path, flags = "-jq"), 0L)
+  }
+
+  add_file("notes.txt", rep("Ordinary text attachment", 100))
+  add_file("empty.txt", character())
+  expect_error(parse_chat(archive), "No recognizable WhatsApp transcript")
+  add_file("conversation.txt", c("1/29/18, 12:24 - Alice: Hi", "1/29/18, 12:25 - Bob: Hello"))
+  expect_equal(parse_chat(archive)$Sender, c("Alice", "Bob"))
+
+  # Neither more messages nor the standard iPhone filename should break a tie.
+  add_file("attached.TXT", "1/29/18, 12:26 - Carol: Hi")
+  expect_error(parse_chat(archive), "Multiple possible WhatsApp transcripts")
+  add_file("_chat.txt", "[1/29/2026, 12:27:00] Dave: Hi")
+  expect_error(parse_chat(archive), "Multiple possible WhatsApp transcripts")
+})
+
 test_that("archive-only export folders use the normal ZIP reader", {
   skip_if(!nzchar(Sys.which("zip")), "zip executable unavailable")
   root <- tempfile()

@@ -14,14 +14,16 @@ parse_chat(
   smilie_dictionary = "wikipedia",
   rpnl = " start_newline ",
   verbose = FALSE,
-  date_order = "auto"
+  date_order = "auto",
+  tz = "Europe/Berlin"
 )
 }
 \arguments{
 \item{path}{A path to an exported .txt transcript, a .zip archive, or a folder
 containing one export. In a folder, the parser uses a single recognizable
 top-level .txt transcript, or a single .zip if no transcript is found.
-If several files qualify, pass the desired file path.}
+If a folder or ZIP contains several possible chat transcripts, parsing
+stops. Extract the intended .txt file if needed and pass its path.}
 
 \item{os}{Operating system of the phone the chat was exported from. Default "auto" tries to automatically detect the OS. Also supports "android" or "ios".}
 
@@ -29,17 +31,25 @@ If several files qualify, pass the desired file path.}
 WhatsApp language markers. Both platforms accept locale tags such as "fr-FR"
 or "ja-JP", recorded system language names, "german", and "english". The
 localized one-to-one and group notice and attachment rules come from real exports.
-Several language settings can produce identical text. In that case
-the language attribute remains "auto" unless a language was supplied.}
+With automatic detection, \code{attr(chat, "language")} records the exact
+locale (e.g. \code{"de-DE"}) if unique, the shared language code (e.g.
+\code{"en"}) if only the language is clear, or \code{NA_character_} if
+multiple languages match. An explicit language is recorded as supplied.}
 
 \item{anonymize}{TRUE results in the vector of sender names being anonymized and columns containing personal identifiable information to be deleted or restricted, FALSE displays the actual names and all content, "add" adds
-anonymized columns to the full info columns. With TRUE, URL contains only bare
-domain names. With "add", URL_anon contains only bare domain names and URL
-retains the original links. Links without a domain are recorded as NA in the
-anonymized column. Do not blindly trust this and always double check.}
+anonymized columns to the full info columns. With TRUE, URL contains only the
+domain directly above the ICANN public suffix, including that suffix. For
+example, alice.example.co.uk becomes example.co.uk and alice.github.io becomes
+github.io. With "add", URL_anon contains these domains and URL retains the
+original links. Links without a usable domain are recorded as NA. Review
+the remaining domains before sharing data.}
 
-\item{consent}{String containing a consent message. Only chatters who posted this exact message are retained. WhatsApp System Messages are retained and do not count as consent. If no rows remain,
-returns a data frame with zero rows. Default is NA, which keeps all messages.}
+\item{consent}{The default \code{NA} keeps all messages. Set an exact consent
+message to keep only messages from senders who posted it. The filter keeps
+system notices, which never count as consent. Their text in \code{SystemMessage}
+can include names or phone numbers of people who did not consent.
+\code{anonymize = TRUE} removes this column but keeps the notice rows.
+If no rows remain, the function returns a data frame with zero rows.}
 
 \item{emoji_dictionary}{Dictionary for emoji matching. Can use a version included in this package when set to "internal" or
 an updated data frame created by \code{\link[WhatsR]{download_emoji}} passed as a character string containing the path to the file.}
@@ -58,6 +68,10 @@ Android locale format when available. Ambiguous iPhone dates warn once and
 default to day/month/year. The iPhone system language alone cannot distinguish
 December 6 from June 12. Supply "mdy", "dmy", or "ymd" when the order is known.
 An explicit order must be valid for every timestamp.}
+
+\item{tz}{Time zone set on the phone at export. Defaults to \code{"Europe/Berlin"}.
+  See \code{OlsonNames()} for valid names. With \code{verbose = TRUE} the
+  parser prints the zone used.}
 }
 \value{
 A data frame with one row per message. \code{Mentions} is a list
@@ -67,7 +81,11 @@ A data frame with one row per message. \code{Mentions} is a list
   tags use the same \code{@Person_X} labels as the anonymized senders. With
   \code{anonymize = "add"}, those tags are in \code{Mentions_anon}.
   Tags that cannot be matched to a retained sender are omitted from the
-  anonymized columns.
+  anonymized columns. The \code{tz} attribute records the time zone used for
+  \code{DateTime}. When automatic date detection has to guess, the
+  \code{ambiguous_dates} attribute lists the affected one-based \code{rows}
+  in the returned data frame, the \code{assumed} date order and the
+  \code{alternative} order. It is absent if no affected rows remain.
 }
 \description{
 Creates a data frame from an exported 'WhatsApp' chat log containing one row per message. Some columns
@@ -75,9 +93,10 @@ are saved as lists using the I() function so that multiple elements can be store
 the general structure of one row per message. These columns should be treated as lists or unlisted first.
 }
 \details{
-Export timestamps usually contain the phone's local clock time without
-  a time zone. WhatsR stores these clock readings in UTC without converting
-  them from the phone's time zone.
+WhatsApp exports do not reliably include a time zone. The parser
+  interprets the exported clock times in \code{tz}, applying the offset for
+  each date. For a repeated hour it uses the later occurrence. A nonexistent
+  time produces \code{NA} and a warning.
 }
 \examples{
 data <- parse_chat(system.file("extdata", "examples", "englishandroid24h.txt", package = "WhatsR"))

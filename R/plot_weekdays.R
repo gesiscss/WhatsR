@@ -1,8 +1,8 @@
 chat_weekday_names <- c("Sunday", "Monday", "Tuesday", "Wednesday",
                         "Thursday", "Friday", "Saturday")
 
-chat_weekday <- function(utc) {
-  chat_weekday_names[utc$wday + 1L]
+chat_weekday <- function(local_time) {
+  chat_weekday_names[local_time$wday + 1L]
 }
 
 heatmap_weekday <- function(day) {

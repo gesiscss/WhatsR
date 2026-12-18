@@ -1,9 +1,12 @@
 #' @title Visualizing reply and mention networks in 'WhatsApp' chat logs
 #' @description Shows a summary or an animated timeline of directed interactions between authors.
 #' @param data A 'WhatsApp' chatlog that was parsed with \code{\link[WhatsR]{parse_chat}}.
-#' @param names A vector of author names that the visualization will be restricted to. Non-listed authors will be removed.
-#' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
+#' @param names Senders to include. The default \code{"all"} includes everyone.
+#'   WhatsR removes other senders before inferring replies in both summary
+#'   and timeline mode. If Alice, Bob and Carla post in that order, excluding
+#'   Bob makes Carla's message count as a reply to Alice.
+#' @param starttime Inclusive start in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
+#' @param endtime Inclusive end in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
 #' @param return_data If TRUE, returns counts for each directed pair, with the
 #'   original names in \code{Sender} and \code{AnsweredTo}. The legacy
 #'   \code{Interaction} label may be shared by multiple pairs. Mention mode
@@ -26,7 +29,7 @@
 #'   \code{collapse_sessions = FALSE}.
 #' @param mode "summary" shows aggregated interactions for the selected period.
 #'   "timeline" animates cumulative reply activity.
-#' @param step Playback advances by "message" or by UTC "day". Day playback
+#' @param step Playback advances by "message" or by calendar "day" in the analysis time zone. Day playback
 #'   includes quiet days. Applies in timeline mode.
 #' @importFrom data.table .I
 #' @importFrom data.table .N
@@ -39,6 +42,9 @@
 #' or click an arrow to highlight that interaction and its endpoints. Click an empty
 #' part of the canvas to restore the full network. Timeline edges show running
 #' totals and briefly highlight increases as playback advances.
+#' @param tz Time zone for this call, including any date filters. By default
+#'   use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+#'   then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.
 #' @export
 #' @return An interactive network. With \code{return_data = TRUE}, summary mode
 #'   returns a data frame of directed pairs and timeline mode returns playback data.
@@ -58,32 +64,38 @@ plot_network <- function(data,
                          exclude_sm = FALSE,
                          network_type = c("reply", "mention"),
                          mode = c("summary", "timeline"),
-                         step = c("message", "day")) {
+                         step = c("message", "day"),
+                         tz = NULL) {
+  tz <- chat_time_zone(data, tz)
+  data <- chat_display_times(data, tz)
   mode <- match.arg(mode)
   network_type <- match.arg(network_type)
   if (mode == "timeline") {
     if (network_type != "reply") {
       stop('Timeline mode requires network_type = "reply".', call. = FALSE)
     }
-    if (missing(edgetype)) edgetype <- base::names(network_timeline_metrics)
+    if (missing(edgetype)) {
+      edgetype <- base::names(network_timeline_metrics)
+    } else if (is.character(edgetype) && all(edgetype %in% base::names(network_timeline_metrics))) {
+      require_chat_columns(data, unname(network_metric_columns[edgetype]))
+    }
     return(draw_network_timeline(data, names, starttime, endtime, match.arg(step),
-                                 collapse_sessions, edgetype, exclude_sm, return_data))
+                                 collapse_sessions, edgetype, exclude_sm, return_data, tz))
   }
   if (!missing(step)) stop('Use step with mode = "timeline".', call. = FALSE)
 
   # catching bad params
 
   # checking data
-  if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  require_chat_columns(data, c("DateTime", "Sender", "TimeOrder"))
   if (nrow(data) == 0) stop("No messages available for network plotting.", call. = FALSE)
   sender_names <- sort(unique(as.character(data$Sender)))
   sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_names), "Dark 3"), sender_names)
   if (!is.numeric(data$TimeOrder)) {stop("'TimeOrder' must be a numeric column in input dataframe")}
 
-  # start- and endtime are convertable to POSIXct
-  if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (is.character(endtime) == FALSE | is.na(as.POSIXct(endtime,tz = "UTC"))) stop("endtime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (as.POSIXct(starttime,tz = "UTC") >= as.POSIXct(endtime,tz = "UTC")) stop("starttime has to be before endtime.")
+  bounds <- chat_bounds(starttime, endtime, tz)
+  starttime <- max(bounds[1L], min(data$DateTime, na.rm = TRUE))
+  endtime <- min(bounds[2L], max(data$DateTime, na.rm = TRUE))
 
   # return_data must be bool
   if (!is.logical(return_data)) stop("return_data has to be either TRUE or FALSE.")
@@ -97,8 +109,13 @@ plot_network <- function(data,
   # exclude_sm must be bool
   if (!is.logical(exclude_sm)) stop("exclude_sm has to be either TRUE or FALSE.")
 
-  if (network_type == "mention") {
-    if (!is.list(data$Mentions)) {
+  if (network_type == "reply") {
+    # The per-message calculation builds all counts. Collapsed sessions
+    # also support partial data when the requested metric is available.
+    metrics <- if (collapse_sessions) setdiff(edgetype, "n") else base::names(network_metric_columns)
+    require_chat_columns(data, unname(network_metric_columns[metrics]))
+  } else {
+    if (!is.list(data[["Mentions"]])) {
       stop("Mention networks require a Mentions column. Reparse this export with parse_chat().", call. = FALSE)
     }
     if (collapse_sessions || edgetype != "n") {
@@ -106,19 +123,6 @@ plot_network <- function(data,
     }
   }
 
-  # setting starttime
-  if (as.POSIXct(starttime,tz = "UTC") <= min(data$DateTime)) {
-    starttime <- min(data$DateTime)
-  } else {
-    starttime <- as.POSIXct(starttime,tz = "UTC")
-  }
-
-  # setting endtime
-  if (as.POSIXct(endtime,tz = "UTC") >= max(data$DateTime)) {
-    endtime <- max(data$DateTime)
-  } else {
-    endtime <- as.POSIXct(endtime,tz = "UTC")
-  }
 
   # setting names argument
   if (length(names) == 1 && names == "all") {
@@ -137,13 +141,12 @@ plot_network <- function(data,
   }
 
   # limiting data to time and namescope
-  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  keep <- !is.na(data$DateTime) & is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
   if (exclude_sm) keep <- keep & !is_chat_system_message(data)
   data <- data[keep, , drop = FALSE]
   if (nrow(data) == 0) stop("No messages available for network plotting after filtering.", call. = FALSE)
 
-  period_label <- paste0(format(min(data$DateTime), "%Y-%m-%d %H:%M", tz = "UTC"),
-                         " to ", format(max(data$DateTime), "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+  period_label <- chat_period_label(min(data$DateTime), max(data$DateTime), tz)
 
   interactions <- if (network_type == "mention") {
     network_mention_counts(data, names, sender_names)
@@ -467,9 +470,13 @@ network_timeline_metrics <- c(
   TokCount = "Tokens", EmojiCount = "Emoji", SmilieCount = "Smileys",
   LocationCount = "Locations", URLCount = "Links", MediaCount = "Media files"
 )
+network_metric_columns <- c(
+  TokCount = "TokCount", EmojiCount = "Emoji", SmilieCount = "Smilies",
+  LocationCount = "Location", URLCount = "URL", MediaCount = "Media"
+)
 
 draw_network_timeline <- function(data, names, starttime, endtime, step,
-                                  collapse_sessions, edgetype, exclude_sm, return_data) {
+                                  collapse_sessions, edgetype, exclude_sm, return_data, tz) {
   checkmate::assert_flag(collapse_sessions)
   checkmate::assert_flag(return_data)
   metric_labels <- network_timeline_metrics
@@ -477,15 +484,16 @@ draw_network_timeline <- function(data, names, starttime, endtime, step,
     stop("'edgetype' must select one or more supported edge types.", call. = FALSE)
   }
   edgetype <- unique(edgetype)
-  selected <- filter_chat_rows(data, names, starttime, endtime, exclude_sm)
+  selected <- filter_chat_rows(data, names, chat_bounds(starttime, endtime, tz), exclude_sm)
   selected <- selected[!is.na(selected$Sender), , drop = FALSE]
   if (!nrow(selected)) stop("No messages available for the activity network.", call. = FALSE)
   selected <- selected[order(selected$DateTime, seq_len(nrow(selected))), , drop = FALSE]
 
   if (step == "day") {
-    days <- as.Date(selected$DateTime, tz = "UTC")
+    days <- as.Date(selected$DateTime, tz = tz)
     step_id <- as.integer(days - days[1L]) + 1L
-    times <- as.POSIXct(seq(days[1L], utils::tail(days, 1L), by = "day"), tz = "UTC")
+    calendar <- seq(days[1L], utils::tail(days, 1L), by = "day")
+    times <- as.POSIXct(as.character(calendar), tz = tz)
   } else {
     step_id <- seq_len(nrow(selected))
     times <- selected$DateTime
@@ -499,10 +507,8 @@ draw_network_timeline <- function(data, names, starttime, endtime, step,
                              base::names(metric_labels))
 
   # Build only positive updates. The first sender (or first run) has no recipient.
-  features <- c(EmojiCount = "Emoji", SmilieCount = "Smilies", LocationCount = "Location",
-                URLCount = "URL", MediaCount = "Media")
   entries <- lapply(edgetype, function(metric) {
-    column <- if (metric == "TokCount") selected$TokCount else selected[[features[[metric]]]]
+    column <- selected[[network_metric_columns[[metric]]]]
     counts <- if (is.null(column)) numeric(nrow(selected)) else if (metric == "TokCount") {
       column
     } else {
@@ -549,8 +555,8 @@ draw_network_timeline <- function(data, names, starttime, endtime, step,
   updates <- grouped[c("Step", "Edge", "Increase", "Total")]
   if (return_data) return(list(steps = steps, nodes = nodes, edges = edges, updates = updates))
 
-  labels <- format(times, if (step == "day") "%Y-%m-%d UTC" else "%Y-%m-%d %H:%M:%S UTC",
-                   tz = "UTC")
+  labels <- paste(format(times, if (step == "day") "%Y-%m-%d" else "%Y-%m-%d %H:%M:%S",
+                         tz = tz), tz)
   shown_types <- intersect(edgetype, edges$Feature)
   visNetwork::visNetwork(nodes[nodes$first == 1L, c("id", "label", "x", "y", "color")],
                         edges[FALSE, c("id", "from", "to")], width = "100%", height = "700px",

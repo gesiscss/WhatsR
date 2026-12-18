@@ -5,7 +5,7 @@ chat_explorer_history_data <- function(data, days, measure) {
   ends <- as.Date(cut(days, interval))
   breaks <- seq(ends[1L], ends[2L], by = interval)
   boundaries <- c(breaks, seq(ends[2L], by = interval, length.out = 2L)[2L])
-  date <- as.Date(data$DateTime, tz = "UTC")
+  date <- as.Date(data$DateTime, tz = chat_time_zone(data))
   bins <- findInterval(date, boundaries)
   values <- if (measure == "Tokens") data$TokCount else rep(1L, nrow(data))
   keep <- !is.na(bins) & bins > 0L & bins <= length(breaks)
@@ -29,7 +29,8 @@ chat_explorer_history <- function(data, days, measure) {
                         quarter = "%b %Y", year = "%Y")
   interval <- switch(history$interval, day = "Daily", week = "Weekly", month = "Monthly",
                      quarter = "Quarterly", year = "Yearly")
-  active_days <- length(unique(as.Date(data$DateTime, tz = "UTC")))
+  tz <- chat_time_zone(data)
+  active_days <- length(unique(as.Date(data$DateTime, tz = tz)))
   shiny::tagList(
     t$div(class = "history-summary",
       t$strong(chat_explorer_number(sum(history$counts))),
@@ -45,7 +46,7 @@ chat_explorer_history <- function(data, days, measure) {
           t$span(style = sprintf("bottom:%.3f%%", 100 * value / peak))
         })),
         t$div(class = "history-bars", role = "group",
-          `aria-label` = paste(interval, measure, "in UTC"), lapply(seq_along(history$counts), function(i) {
+          `aria-label` = paste(interval, measure, "in", tz), lapply(seq_along(history$counts), function(i) {
             start <- max(days[1L], history$start[i])
             end <- min(days[2L], history$end[i])
             date_label <- if (start == end) format(start, "%d %b %Y") else

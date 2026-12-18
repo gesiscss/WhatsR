@@ -46,6 +46,32 @@ test_that("anonymous HTML does not emit original names, text, or metadata", {
   expect_false(grepl("Private Name|Private text|Private group title|private.jpg|secretPath|coordinates", html))
 })
 
+test_that("removing message text never makes original names safe for anonymous HTML", {
+  path <- tempfile(fileext = ".txt")
+  file <- tempfile(fileext = ".html")
+  on.exit(unlink(c(path, file)))
+  writeLines(c("1/28/26, 10:00 - Alice: Are we meeting today?",
+               "1/28/26, 10:01 - Bob: Yes, at two."), path)
+
+  chat <- parse_chat(path, anonymize = "add")
+  chat$Message <- NULL
+  export_chat_html(chat, file, anonymize = TRUE)
+  html <- paste(readLines(file), collapse = "\n")
+  expect_match(html, "Person_1")
+  expect_match(html, "Person_2")
+  expect_false(grepl("Alice|Bob", html))
+
+  chat$Sender_anon <- chat$Sender
+  expect_error(export_chat_html(chat, file, anonymize = TRUE, overwrite = TRUE), "anonymize")
+  expect_identical(paste(readLines(file), collapse = "\n"), html)
+
+  raw <- parse_chat(path, anonymize = FALSE)
+  raw[c("Message", "Flat", "TokVec", "SystemMessage")] <- NULL
+  unlink(file)
+  expect_error(export_chat_html(raw, file, anonymize = TRUE), "anonymize")
+  expect_false(file.exists(file))
+})
+
 test_that("HTML export accepts empty and anonymous-only parsed chats", {
   chat <- data.frame(Sender = "Person_1", DateTime = as.POSIXct("2024-01-01", tz = "UTC"))
   file <- tempfile(fileext = ".html")
@@ -60,4 +86,17 @@ test_that("HTML export accepts empty and anonymous-only parsed chats", {
   expect_true(any(grepl("[0 Tokens]", readLines(file), fixed = TRUE)))
   export_chat_html(chat[FALSE, ], file, overwrite = TRUE)
   expect_true(any(grepl("No messages to display", readLines(file), fixed = TRUE)))
+})
+
+test_that("transcript dates and clocks follow the chat zone while HTML instants stay in UTC", {
+  chat <- data.frame(Sender = c("A", "B"), Message = c("One", "Two"),
+                     DateTime = as.POSIXct("2026-07-05 21:55:00", tz = "UTC") + c(0, 600))
+  attr(chat, "tz") <- "Europe/Berlin"
+  file <- tempfile(fileext = ".html")
+  on.exit(unlink(file))
+  export_chat_html(chat, file)
+  lines <- readLines(file)
+  expect_length(grep('<div class="day">', lines, fixed = TRUE), 2L)
+  expect_true(any(grepl("2026-07-06 00:05 Europe/Berlin", lines, fixed = TRUE)))
+  expect_true(any(grepl('datetime="2026-07-05T22:05:00Z" data-search>00:05', lines, fixed = TRUE)))
 })

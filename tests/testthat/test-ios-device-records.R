@@ -12,7 +12,7 @@ test_that("real iPhone records parse and format across all captured settings", {
     fmt <- row$date_format
     order <- if (fmt %in% c("DF01", "DF03")) "mdy" else if (fmt %in% c("DF07", "DF08", "DF09")) "ymd" else "dmy"
     path <- file.path(dest, row$file)
-    parsed <- parse_chat(path, anonymize = "add", date_order = order)
+    parsed <- parse_chat(path, anonymize = "add", date_order = order, tz = "UTC")
     label <- paste(row$case, row$locale, row$date_format)
     expect_identical(attr(parsed, "detectedOS"), "ios", info = label)
     expect_equal(nrow(parsed), 9L, info = label)
@@ -50,7 +50,7 @@ test_that("create_chatlog emits complete localized iPhone notices and real media
       marker <- sub("^[^]]*\\] [^:]+:", "", sample[2L])
       start <- sub("^[^]]*\\] [^:]+:", "", sample[1L])
       args <- list(os = "ios", language = locale, time_format = real$time_format, n_media = 10L,
-                   media_excluded = excluded, path = dest)
+                   media_excluded = excluded, path = dest, chatname = paste(locale, excluded, sep = "-"))
       set.seed(102)
       built <- do.call(create_chatlog, args)
       expect_length(built, 250L)
@@ -71,7 +71,7 @@ test_that("create_chatlog emits complete localized iPhone notices and real media
       } else {
         expect_true(all(body[marked] %in% profile$media), info = locale)
       }
-      path <- file.path(dest, "Simulated_WhatsR_chatlog.txt")
+      path <- file.path(dest, paste0(args$chatname, ".txt"))
       raw <- readChar(path, file.info(path)$size, useBytes = TRUE)
       expect_identical(stringi::stri_count_fixed(raw, "\r\n"), 250L)
     }

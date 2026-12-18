@@ -7,6 +7,8 @@ test_that("the bundled transcripts and parsed sample reflect the current format"
 
   expect_identical(attr(android, "detectedOS"), "android")
   expect_identical(attr(iphone, "detectedOS"), "ios")
+  expect_identical(attr(android, "language"), NA_character_)
+  expect_identical(attr(iphone, "language"), "en")
   for (chat in list(android, iphone)) {
     expect_equal(nrow(chat), 150L)
     expect_true(all(c("Sender_anon", "Media_anon", "Mentions", "Mentions_anon") %in% names(chat)))

@@ -1,9 +1,10 @@
 #' @title Wordclouds for 'WhatsApp' chat logs
 #' @description Creates a wordcloud by author for 'WhatsApp' chat logs. Requires raw message text to be present in data.
 #' @param data A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}} and anonymize = FALSE or anonymize = "add"
-#' @param names A vector of author names that the plots will be restricted to.
-#' @param starttime Datetime that is used as the minimum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
-#' @param endtime Datetime that is used as the maximum boundary for exclusion. Is parsed with \code{\link[base]{as.POSIXct}}. Standard format is "yyyy-mm-dd hh:mm". Is interpreted as UTC to be compatible with 'WhatsApp' timestamps.
+#' @param names Senders to include. The default \code{"all"} includes everyone.
+#'   WhatsR calculates the results as if excluded senders had never participated.
+#' @param starttime Inclusive start in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
+#' @param endtime Inclusive end in the analysis time zone. Use \code{YYYY-MM-DD} (midnight) or \code{YYYY-MM-DD HH:MM}.
 #' @param stop The language for stopword removal. Stopwords are taken from the bundled English and German lists originally obtained from the tm package. Options are "english" and "german".
 #' @param comparison Must be TRUE or FALSE. If TRUE, will split up wordcloud by sender. Default is FALSE.
 #' @param return_data If TRUE, returns the complete frequency table after stopword/min_occur filtering, including words omitted from the top-word display. Default is FALSE.
@@ -17,6 +18,9 @@
 #' @importFrom dplyr bind_rows
 #' @importFrom ggwordcloud geom_text_wordcloud_area
 #' @importFrom methods is
+#' @param tz Time zone for this call, including any date filters. By default
+#'   use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+#'   then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.
 #' @export
 #' @return A wordcloud plot per author for 'WhatsApp' chat logs
 #' @examples
@@ -36,7 +40,10 @@ plot_wordcloud <- function(data,
                            min_occur = 5,
                            exclude_sm = FALSE,
                            max_words = 100,
-                           max_words_per_sender = 20) {
+                           max_words_per_sender = 20,
+                           tz = NULL) {
+  tz <- chat_time_zone(data, tz)
+  data <- chat_display_times(data, tz)
 
   # First of all, we assign local variable with NULL to prevent package build error: https://www.r-bloggers.com/no-visible-binding-for-global-variable/
   `tokens` <- `freq` <- `word` <- `sender` <- NULL
@@ -44,15 +51,14 @@ plot_wordcloud <- function(data,
   # catching bad params
 
   # checking data
-  if (!is.data.frame(data)) {stop("'data' must be a dataframe parsed with parse_chat()")}
+  require_chat_columns(data, c("DateTime", "Sender", "TokVec"))
   if (nrow(data) == 0) stop("No messages available for wordcloud plotting.", call. = FALSE)
   sender_levels <- sort(unique(as.character(data$Sender)))
   sender_palette <- stats::setNames(grDevices::hcl.colors(length(sender_levels), "Dark 3"), sender_levels)
 
-  # start- and endtime are convertable to POSIXct
-  if (is.character(starttime) == FALSE | is.na(as.POSIXct(starttime,tz = "UTC"))) stop("starttime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (is.character(endtime) == FALSE | is.na(as.POSIXct(endtime,tz = "UTC"))) stop("endtime has to be a character string in the form of 'yyyy-mm-dd hh:mm' that can be converted by as.POSIXct().")
-  if (as.POSIXct(starttime,tz = "UTC") >= as.POSIXct(endtime,tz = "UTC")) stop("starttime has to be before endtime.")
+  bounds <- chat_bounds(starttime, endtime, tz)
+  starttime <- max(bounds[1L], min(data$DateTime, na.rm = TRUE))
+  endtime <- min(bounds[2L], max(data$DateTime, na.rm = TRUE))
 
   # font_size must be >= 1
   if (!is.numeric(font_size) || length(font_size) != 1L ||
@@ -87,19 +93,6 @@ plot_wordcloud <- function(data,
   # importing tm stopwords
   tm_stopwords <- readRDS(system.file("extdata", "text", "tm_stopwords.rds", package = "WhatsR"))
 
-  # setting starttime
-  if (as.POSIXct(starttime,tz = "UTC") <= min(data$DateTime)) {
-    starttime <- min(data$DateTime)
-  } else {
-    starttime <- as.POSIXct(starttime,tz = "UTC")
-  }
-
-  # setting endtime
-  if (as.POSIXct(endtime,tz = "UTC") >= max(data$DateTime)) {
-    endtime <- max(data$DateTime)
-  } else {
-    endtime <- as.POSIXct(endtime,tz = "UTC")
-  }
 
   # setting names argument
   if (length(names) == 1 && names == "all") {
@@ -118,13 +111,12 @@ plot_wordcloud <- function(data,
   }
 
   # limiting data to time and namescope
-  keep <- is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
+  keep <- !is.na(data$DateTime) & is.element(data$Sender, names) & data$DateTime >= starttime & data$DateTime <= endtime
   if (exclude_sm) keep <- keep & !is_chat_system_message(data)
   data <- data[keep, , drop = FALSE]
   if (nrow(data) == 0) stop("No messages available for wordcloud plotting after filtering.", call. = FALSE)
   if (all(is.na(unlist(data$TokVec)))) stop("No words available in the selected messages.", call. = FALSE)
-  time_label <- paste0(format(starttime, "%Y-%m-%d %H:%M", tz = "UTC"), " to ",
-                       format(endtime, "%Y-%m-%d %H:%M", tz = "UTC"), " UTC")
+  time_label <- chat_period_label(starttime, endtime, tz)
   threshold_label <- paste0("Words appearing at least ", min_occur,
                             if (min_occur == 1) " time" else " times")
   cloud_theme <- theme_void(base_size = 12) +

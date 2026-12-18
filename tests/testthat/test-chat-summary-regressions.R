@@ -74,3 +74,57 @@ test_that("token summaries retain their print method when subset", {
   expect_output(print(summary["Missing"]), "No matching senders")
   expect_identical(summary[["Alice"]]$TokenStats, base::summary(2))
 })
+
+test_that("partial donations report missing columns without guessing values", {
+  data <- data.frame(Sender = "Person_1", TokCount = 3)
+  attr(data, "tz") <- "Europe/Berlin"
+  stats <- summarize_chat(data)
+  expect_equal(stats$NumberOfTokens, 3)
+  expect_true(is.na(stats$StartDate))
+  expect_false(any(grepl("Period", capture.output(print(stats)))))
+  expect_error(plot_messages(data), "Missing required columns: DateTime")
+  expect_error(explore_chat(data, launch = FALSE), "DateTime, Emoji, Smilies, URL, Media, Location")
+  data$DateTime <- as.POSIXct("2026-03-05", tz = "Europe/Berlin")
+  expect_equal(sum(plot_messages(data, return_data = TRUE)$Freq), 1)
+  expect_error(plot_links(data), "Missing required columns: URL")
+  expect_error(plot_emoji(data), "Missing required columns: Emoji, EmojiDescriptions")
+  expect_error(plot_network(data, mode = "timeline", edgetype = "MediaCount"), "Missing required columns: Media")
+  names(data)[1] <- "Sender_anon"
+  expect_error(plot_messages(data), "Missing required columns: Sender")
+})
+
+test_that("filters require a complete local date with optional hours and minutes", {
+  bounds <- function(start, end = "2026-04-01") chat_bounds(start, end, "Europe/Berlin")
+  expect_identical(bounds("2024-02-29"), bounds("2024-02-29 00:00"))
+  expect_equal(format(bounds("2026-03-05 15:45")[1L], "%H:%M:%S"), "15:45:00")
+  for (bad in c("2026-02-29", "2026-03-05 28:05", "2026-03-05 15:60",
+                "2026-03-05 15:45:00", "2026-03-05 15:45 typo", "2026-3-5", NA_character_)) {
+    expect_error(bounds(bad), "starttime.*YYYY-MM-DD HH:MM")
+    expect_error(bounds("2026-01-01", bad), "endtime.*YYYY-MM-DD HH:MM")
+  }
+})
+
+test_that("filters reject skipped times and select the later repeated hour", {
+  chat <- data.frame(Sender = "Alice", TokCount = 1:2,
+                     DateTime = as.POSIXct("2026-10-25 00:15", tz = "UTC") + c(0, 3600))
+  attr(chat, "tz") <- "Europe/Berlin"
+  expect_error(tailor_chat(chat, starttime = "2026-03-29 02:15"), "starttime.*Europe/Berlin")
+  expect_error(plot_messages(chat, endtime = "2026-03-29 02:15"), "endtime.*Europe/Berlin")
+  expect_error(summarize_tokens_per_person(chat, starttime = "2026-03-29 02:15"), "starttime")
+  expect_equal(nrow(tailor_chat(chat, starttime = "2026-03-29 02:15", tz = "UTC")), 2L)
+  expect_identical(tailor_chat(chat, starttime = "2026-10-25 02:15")$TokCount, 2L)
+})
+
+test_that("summary and filter bounds use the chat zone unless overridden", {
+  chat <- data.frame(Sender = c("Alice", "Bob"), TokCount = 1:2,
+                     DateTime = as.POSIXct("2026-07-05 22:30:00", tz = "UTC") + c(0, 60))
+  attr(chat, "tz") <- "Europe/Berlin"
+  expect_output(print(summarize_chat(chat)), "Europe/Berlin")
+  expect_output(print(summarize_chat(chat)), "2026-07-06 00:30:00")
+  expect_output(print(summarize_chat(chat, tz = "UTC")), "2026-07-05 22:30:00")
+  expect_equal(nrow(tailor_chat(chat, starttime = "2026-07-06 00:00")), 2L)
+  expect_equal(nrow(tailor_chat(chat, starttime = "2026-07-06 00:00", tz = "UTC")), 0L)
+  expect_length(summarize_tokens_per_person(chat, starttime = "2026-07-06"), 2L)
+  expect_length(summarize_tokens_per_person(chat, starttime = "2026-07-06", tz = "UTC"), 0L)
+  expect_output(print(summarize_tokens_per_person(chat, tz = "Asia/Kolkata")), "2026-07-06 04:00:00")
+})

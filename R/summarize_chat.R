@@ -1,7 +1,12 @@
 #' @title Basic 'WhatsApp' chat log Statistics
 #' @description Creates a list of basic information about a single 'WhatsApp' chat log
 #' @param data A 'WhatsApp' chat log that was parsed with \code{\link[WhatsR]{parse_chat}}.
+#'   If you filtered the chat with \code{\link{tailor_chat}}, the summary
+#'   treats excluded senders as if they had never participated.
 #' @param exclude_sm If TRUE, excludes the WhatsApp System Messages from the descriptive statistics. Default is FALSE.
+#' @param tz Time zone for this call, including any date filters. By default
+#'   use the chat's \code{tz} attribute, then the time zone of \code{DateTime},
+#'   then UTC. Choose a name from \code{OlsonNames()} to compare chats in one zone.
 #' @export
 #' @return A list of class \code{whatsr_chat_summary}, with a compact console
 #'   display, containing: \cr
@@ -24,7 +29,9 @@
 #' summarize_chat(data)
 
 ###### Basic statistics
-summarize_chat <- function(data, exclude_sm = FALSE) {
+summarize_chat <- function(data, exclude_sm = FALSE, tz = NULL) {
+  tz <- chat_time_zone(data, tz)
+  data <- chat_display_times(data, tz)
 
   # catching bad params
 
@@ -127,7 +134,9 @@ print.whatsr_chat_summary <- function(x, ...) {
 
   cat("WhatsApp chat summary\n\n")
   cat(paste(format(labels), count_text, sep = "  "), sep = "\n")
-  cat("\nPeriod (UTC)\n")
+  if (!inherits(x$StartDate, "POSIXt") && is.na(x$StartDate)) return(invisible(x))
+  tz <- attr(x$StartDate, "tzone")
+  cat("\nPeriod (", if (is.null(tz)) "UTC" else tz, ")\n", sep = "")
   cat("First message  ", format_summary_time(x$StartDate), "\n", sep = "")
   cat("Last message   ", format_summary_time(x$EndDate), "\n", sep = "")
   duration <- if (is.na(x$TimeSpan)) "-" else format(round(x$TimeSpan, 2), trim = TRUE)
@@ -136,5 +145,5 @@ print.whatsr_chat_summary <- function(x, ...) {
 }
 
 format_summary_time <- function(time) {
-  if (is.na(time)) "-" else format(time, "%Y-%m-%d %H:%M:%S", tz = "UTC")
+  if (is.na(time)) "-" else format(time, "%Y-%m-%d %H:%M:%S")
 }

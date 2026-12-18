@@ -15,7 +15,7 @@ media, links, or notices in addition to the requested user-message features."></
 
     <a class="navbar-brand me-2" href="../index.html">WhatsR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -74,7 +74,8 @@ media, links, or notices in addition to the requested user-message features.</p>
 <span>  consent <span class="op">=</span> <span class="cn">NA</span>,</span>
 <span>  n_consent <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  date_format <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  chat_type <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  chat_type <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  tz <span class="op">=</span> <span class="st">"Europe/Berlin"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -134,11 +135,11 @@ consent posts.</p></dd>
 
 
 <dt id="arg-startdate">startdate<a class="anchor" aria-label="anchor" href="#arg-startdate"></a></dt>
-<dd><p>Earliest possible date for messages. Format is 'dd.mm.yyyy'. Timestamps for messages are created automatically between startdate and enddate. Input is interpreted as UTC</p></dd>
+<dd><p>First local date to include, in 'dd.mm.yyyy' format.</p></dd>
 
 
 <dt id="arg-enddate">enddate<a class="anchor" aria-label="anchor" href="#arg-enddate"></a></dt>
-<dd><p>Latest possible date for messages. Format is 'dd.mm.yyyy'. Timestamps for messages are created automatically between startdate and enddate. Input is interpreted as UTC</p></dd>
+<dd><p>First local date to exclude, in 'dd.mm.yyyy' format.</p></dd>
 
 
 <dt id="arg-language">language<a class="anchor" aria-label="anchor" href="#arg-language"></a></dt>
@@ -162,7 +163,8 @@ phone clock settings.</p></dd>
 
 
 <dt id="arg-chatname">chatname<a class="anchor" aria-label="anchor" href="#arg-chatname"></a></dt>
-<dd><p>Name for the created .txt file.</p></dd>
+<dd><p>File name without the .txt extension. If the file already
+exists in <code>path</code>, the function stops and leaves the file unchanged.</p></dd>
 
 
 <dt id="arg-consent">consent<a class="anchor" aria-label="anchor" href="#arg-consent"></a></dt>
@@ -190,6 +192,12 @@ DF08 (2026.08.19), and DF09 (2026-08-19).</p></dd>
 observed for the requested platform and locale. NULL uses the one-to-one
 notice templates. Group examples use the
 exporting phone's point of view and default to three chatters.</p></dd>
+
+
+<dt id="arg-tz">tz<a class="anchor" aria-label="anchor" href="#arg-tz"></a></dt>
+<dd><p>Time zone of the simulated phone, from <code><a href="https://rdrr.io/r/base/timezones.html" class="external-link">OlsonNames()</a></code>.
+Defaults to <code>"Europe/Berlin"</code>. Use the same zone in <code><a href="parse_chat.html">parse_chat()</a></code>.
+Generated timestamps skip local times that do not exist when clocks advance.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -224,4 +232,3 @@ exporting phone's point of view and default to three chatters.</p></dd>
 
 
   </body></html>
-

@@ -6,24 +6,34 @@
 #' @param path A path to an exported .txt transcript, a .zip archive, or a folder
 #'   containing one export. In a folder, the parser uses a single recognizable
 #'   top-level .txt transcript, or a single .zip if no transcript is found.
-#'   If several files qualify, pass the desired file path.
+#'   If a folder or ZIP contains several possible chat transcripts, parsing
+#'   stops. Extract the intended .txt file if needed and pass its path.
 #' @param os Operating system of the phone the chat was exported from. Default "auto" tries to automatically detect the OS. Also supports "android" or "ios".
 #' @param language Export language. The default, "auto", uses messages throughout the transcript to identify
 #'   WhatsApp language markers. Both platforms accept locale tags such as "fr-FR"
 #'   or "ja-JP", recorded system language names, "german", and "english". The
 #'   localized one-to-one and group notice and attachment rules come from real exports.
-#'   Several language settings can produce identical text. In that case
-#'   the language attribute remains "auto" unless a language was supplied.
+#'   With automatic detection, \code{attr(chat, "language")} records the exact
+#'   locale (e.g. \code{"de-DE"}) if unique, the shared language code (e.g.
+#'   \code{"en"}) if only the language is clear, or \code{NA_character_} if
+#'   multiple languages match. An explicit language is recorded as supplied.
 #' @param anonymize TRUE results in the vector of sender names being anonymized and columns containing personal identifiable information to be deleted or restricted, FALSE displays the actual names and all content, "add" adds
-#' anonymized columns to the full info columns. With TRUE, URL contains only bare
-#' domain names. With "add", URL_anon contains only bare domain names and URL
-#' retains the original links. Links without a domain are recorded as NA in the
-#' anonymized column. Do not blindly trust this and always double check.
-#' @details Export timestamps usually contain the phone's local clock time without
-#'   a time zone. WhatsR stores these clock readings in UTC without converting
-#'   them from the phone's time zone.
-#' @param consent String containing a consent message. Only chatters who posted this exact message are retained. WhatsApp System Messages are retained and do not count as consent. If no rows remain,
-#'   returns a data frame with zero rows. Default is NA, which keeps all messages.
+#' anonymized columns to the full info columns. With TRUE, URL contains only the
+#' domain directly above the ICANN public suffix, including that suffix. For
+#' example, alice.example.co.uk becomes example.co.uk and alice.github.io becomes
+#' github.io. With "add", URL_anon contains these domains and URL retains the
+#' original links. Links without a usable domain are recorded as NA. Review
+#' the remaining domains before sharing data.
+#' @details WhatsApp exports do not reliably include a time zone. The parser
+#'   interprets the exported clock times in \code{tz}, applying the offset for
+#'   each date. For a repeated hour it uses the later occurrence. A nonexistent
+#'   time produces \code{NA} and a warning.
+#' @param consent The default \code{NA} keeps all messages. Set an exact consent
+#'   message to keep only messages from senders who posted it. The filter keeps
+#'   system notices, which never count as consent. Their text in \code{SystemMessage}
+#'   can include names or phone numbers of people who did not consent.
+#'   \code{anonymize = TRUE} removes this column but keeps the notice rows.
+#'   If no rows remain, the function returns a data frame with zero rows.
 #' @param emoji_dictionary Dictionary for emoji matching. Can use a version included in this package when set to "internal" or
 #' an updated data frame created by \code{\link[WhatsR]{download_emoji}} passed as a character string containing the path to the file.
 #' @param smilie_dictionary Value "emoticons" uses \code{\link[qdapRegex]{ex_emoticon}} to extract smilies, "wikipedia" uses a more inclusive custom list
@@ -37,6 +47,9 @@
 #'   default to day/month/year. The iPhone system language alone cannot distinguish
 #'   December 6 from June 12. Supply "mdy", "dmy", or "ymd" when the order is known.
 #'   An explicit order must be valid for every timestamp.
+#' @param tz Time zone set on the phone at export. Defaults to \code{"Europe/Berlin"}.
+#'   See \code{OlsonNames()} for valid names. With \code{verbose = TRUE} the
+#'   parser prints the zone used.
 #' @importFrom qdapRegex rm_url rm_between ex_emoticon rm_non_words
 #' @importFrom stats na.omit
 #' @importFrom tokenizers tokenize_words
@@ -49,7 +62,11 @@
 #'   tags use the same \code{@Person_X} labels as the anonymized senders. With
 #'   \code{anonymize = "add"}, those tags are in \code{Mentions_anon}.
 #'   Tags that cannot be matched to a retained sender are omitted from the
-#'   anonymized columns.
+#'   anonymized columns. The \code{tz} attribute records the time zone used for
+#'   \code{DateTime}. When automatic date detection has to guess, the
+#'   \code{ambiguous_dates} attribute lists the affected one-based \code{rows}
+#'   in the returned data frame, the \code{assumed} date order and the
+#'   \code{alternative} order. It is absent if no affected rows remain.
 #'
 #' @examples
 #' data <- parse_chat(system.file("extdata", "examples", "englishandroid24h.txt", package = "WhatsR"))
@@ -67,12 +84,16 @@ parse_chat <- function(path,
                        smilie_dictionary = "wikipedia",
                        rpnl = " start_newline ",
                        verbose = FALSE,
-                       date_order = "auto"
+                       date_order = "auto",
+                       tz = "Europe/Berlin"
                        ) {
 
   date_order <- match.arg(date_order, c("auto", "dmy", "mdy", "ymd"))
 
   # Input checking
+  if (!is.character(tz) || length(tz) != 1L || !tz %in% OlsonNames()) {
+    stop("'tz' must be a single time zone from OlsonNames().", call. = FALSE)
+  }
   if (!is.character(path) || length(path) != 1L || is.na(path) || !nzchar(path) || !file.exists(path)) {
     stop("'path' must identify an existing WhatsApp transcript, ZIP archive, or export folder.", call. = FALSE)
   }
@@ -98,29 +119,21 @@ parse_chat <- function(path,
     entries <- utils::unzip(path, list = TRUE)
     transcripts <- entries[grepl("\\.txt$", entries$Name, ignore.case = TRUE), , drop = FALSE]
     if (!nrow(transcripts)) stop("No .txt found inside the .zip export.", call. = FALSE)
-    read_member <- function(name, bytes) {
-      con <- unz(path, name, open = "rb")
-      on.exit(close(con))
-      result <- readChar(con, bytes, useBytes = TRUE)
-      Encoding(result) <- "UTF-8"
-      result
-    }
-    # Some with-media exports contain an attached .txt document. A supported
-    # timestamp in a candidate's opening lines is stronger evidence than size.
-    member <- transcripts[1L, ]
     if (nrow(transcripts) > 1L) {
-      previews <- vapply(seq_len(nrow(transcripts)), function(i) {
-        text <- read_member(transcripts$Name[i], min(transcripts$Length[i], 10000L))
-        iconv(text, from = "UTF-8", to = "UTF-8", sub = "")
-      }, character(1L))
-      starts_ios <- stringi::stri_detect_regex(previews, paste0("\\A[\\h\u200e\u200f\ufeff]*", ios_stamp))
-      named_ios <- os != "android" & basename(transcripts$Name) == "_chat.txt" & starts_ios
-      score <- stringi::stri_count_regex(previews, ios_header) +
-        stringi::stri_count_regex(stringi::stri_replace_all_regex(previews, "[\\p{Cf}]", " "), android_header)
-      member <- transcripts[order(!named_ios, -score, -transcripts$Length)[1L], ]
+      candidates <- vapply(transcripts$Name, function(name) {
+        con <- unz(path, name, open = "rb")
+        on.exit(close(con))
+        has_chat_header(con)
+      }, logical(1))
+      if (sum(candidates) > 1L) {
+        stop("Multiple possible WhatsApp transcripts in this ZIP. Extract the intended .txt file and select it directly.", call. = FALSE)
+      }
+      if (!any(candidates)) stop("No recognizable WhatsApp transcript in this ZIP.", call. = FALSE)
+      transcripts <- transcripts[candidates, , drop = FALSE]
     }
-    RawChat <- read_member(member$Name, member$Length)
-    if (verbose) cat(sprintf("Detected chat log file: %s\n", basename(member$Name)))
+    con <- unz(path, transcripts$Name, open = "rb")
+    RawChat <- tryCatch(readChar(con, transcripts$Length, useBytes = TRUE), finally = close(con))
+    if (verbose) cat(sprintf("Detected chat log file: %s\n", basename(transcripts$Name)))
   } else {
     RawChat <- readChar(path, file.info(path)$size, useBytes = TRUE)
   }
@@ -170,13 +183,22 @@ parse_chat <- function(path,
     parse_android_localized(RawChat, profiles, language, date_order, rpnl)
   }
   language <- attr(ParsedChat, "language")
+  ambiguous <- attr(ParsedChat, "ambiguous_dates", exact = TRUE)
+  # Both platform parsers use UTC as a neutral clock while decoding the export.
+  if (verbose) cat("Time zone:", tz, "\n")
+  ParsedChat$DateTime <- lubridate::force_tz(ParsedChat$DateTime, tz, roll_dst = c("NA", "post"))
+  if (anyNA(ParsedChat$DateTime)) {
+    warning("Some clock times do not exist in ", tz, " and were set to NA. Check 'tz'.", call. = FALSE)
+  }
   ParsedChat$FlatInput <- attr(ParsedChat, "flat_input")
 
   if (!is.na(consent)) {
     is_system <- ParsedChat$Sender %in% "WhatsApp System Message" | !is.na(ParsedChat$SystemMessage)
     consent_post <- !is_system & !is.na(ParsedChat$Message) & ParsedChat$Message == consent
     consenting_senders <- ParsedChat$Sender[consent_post]
-    ParsedChat <- ParsedChat[is_system | ParsedChat$Sender %in% consenting_senders, , drop = FALSE]
+    keep <- which(is_system | ParsedChat$Sender %in% consenting_senders)
+    ambiguous <- subset_ambiguous_dates(ambiguous, keep)
+    ParsedChat <- ParsedChat[keep, , drop = FALSE]
     if (nrow(ParsedChat) == 0L) {
       return(finalize_parsed_chat(empty_parsed_chat(ParsedChat$DateTime, anonymize), language, os))
     }
@@ -313,9 +335,9 @@ parse_chat <- function(path,
     # deleting whitespace from smilies column
     smilies <- trimws(smilies)
 
-    # Splitting smilies column
-    Smilies <- sapply(strsplit(Flat, " "), function(x) x[x %in% smilies])
-    Smilies[lapply(Smilies, length) == 0] <- NA
+    # Keep one list entry per message even when all messages have equal counts.
+    Smilies <- lapply(strsplit(Flat, " "), function(x) x[x %in% smilies])
+    Smilies[lengths(Smilies) == 0L] <- NA
 
     # printing info
     if (verbose) {cat("Extracted smilies using custom build dictionary \U2713 \n")}
@@ -527,23 +549,41 @@ parse_chat <- function(path,
     }
   }
 
+  attr(DF, "ambiguous_dates") <- ambiguous
   finalize_parsed_chat(DF, language, os)
+}
+
+# Store positions in the returned data frame, never the original export.
+subset_ambiguous_dates <- function(info, ids) {
+  if (is.null(info)) return(NULL)
+  info$rows <- which(ids %in% info$rows)
+  if (length(info$rows)) info
+}
+
+ambiguous_date_order <- function(rows, assumed, alternative) {
+  if (!length(rows)) return(NULL)
+  if (assumed == "dmy") {
+    warning('Ambiguous dates in this export. Assuming day/month/year. Set date_order = "mdy" for US dates or "dmy" to confirm day/month/year.', call. = FALSE)
+  } else {
+    warning(sprintf('Ambiguous dates in this export. Assuming date_order = "%s".', assumed), call. = FALSE)
+  }
+  list(rows = rows, assumed = assumed, alternative = alternative)
+}
+
+# Check the same bounded preview for text attachments in folders and ZIPs.
+has_chat_header <- function(file) {
+  bytes <- readBin(file, "raw", n = 10000L)
+  if (!length(bytes) || any(bytes == as.raw(0))) return(FALSE)
+  preview <- iconv(rawToChar(bytes), from = "UTF-8", to = "UTF-8", sub = "")
+  stringi::stri_detect_regex(preview, ios_header) ||
+    stringi::stri_detect_regex(stringi::stri_replace_all_regex(preview, "[\\p{Cf}]", " "), android_header)
 }
 
 chat_file_in_folder <- function(path) {
   files <- list.files(path, pattern = "\\.(txt|zip)$", full.names = TRUE, ignore.case = TRUE)
   files <- files[utils::file_test("-f", files)]
   is_text <- grepl("\\.txt$", files, ignore.case = TRUE)
-  # A media export can include ordinary .txt attachments. Inspect only a
-  # bounded prefix of each candidate, using the same headers as parse_chat().
-  looks_like_chat <- function(file) {
-    bytes <- readBin(file, "raw", n = 10000L)
-    if (!length(bytes) || any(bytes == as.raw(0))) return(FALSE)
-    preview <- iconv(rawToChar(bytes), from = "UTF-8", to = "UTF-8", sub = "")
-    stringi::stri_detect_regex(preview, ios_header) ||
-      stringi::stri_detect_regex(stringi::stri_replace_all_regex(preview, "[\\p{Cf}]", " "), android_header)
-  }
-  transcripts <- Filter(looks_like_chat, files[is_text])
+  transcripts <- Filter(has_chat_header, files[is_text])
   candidates <- if (length(transcripts)) transcripts else files[!is_text]
   if (!length(candidates)) {
     stop("No WhatsApp transcript (.txt) or ZIP archive found at the top level of the folder.", call. = FALSE)
@@ -560,6 +600,7 @@ finalize_parsed_chat <- function(data, language, os) {
   attr(data, "parsedAt") <- as.POSIXct(Sys.time())
   attr(data, "language") <- language
   attr(data, "detectedOS") <- os
+  attr(data, "tz") <- attr(data$DateTime, "tzone")
   data
 }
 
@@ -591,7 +632,47 @@ empty_parsed_chat <- function(timestamps, anonymize) {
   data
 }
 
-anonymize_url_domains <- function(urls) {
+# Shared by the HTML transcript and Chat Explorer. Never fill gaps in a
+# combined chat's anonymized columns with values from the original columns.
+anonymous_chat_columns <- function(data) {
+  shared <- c("Sender", "URL", "Media", "Location", "Mentions")
+  original_only <- c("Message", "Flat", "TokVec", "SystemMessage")
+  source <- shared
+  if ("Sender_anon" %in% names(data) || "Anonymous" %in% names(data)) {
+    source <- paste0(shared, "_anon")
+    if (!"Sender_anon" %in% names(data)) source[1L] <- "Anonymous"
+  } else if (any(c(original_only, paste0(shared, "_anon")) %in% names(data))) {
+    return(NULL)
+  }
+  columns <- lapply(source, function(name) data[[name]])
+  names(columns) <- shared
+
+  # parse_chat(anonymize = TRUE) reuses the original five column names.
+  # Check their contents even if every text column has been removed.
+  if (is.null(columns$Sender)) return(NULL)
+  matches <- function(x, pattern) {
+    all(is.na(x) | grepl(pattern, x, perl = TRUE))
+  }
+  if (!matches(as.character(columns$Sender), "\\A(Person_[1-9][0-9]*|WhatsApp System Message)\\z") ||
+      !matches(unlist(columns$Mentions), "\\A@Person_[1-9][0-9]*\\z") ||
+      !matches(unlist(columns$Media), "\\A(Media omitted|[A-Za-z0-9]{1,10})\\z")) {
+    return(NULL)
+  }
+  urls <- unique(unlist(columns$URL, use.names = FALSE))
+  urls <- urls[!is.na(urls)]
+  # Older anonymized chats stored bare hosts. Strip their subdomains at display time.
+  if (length(urls) && !identical(urls, url_hostnames(urls))) return(NULL)
+
+  locations <- setdiff(unique(columns$Location), c(NA_character_, "Location shared"))
+  if (length(locations)) {
+    profiles <- whatsapp_language_table()
+    live <- normalize_export_text(profile_lines(profiles$ObservedLiveLocation))
+    if (!all(normalize_export_text(locations) %in% live)) return(NULL)
+  }
+  columns
+}
+
+url_hostnames <- function(urls) {
   authority <- sub("^(?:[A-Za-z][A-Za-z0-9+.-]*:)?//", "", urls, perl = TRUE)
   authority <- sub("[/\\\\?#].*", "", authority, perl = TRUE)
   host <- sub("^.*@", "", authority)
@@ -601,9 +682,46 @@ anonymize_url_domains <- function(urls) {
   # Keep only dotted domain names. Reject IP literals and unparseable authorities.
   label <- "[\\p{L}\\p{N}](?:[\\p{L}\\p{M}\\p{N}-]*[\\p{L}\\p{M}\\p{N}])?"
   domain <- paste0("\\A(?:", label, "\\.)+", label, "\\z")
-  valid <- stringi::stri_detect_regex(host, domain) & !grepl("\\.[0-9]+$", host)
+  valid <- nchar(host) <= 253L & stringi::stri_detect_regex(host, domain) & !grepl("\\.[0-9]+$", host)
   host[is.na(valid) | !valid] <- NA_character_
   stringi::stri_trans_tolower(host, locale = "en")
+}
+
+# Load the bundled ICANN rules once. Private hosting services such as github.io
+# remain a single domain, so account names are never retained as subdomains.
+icann_suffix_rules <- local({
+  rules <- NULL
+  function() {
+    if (is.null(rules)) {
+      path <- system.file("extdata", "parser", "icann_suffixes.dat", package = "WhatsR",
+                          mustWork = TRUE)
+      entries <- readLines(path, encoding = "UTF-8")
+      entries <- entries[nzchar(entries) & !startsWith(entries, "//")]
+      rules <<- list2env(stats::setNames(as.list(rep(TRUE, length(entries))), entries),
+                         parent = emptyenv())
+    }
+    rules
+  }
+})
+
+anonymize_url_domains <- function(urls) {
+  if (all(is.na(urls))) return(as.character(urls))
+  hosts <- stringi::stri_trans_nfc(url_hostnames(urls))
+  rules <- icann_suffix_rules()
+  # Walk from the longest possible suffix to the implicit single-label rule.
+  domain <- function(host) {
+    if (is.na(host)) return(NA_character_)
+    previous <- NA_character_
+    while (grepl(".", host, fixed = TRUE)) {
+      if (isTRUE(rules[[paste0("!", host)]])) return(host)
+      parent <- sub("^[^.]+\\.", "", host)
+      if (isTRUE(rules[[host]]) || isTRUE(rules[[paste0("*.", parent)]])) return(previous)
+      previous <- host
+      host <- parent
+    }
+    previous
+  }
+  vapply(hosts, domain, character(1L), USE.NAMES = FALSE)
 }
 
 parse_chat_timestamps <- function(timestamps, date_order) {
